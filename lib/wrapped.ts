@@ -270,6 +270,15 @@ const RANK_TABLE: Array<{ floor: number; rank: RankId; title: string; line: stri
   { floor: -1, rank: 'F', title: 'Hello, World', line: '' },
 ]
 
+/** The year whose Wrapped the app should be pushing on `now`, or null. The
+ *  season runs from December 1st to January 15th: in January it is still
+ *  last year's story that people have not seen yet. */
+export function wrappedSeason(now: Date): number | null {
+  if (now.getMonth() === 11) return now.getFullYear()
+  if (now.getMonth() === 0 && now.getDate() <= 15) return now.getFullYear() - 1
+  return null
+}
+
 /** The rank a 0..100 score earns. Never F: the lowest grade handed out is E. */
 export function rankForScore(score: number): RankId {
   return RANK_TABLE.find(r => r.rank !== 'F' && score >= r.floor)?.rank ?? 'E'

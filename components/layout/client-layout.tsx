@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import { useSidebar } from '@/components/layout/sidebar-context'
+import { WrappedPromoBanner } from '@/components/wrapped/promo'
 
 export function ClientLayout({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
   const { collapsed } = useSidebar()
@@ -31,6 +32,7 @@ export function ClientLayout({ children, demo = false }: { children: React.React
           </a>
         </div>
       )}
+      <WrappedPromoBanner pathname={pathname} />
       {/* Re-key per route so the page-enter reveal replays on every navigation */}
       <div key={pathname} className="t-page-enter">
         {children}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildWrapped, longestStreak, rankForScore, shareCaption, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
+import { buildWrapped, longestStreak, rankForScore, shareCaption, wrappedSeason, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
 
 function session(overrides: Partial<WrappedSession> = {}): WrappedSession {
   return {
@@ -142,6 +142,16 @@ describe('archetype', () => {
     // Night share 100% (4x its bar) beats a shell share of 100% (2.5x its bar).
     const d = buildWrapped([session({ message_hours: [23, 23], tool_counts: { Bash: 10 } })], 2026)
     expect(d.archetype.id).toBe('night-owl')
+  })
+})
+
+describe('season', () => {
+  it('promotes the year from December to mid-January', () => {
+    expect(wrappedSeason(new Date(2026, 10, 30))).toBeNull()
+    expect(wrappedSeason(new Date(2026, 11, 1))).toBe(2026)
+    expect(wrappedSeason(new Date(2026, 11, 31))).toBe(2026)
+    expect(wrappedSeason(new Date(2027, 0, 15))).toBe(2026)
+    expect(wrappedSeason(new Date(2027, 0, 16))).toBeNull()
   })
 })
 

@@ -6,6 +6,7 @@ import { AlertTriangle, Play, Share2 } from 'lucide-react'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import type { WrappedData } from '@/lib/wrapped'
+import { wrappedSeason } from '@/lib/wrapped'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -27,7 +28,8 @@ interface Playback {
 
 export default function WrappedPage() {
   const currentYear = new Date().getFullYear()
-  const [year, setYear] = useState(currentYear)
+  // In early January the story worth opening is still last year's.
+  const [year, setYear] = useState(() => wrappedSeason(new Date()) ?? currentYear)
   const { data, error, isLoading } = useSWR<WrappedData>(`/api/wrapped?year=${year}`, fetcher)
   const [playback, setPlayback] = useState<Playback | null>(null)
   const hasData = Boolean(data && data.sessions > 0)

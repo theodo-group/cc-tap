@@ -13,6 +13,7 @@ import { SidebarLogo } from '@/components/layout/sidebar-logo'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { useWrappedUnseen } from '@/components/wrapped/promo'
 
 const NAV = [
   { href: '/',         label: 'Overview',  icon: LayoutDashboard },
@@ -36,9 +37,11 @@ const NAV = [
 ]
 
 function NavItem({
-  href, label, icon: Icon, active, collapsed,
+  href, label, icon: Icon, active, collapsed, fresh = false,
 }: {
   href: string; label: string; icon: React.ElementType; active: boolean; collapsed: boolean
+  /** Marks the entry as something new to go and look at */
+  fresh?: boolean
 }) {
   const link = (
     <Link
@@ -70,6 +73,9 @@ function NavItem({
         )}
       />
       {!collapsed && label}
+      {fresh && (collapsed
+        ? <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#fbbf24]" />
+        : <span className="ml-auto rounded-full bg-[#fbbf24] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#1c1917]">NEW</span>)}
     </Link>
   )
 
@@ -94,6 +100,7 @@ function SidebarContents({
   const pathname = usePathname()
   const { theme, toggle: toggleTheme, mounted } = useTheme()
   const { toggle: toggleCollapsed } = useSidebar()
+  const wrappedUnseen = useWrappedUnseen(pathname)
 
   return (
     <div className="flex flex-col h-full">
@@ -125,6 +132,7 @@ function SidebarContents({
                 icon={icon}
                 active={pathname === href}
                 collapsed={collapsed}
+                fresh={href === '/wrapped' && wrappedUnseen}
               />
             </div>
           ))}
