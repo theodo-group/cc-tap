@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
 import type { WrappedData } from '@/lib/wrapped'
 import { RANKS, compact, hourLabel, money, rankTitle, wrappedCopy, type RankId } from '@/lib/wrapped'
+import { createStoryClock } from '@/lib/story-clock'
 import { sound, type Sfx } from '@/components/wrapped/sound'
 import { ARCHETYPE_ART, Art, RANK_COLORS, Radar, type ArtColors, type ArtName } from '@/components/wrapped/art'
 
@@ -265,6 +266,14 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+// ─── Story time ─────────────────────────────────────────────────────────────
+
+/** The clock every slide runs on: it stands still while the story is paused,
+ *  so a reveal paused half-way picks up where it stopped. One story plays at
+ *  a time, hence one clock. */
+const storyClock = createStoryClock()
+const { later, every } = storyClock
+
 function CountUp({ to, format, startAt, duration = 1300 }: {
   to: number; format: (n: number) => string; startAt: number; duration?: number
 }) {
@@ -272,9 +281,9 @@ function CountUp({ to, format, startAt, duration = 1300 }: {
   useEffect(() => {
     if (prefersReducedMotion()) return
     let raf = 0
-    const t0 = performance.now() + startAt
-    const tick = (now: number) => {
-      const p = Math.min(1, Math.max(0, (now - t0) / duration))
+    const t0 = storyClock.now() + startAt
+    const tick = () => {
+      const p = Math.min(1, Math.max(0, (storyClock.now() - t0) / duration))
       // easeOutExpo: races up, then settles on the final figure
       setValue(to * (p === 1 ? 1 : 1 - Math.pow(2, -10 * p)))
       if (p < 1) raf = requestAnimationFrame(tick)
@@ -296,8 +305,7 @@ function Teaser({ children }: { children: React.ReactNode }) {
 /** Play a sound `at` milliseconds after the component mounts. */
 function useCue(name: Sfx, at: number, n = 0) {
   useEffect(() => {
-    const id = setTimeout(() => sound.play(name, n), at)
-    return () => clearTimeout(id)
+    return later(() => sound.play(name, n), at)
   }, [name, at, n])
 }
 
@@ -518,8 +526,8 @@ function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
   useEffect(() => {
     const pops = Math.min(cells, 12)
     const timers = Array.from({ length: pops }, (_, i) =>
-      setTimeout(() => sound.play('pop', i), AFTER_TEASER + 350 + (i * cells * step) / pops))
-    return () => timers.forEach(clearTimeout)
+      later(() => sound.play('pop', i), AFTER_TEASER + 350 + (i * cells * step) / pops))
+    return () => timers.forEach(cancel => cancel())
   }, [cells, step])
   return (
     <>
@@ -630,15 +638,14 @@ function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors
 
   useEffect(() => {
     if (prefersReducedMotion()) return
-    const start = setTimeout(() => setPhase('spin'), AFTER_TEASER)
-    const stop = setTimeout(() => setPhase('done'), AFTER_TEASER + 2600)
-    return () => { clearTimeout(start); clearTimeout(stop) }
+    const start = later(() => setPhase('spin'), AFTER_TEASER)
+    const stop = later(() => setPhase('done'), AFTER_TEASER + 2600)
+    return () => { start(); stop() }
   }, [])
 
   useEffect(() => {
     if (phase !== 'spin') return
-    const id = setInterval(() => { setSpin(n => n + 1); sound.play('tick') }, 120)
-    return () => clearInterval(id)
+    return every(() => { setSpin(n => n + 1); sound.play('tick') }, 120)
   }, [phase])
 
   useEffect(() => {
@@ -703,12 +710,12 @@ function RankSlide({ data }: { data: WrappedData }) {
   useEffect(() => {
     if (prefersReducedMotion()) return
     const timers = [
-      setTimeout(() => setPhase('montage'), RANK_MONTAGE_AT),
-      ...[1, 2, 3].map(i => setTimeout(() => setCut(i), RANK_MONTAGE_AT + i * RANK_CUT)),
-      setTimeout(() => setPhase('dark'), RANK_DARK_AT),
-      setTimeout(() => setPhase('gate'), RANK_GATE_AT),
+      later(() => setPhase('montage'), RANK_MONTAGE_AT),
+      ...[1, 2, 3].map(i => later(() => setCut(i), RANK_MONTAGE_AT + i * RANK_CUT)),
+      later(() => setPhase('dark'), RANK_DARK_AT),
+      later(() => setPhase('gate'), RANK_GATE_AT),
     ]
-    return () => timers.forEach(clearTimeout)
+    return () => timers.forEach(cancel => cancel())
   }, [])
 
   // The story clock waits for as long as the gate is closed.
@@ -721,9 +728,10 @@ function RankSlide({ data }: { data: WrappedData }) {
   useEffect(() => {
     if (phase !== 'gate') return
     let raf = 0
-    let prev = performance.now()
+    let prev = storyClock.now()
     let value = 0
-    const tick = (now: number) => {
+    const tick = () => {
+      const now = storyClock.now()
       const dt = now - prev
       prev = now
       value = Math.max(0, Math.min(1, value + (holdingRef.current ? dt / RANK_HOLD_MS : -dt / (RANK_HOLD_MS / 3))))
@@ -745,8 +753,7 @@ function RankSlide({ data }: { data: WrappedData }) {
     if (phase === 'dark') {
       sound.duck(0, 0.6)
       sound.play('heartbeat')
-      const id = setTimeout(() => sound.play('heartbeat', 1), 850)
-      return () => clearTimeout(id)
+      return later(() => sound.play('heartbeat', 1), 850)
     }
     if (phase === 'impact') {
       sound.engine(null)
@@ -754,8 +761,7 @@ function RankSlide({ data }: { data: WrappedData }) {
       sound.play('chord')
       // The theme comes back resolved, in the major.
       sound.scene('anthem')
-      const id = setTimeout(() => sound.duck(1, 2.5), 1800)
-      return () => clearTimeout(id)
+      return later(() => sound.duck(1, 2.5), 1800)
     }
   }, [phase])
   useEffect(() => {
@@ -773,16 +779,16 @@ function RankSlide({ data }: { data: WrappedData }) {
 
   useEffect(() => {
     if (phase !== 'climb') return
-    const timers: Array<ReturnType<typeof setTimeout>> = []
+    const timers: Array<() => void> = []
     let at = 0
     for (let i = 1; i < shown; i++) {
       at += rankClimbGap(i - 1)
-      timers.push(setTimeout(() => setStep(i), at))
+      timers.push(later(() => setStep(i), at))
     }
     at += rankClimbGap(shown - 1)
-    timers.push(setTimeout(() => setStalled(true), at))
-    timers.push(setTimeout(() => setPhase('impact'), at + RANK_STALL_MS))
-    return () => timers.forEach(clearTimeout)
+    timers.push(later(() => setStalled(true), at))
+    timers.push(later(() => setPhase('impact'), at + RANK_STALL_MS))
+    return () => timers.forEach(cancel => cancel())
   }, [phase, shown])
 
   function press(down: boolean) {
@@ -1148,15 +1154,26 @@ export function WrappedStory({
   // Read by the slide clock every frame, so pausing never restarts the slide.
   const pausedRef = useRef(false)
   useEffect(() => { pausedRef.current = paused }, [paused])
+  // Pausing stops everything the slides have scheduled, and the sound with it.
+  useEffect(() => {
+    storyClock.setPaused(paused)
+    sound.setPaused(paused)
+  }, [paused])
+  useEffect(() => () => { storyClock.setPaused(false); sound.setPaused(false) }, [])
   const [audio, setAudio] = useState(() => ({ muted: sound.muted, unlocked: sound.unlocked }))
   // Browsers keep a page silent until the viewer clicks or presses a key.
-  const unlockSound = useCallback(() => {
+  // The sound button is left out: it decides for itself, from the state it was
+  // showing when it was pressed, whether the press means "on" or "mute".
+  const unlockSound = useCallback((e?: { target: EventTarget | null }) => {
+    if (e?.target instanceof Element && e.target.closest('[data-sound-toggle]')) return
     sound.unlock()
     setAudio(a => (a.unlocked === sound.unlocked ? a : { ...a, unlocked: sound.unlocked }))
   }, [])
   const toggleSound = useCallback(() => {
+    // Still locked: this press is the gesture that turns sound on, never a mute.
+    const wasPlaying = sound.unlocked && !sound.muted
     sound.unlock()
-    sound.setMuted(sound.unlocked ? !sound.muted : false)
+    sound.setMuted(wasPlaying)
     setAudio({ muted: sound.muted, unlocked: sound.unlocked })
   }, [])
   useEffect(() => {
@@ -1183,14 +1200,12 @@ export function WrappedStory({
     sound.scene(slide.id)
     sound.duck(1)
     if (slide.id === 'intro' || slide.id === 'archetype' || slide.id === 'rank' || slide.id === 'recap') return
-    const id = setTimeout(() => sound.play('slam'), AFTER_TEASER + 200)
-    return () => clearTimeout(id)
+    return later(() => sound.play('slam'), AFTER_TEASER + 200)
   }, [slide.id])
 
   // The covered slide stays mounted until the transition over it has finished.
   useEffect(() => {
-    const id = setTimeout(() => setNav(n => (n.prev === null ? n : { ...n, prev: null })), 950)
-    return () => clearTimeout(id)
+    return later(() => setNav(n => (n.prev === null ? n : { ...n, prev: null })), 950)
   }, [nav.index])
 
   // One clock per slide: fills the active progress segment, then advances.
@@ -1214,7 +1229,7 @@ export function WrappedStory({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      unlockSound()
+      unlockSound(e)
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return
       if (e.key === 'ArrowRight') go(index + 1)
@@ -1296,6 +1311,7 @@ export function WrappedStory({
           <button
             type="button"
             className="wr-ctl"
+            data-sound-toggle
             style={audio.unlocked ? undefined : { width: 'auto', padding: '0 .9rem', gap: '.4rem' }}
             aria-label={audio.muted || !audio.unlocked ? 'Turn sound on' : 'Mute'}
             onClick={toggleSound}

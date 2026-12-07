@@ -237,6 +237,7 @@ class WrappedSound {
   private nextStepAt = 0
   private stepIndex = 0
   private duckLevel = 1
+  private paused = false
   private sceneId = 'intro'
   private pendingScene: string | null = null
   private answer = true
@@ -313,14 +314,20 @@ class WrappedSound {
       document.addEventListener('visibilitychange', this.onVisibility)
       if (this.wantMusic) this.startMusic()
     }
-    if (this.ctx.state === 'suspended' && !document.hidden) void this.ctx.resume()
+    if (this.ctx.state === 'suspended' && !document.hidden && !this.paused) void this.ctx.resume()
   }
 
   // A tab left in the background should not keep playing.
   private onVisibility = () => {
     if (!this.ctx) return
-    if (document.hidden) void this.ctx.suspend()
+    if (document.hidden || this.paused) void this.ctx.suspend()
     else void this.ctx.resume()
+  }
+
+  /** Freeze all sound, music included, while the story is paused. */
+  setPaused(paused: boolean): void {
+    this.paused = paused
+    this.onVisibility()
   }
 
   // ─── Building blocks ──────────────────────────────────────────────────────
