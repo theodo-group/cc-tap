@@ -137,13 +137,19 @@ Project one-liner (pin it):
 
 ## Post 10 — Wrapped for Claude Code
 
-> Made a Wrapped card for your Claude Code year.
+> I held a button for two seconds to find out my Claude Code rank and I was nervous about it.
 >
-> Sessions, tokens, spend, favorite tools, most active projects, one shareable image, all from local data. Built it for fun. It's also the easiest way to see a year of agent work in one glance.
+> Wrapped for Claude Code: your year one screen at a time. Tokens, API value, your favorite skill, which kind of user you are. Then the rank. Nobody knows how high the scale goes. All local. `npx cc-tap wrapped`
 
-`[VIDEO PLACEHOLDER: generate the Wrapped card, reveal the highlights, end on the shareable image.]`
+`[VIDEO PLACEHOLDER: sound on. Start on the hold-to-reveal button, hold it, show the letter climbing rank by rank, the stall, the landing. Cut to the share card. Do not show any earlier screen: the climb is the whole clip.]`
 
-*Why it can travel: "Wrapped" is a known format people love to share their own version of. If others post theirs, that's free distribution. Consider posting this near year-end for max effect.*
+*Why it can travel: "Wrapped" is a known format people love to post their own version of, and the rank adds the part people compare. The scale is hidden on purpose: someone who posts an S does not know whether SS exists, and whoever replies with one tells them. Post your own card in the first reply. Consider posting this near year-end for max effect.*
+
+Variants to keep in the drawer, each a standalone tweet:
+
+- **The number cut:** lead with your token count or API value from the card ("Claude wrote me the equivalent of N novels this year"), video ends on the card.
+- **The archetype cut:** "Claude Code says I am The Juggler. One repo is never enough." Video is the archetype roulette.
+- **The honesty cut:** "The rank is five made-up axes averaged into a letter. It is not science. I still wanted an S." Screenshot of the radar.
 
 ---
 
@@ -252,6 +258,8 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 `[VIDEO PLACEHOLDER: generate the Wrapped card, reveal the highlights, end on the downloadable image.]`
 
 *Why it can travel: Wrapped is a format people love to post their own version of, which is free distribution if it catches. "Built it for fun on a Friday" is the builder-voice touch. Save it for a strong slot, ideally near year-end.*
+
+*Kept as posted for 0.4.0, when Wrapped was a single card. It is now a full story with a rank reveal and sound: use Post 10 for anything new.*
 
 ---
 
