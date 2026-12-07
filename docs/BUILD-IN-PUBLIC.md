@@ -1,4 +1,4 @@
-# Build in Public — cc-lens
+# Build in Public — cc-tap
 
 Short, builder-tone posts for Twitter/X. One feature per post. Record a quick screen + face video, drop it on the placeholder, post it.
 
@@ -15,11 +15,11 @@ Rules:
 - First line is the hook. No "Today I added...". Start mid-pain.
 - One concrete number or one concrete demo per post. Not both, not zero.
 - The video is the proof. Keep the text short enough that the video has to be watched.
-- Soft CTA only: `npx cc-lens`. Repo link goes in the first reply, never the main tweet (links kill reach).
+- Soft CTA only: `npx cc-tap`. Repo link goes in the first reply, never the main tweet (links kill reach).
 - **Every post is a standalone tweet with its own video.** Not a thread, not "part 2 of." Someone who sees only this one tweet, with no context, should fully get it and want the tool. No "follow-up", no "as I mentioned", no assumed prior post.
 
 Project one-liner (pin it):
-> cc-lens reads your `~/.claude/` and shows what you actually did with Claude Code. No cloud, no account, no API key. `npx cc-lens`
+> cc-tap reads your `~/.claude/` and shows what you actually did with Claude Code. No cloud, no account, no API key. `npx cc-tap`
 
 ---
 
@@ -27,7 +27,7 @@ Project one-liner (pin it):
 
 > Claude Code shows your usage % once, in the terminal, then forgets it. It never writes the limit, the percentage, or the reset time to disk. I checked. It's all server-side.
 >
-> So I reverse-engineered it from your local history. cc-lens now shows your 5h and 7d headroom in the top bar, all reconstructed on your machine.
+> So I reverse-engineered it from your local history. cc-tap now shows your 5h and 7d headroom in the top bar, all reconstructed on your machine.
 >
 > It's approximate and a little cursed. It's also saved me from hitting the wall twice this week.
 
@@ -41,9 +41,9 @@ Project one-liner (pin it):
 
 > Claude Code's real usage % lives only on the server, so any local estimate of it is a guess. I gave the guess a ground truth.
 >
-> In cc-lens you type the % Claude Code shows you once, and it back-solves your cap so the gauge tracks the official figure from then on. An approximation you can pin to reality. Good enough to plan a session around.
+> In cc-tap you type the % Claude Code shows you once, and it back-solves your cap so the gauge tracks the official figure from then on. An approximation you can pin to reality. Good enough to plan a session around.
 
-`[VIDEO PLACEHOLDER: open /usage in cc-lens, paste the % from Claude Code, watch the cap calibrate and the gauge snap to match.]`
+`[VIDEO PLACEHOLDER: open /usage in cc-tap, paste the % from Claude Code, watch the cap calibrate and the gauge snap to match.]`
 
 *Why it can travel: stands alone as "I made a guess accurate," and quietly answers the obvious "how is this even accurate?" objection without needing the prior post.*
 
@@ -53,7 +53,7 @@ Project one-liner (pin it):
 
 > Knowing you're at 80% is useless. Knowing you'll hit 100% in 40 minutes at this pace is the thing.
 >
-> cc-lens now projects where your spend lands by the time the window resets, and pings you before you slam into the cap. So you can move the heavy refactor to after the reset instead of finding out the hard way.
+> cc-tap now projects where your spend lands by the time the window resets, and pings you before you slam into the cap. So you can move the heavy refactor to after the reset instead of finding out the hard way.
 
 `[VIDEO PLACEHOLDER: pace projection line climbing toward the cap, then the "on track to hit cap" warning state.]`
 
@@ -63,7 +63,7 @@ Project one-liner (pin it):
 
 ## Post 4 — the cost number (reveal post)
 
-> I run Claude Code on a flat plan, so I never thought about cost. Then I added cost tracking to cc-lens and saw the API-equivalent number for the month.
+> I run Claude Code on a flat plan, so I never thought about cost. Then I added cost tracking to cc-tap and saw the API-equivalent number for the month.
 >
 > [your real number here, e.g. "$612. On a $20 plan."]
 >
@@ -79,7 +79,7 @@ Project one-liner (pin it):
 
 > Hidden stat in your Claude Code usage: cache reads.
 >
-> Every turn the agent re-reads your context. Paying full input price for that would be brutal. Caching makes it cheap, and cc-lens now shows exactly how much that saved you. Mine was [number]. You never see this anywhere else.
+> Every turn the agent re-reads your context. Paying full input price for that would be brutal. Caching makes it cheap, and cc-tap now shows exactly how much that saved you. Mine was [number]. You never see this anywhere else.
 
 `[VIDEO PLACEHOLDER: costs page, zoom straight to the cache savings panel and the saved figure.]`
 
@@ -91,7 +91,7 @@ Project one-liner (pin it):
 
 > "Wait, what did it just change across those 40 tool calls?"
 >
-> cc-lens replays any past Claude Code session like a recording. Rendered markdown, grouped tool calls, tokens and cost per turn, compaction events marked inline. Scrub back through exactly what the agent did, after the fact.
+> cc-tap replays any past Claude Code session like a recording. Rendered markdown, grouped tool calls, tokens and cost per turn, compaction events marked inline. Scrub back through exactly what the agent did, after the fact.
 
 `[VIDEO PLACEHOLDER: search a session, open replay, scroll the turns, expand a tool call, point at the per-turn cost badge.]`
 
@@ -115,7 +115,7 @@ Project one-liner (pin it):
 
 > Ran the numbers on which tools Claude Code actually uses across all my sessions.
 >
-> cc-lens ranks every tool, colored by category, with MCP servers broken out per server and slash-command usage tracked. The split between Bash, file edits, and MCP says a lot about how you actually work.
+> cc-tap ranks every tool, colored by category, with MCP servers broken out per server and slash-command usage tracked. The split between Bash, file edits, and MCP says a lot about how you actually work.
 
 `[VIDEO PLACEHOLDER: tools page, ranking bar, hover a category, scroll to the MCP and skill breakdown.]`
 
@@ -125,7 +125,7 @@ Project one-liner (pin it):
 
 ## Post 9 — the late-night confession
 
-> The activity calendar in cc-lens just exposed me. My best Claude Code sessions are all after midnight.
+> The activity calendar in cc-tap just exposed me. My best Claude Code sessions are all after midnight.
 >
 > GitHub-style heatmap, streaks, peak hours, day-of-week. Reads your whole history. Mildly attacked by my own dashboard.
 
@@ -155,11 +155,11 @@ Variants to keep in the drawer, each a standalone tweet:
 
 ## Post 11 — why it's all local (the trust post)
 
-> cc-lens reads your Claude Code data straight off disk and ships nothing anywhere. No account, no API key, no server.
+> cc-tap reads your Claude Code data straight off disk and ships nothing anywhere. No account, no API key, no server.
 >
-> Your prompts and code are in those files. A dashboard that uploads them to "see your stats" is the opposite of what I want. `npx cc-lens` reads, renders, done. Stays on your machine.
+> Your prompts and code are in those files. A dashboard that uploads them to "see your stats" is the opposite of what I want. `npx cc-tap` reads, renders, done. Stays on your machine.
 
-`[VIDEO PLACEHOLDER: terminal, run npx cc-lens, dashboard opens, no login screen. Point at "no telemetry".]`
+`[VIDEO PLACEHOLDER: terminal, run npx cc-tap, dashboard opens, no login screen. Point at "no telemetry".]`
 
 *Why it can travel: privacy is a values post that the audience strongly agrees with and amplifies. Good one to pin. Lower viral ceiling than the usage post, but high trust payoff.*
 
@@ -171,7 +171,7 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 
 ### Post R0 — the release roundup
 
-> cc-lens 0.4.0 is out and this one got obsessive about one question: what is Claude Code actually costing me, and where am I wasting it.
+> cc-tap 0.4.0 is out and this one got obsessive about one question: what is Claude Code actually costing me, and where am I wasting it.
 >
 > - Insights that find the waste for you
 > - Monthly budgets with spend-spike alerts
@@ -179,7 +179,7 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 > - Team adoption + MCP governance
 > - And a Wrapped card, because obviously
 >
-> Still reads only your local `~/.claude/`. Still ships nothing anywhere. `npx cc-lens`
+> Still reads only your local `~/.claude/`. Still ships nothing anywhere. `npx cc-tap`
 
 `[VIDEO PLACEHOLDER: 30s fast montage. Insights cards, budget pacing, digest in terminal, Wrapped card. End on the version number.]`
 
@@ -189,7 +189,7 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 
 ### Post R1 — Insights (the savings engine)
 
-> New in cc-lens 0.4.0: I built a thing that reads my Claude Code history and tells me where I'm burning money for no reason.
+> New in cc-tap 0.4.0: I built a thing that reads my Claude Code history and tells me where I'm burning money for no reason.
 >
 > Low cache hit rate. Reaching for the expensive model on a two-message task. Compaction thrash. Wrong plan for how I actually use it. Each one comes with a dollar figure attached.
 >
@@ -203,7 +203,7 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 
 ### Post R2 — Budgets and spike alerts
 
-> Gave cc-lens a monthly budget in 0.4.0. Set a number, it paces you against it and tells you if you're trending over.
+> Gave cc-tap a monthly budget in 0.4.0. Set a number, it paces you against it and tells you if you're trending over.
 >
 > The part I actually wanted: spend-spike detection. One day jumps way above your normal and it flags it, so a runaway agent loop doesn't quietly become your most expensive Tuesday ever.
 
@@ -215,11 +215,11 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 
 ### Post R3 — the digest command
 
-> For the people who live in the terminal: `cc-lens digest`.
+> For the people who live in the terminal: `cc-tap digest`.
 >
 > 0.4.0 added a one-liner that prints your Claude Code week right there in the shell. Spend, top projects, savings, budget pace, spike alerts. No browser, no dashboard, just the numbers where you already are. `--days` and `--team` flags if you want to slice it.
 
-`[VIDEO PLACEHOLDER: clean terminal, type cc-lens digest, the formatted summary prints. Maybe show --days 7.]`
+`[VIDEO PLACEHOLDER: clean terminal, type cc-tap digest, the formatted summary prints. Maybe show --days 7.]`
 
 *Why it can travel: CLI people are a loud, loyal crowd that loves a clean terminal output shot. "No browser, just the numbers where you already are" is the exact pitch they bookmark.*
 
@@ -229,7 +229,7 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 
 > If your team runs Claude Code, 0.4.0 has something for you.
 >
-> cc-lens now shows per-member adoption: who's actually using plan mode, agents, skills, MCP, web, with cost per session and idle badges. Not for surveillance, for spotting who quietly figured out the workflow that everyone else should copy.
+> cc-tap now shows per-member adoption: who's actually using plan mode, agents, skills, MCP, web, with cost per session and idle badges. Not for surveillance, for spotting who quietly figured out the workflow that everyone else should copy.
 
 `[VIDEO PLACEHOLDER: Team adoption view, scroll members, hover the plan-mode / agents / MCP columns, point at an idle badge.]`
 
@@ -239,7 +239,7 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 
 ### Post R5 — MCP governance
 
-> 0.4.0 adds an MCP server inventory across your team in cc-lens.
+> 0.4.0 adds an MCP server inventory across your team in cc-tap.
 >
 > Which servers are actually wired up, who's using them, all built from data already in the redacted exports. If you've ever wondered whether half your team forgot the MCP setup exists, now you can just look.
 
@@ -278,13 +278,13 @@ A self-contained set for the 0.4.0 push: one roundup, then one standalone post p
 - **Each post ships on its own day as its own tweet + video.** They are independent, not a thread. Order is just a suggested calendar, not a dependency.
 - **Order:** Lead with the usage gauge (Post 1), it's your strongest. Then space the rest out, one every 1–2 days. Don't dump them all at once.
 - **Best slots:** the cost reveal (Post 4) and Wrapped (Post 10) are your other two viral shots. Don't post them back to back, stagger them between the quieter feature posts.
-- **First reply:** on every post, drop the repo link + `npx cc-lens` as your own first reply.
+- **First reply:** on every post, drop the repo link + `npx cc-tap` as your own first reply.
 - **If one pops:** quote-tweet or reply to your own viral post with the next standalone feature post. That borrows the attention without making the second one depend on the first.
 
 ## Recording checklist (per post)
 
 - `[ ]` Clean terminal, large readable font
-- `[ ]` Real data, but glance for anything private before recording (cc-lens reads your actual `~/.claude/`)
+- `[ ]` Real data, but glance for anything private before recording (cc-tap reads your actual `~/.claude/`)
 - `[ ]` 20–40 seconds, one feature, one point
 - `[ ]` Say the pain first, then show the fix
 - `[ ]` Fill in any [real number] placeholders from your own dashboard
