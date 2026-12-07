@@ -181,6 +181,7 @@ not covered by that redaction. See [Team mode](./docs/TEAM.md).
 - Session list keyboard navigation: `j` / `k` to move, `Enter` to open, `Esc` to clear.
 - Page shortcuts: `g` plus a page key, for example `g s` for sessions, `g p` for projects, `g c` for costs.
 - Responsive layout with desktop sidebar, collapsible navigation, mobile bottom nav, and mobile menu.
+- The sidebar has four groups. Sessions holds the session tools, Stats the dashboards, Claude Code the files it keeps on disk, and Share the team view, export and settings.
 - Light and dark themes.
 
 ## Multiple Claude Profiles
