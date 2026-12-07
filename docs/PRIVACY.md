@@ -49,7 +49,7 @@ Proxy capture can affect Claude Code's behavior. See
 | General Export (`.cclens.json`) | Downloads stats, session metadata, facets, and recent command history. Treat the file as private; Team redaction does not apply. |
 | Team export (`.cclens-team.json`) | Downloads an allowlisted metrics file. Sharing the file or placing it in a synced folder makes it available to that destination's readers. |
 | `cc-tap push --to <hub-url>` | Builds a Team export and sends it to the hub you specify. The hub stores a redacted copy for team aggregation. |
-| Wrapped PNG | Downloads an aggregate yearly stats card; review it before sharing. |
+| Wrapped card | Renders an aggregate yearly stats card in the browser, to download, copy or hand to the system share sheet. It shows totals and the name of your most used skill, never a project or file name. Nothing is sent anywhere until you post it; the X and LinkedIn buttons only open a compose window with a caption. Review it before sharing. |
 
 Team exports exclude prompts, tool-result content, full project paths, and command
 history by default. They retain project folder names, tool counts, session IDs,

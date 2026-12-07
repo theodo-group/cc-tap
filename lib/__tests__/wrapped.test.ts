@@ -1,0 +1,218 @@
+import { describe, it, expect } from 'vitest'
+import { buildWrapped, longestStreak, rankForScore, shareCaption, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
+
+function session(overrides: Partial<WrappedSession> = {}): WrappedSession {
+  return {
+    project_path: '/Users/alice/proj',
+    start_time: '2026-03-02T10:00:00.000Z',
+    user_message_count: 10,
+    assistant_message_count: 12,
+    tool_counts: {},
+    input_tokens: 1000,
+    output_tokens: 500,
+    message_hours: [],
+    user_message_timestamps: [],
+    uses_task_agent: false,
+    uses_mcp: false,
+    ...overrides,
+  }
+}
+
+/** n sessions on consecutive days from a start date */
+function run(n: number, from: string, overrides: Partial<WrappedSession> = {}): WrappedSession[] {
+  const t0 = new Date(`${from}T10:00:00.000Z`).getTime()
+  return Array.from({ length: n }, (_, i) =>
+    session({ start_time: new Date(t0 + i * 86_400_000).toISOString(), ...overrides }))
+}
+
+describe('longestStreak', () => {
+  it('counts consecutive days and ignores duplicates', () => {
+    expect(longestStreak(['2026-01-01', '2026-01-02', '2026-01-02', '2026-01-03', '2026-01-10'])).toBe(3)
+  })
+  it('is 0 for no days', () => {
+    expect(longestStreak([])).toBe(0)
+  })
+})
+
+describe('buildWrapped', () => {
+  it('keeps only the sessions of the requested year', () => {
+    const d = buildWrapped([session(), session({ start_time: '2025-12-31T23:00:00.000Z' })], 2026)
+    expect(d.sessions).toBe(1)
+    expect(d.messages).toBe(22)
+  })
+
+  it('returns an empty year without dividing by zero', () => {
+    const d = buildWrapped([], 2026)
+    expect(d.sessions).toBe(0)
+    expect(d.cache_hit_rate).toBe(0)
+    expect(d.busiest_hour).toBeNull()
+    expect(d.top_projects).toEqual([])
+    expect(d.archetype.id).toBe('pair-programmer')
+    expect(() => wrappedCopy(d)).not.toThrow()
+  })
+
+  it('totals every kind of token and keeps the breakdown', () => {
+    const d = buildWrapped([session({
+      input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 800, cache_creation_input_tokens: 50,
+    })], 2026)
+    expect(d.total_tokens).toBe(1000)
+    expect(d.cache_read_tokens).toBe(800)
+    expect(d.cache_write_tokens).toBe(50)
+    expect(d.cache_hit_rate).toBeCloseTo(800 / 950)
+  })
+
+  it('ranks projects and tools with their share', () => {
+    const d = buildWrapped([
+      session({ project_path: '/w/alpha', tool_counts: { Read: 6, Bash: 2 } }),
+      session({ project_path: '/w/alpha', tool_counts: { Read: 2 } }),
+      session({ project_path: '/w/beta' }),
+    ], 2026)
+    expect(d.top_projects[0]).toMatchObject({ name: 'alpha', sessions: 2 })
+    expect(d.top_projects[0].share).toBeCloseTo(2 / 3)
+    expect(d.project_count).toBe(2)
+    expect(d.top_tools[0]).toMatchObject({ name: 'Read', calls: 8 })
+    expect(d.tool_calls).toBe(10)
+    expect(d.tool_mix.explore).toBeCloseTo(0.8)
+    expect(d.tool_mix.shell).toBeCloseTo(0.2)
+  })
+
+  it('finds the busiest hour and the night share', () => {
+    const d = buildWrapped([session({ message_hours: [23, 23, 23, 1, 14] })], 2026)
+    expect(d.busiest_hour).toBe(23)
+    expect(d.night_share).toBeCloseTo(0.8)
+  })
+
+  it('counts active hour slots, the busiest day and weekend activity from timestamps', () => {
+    // Local noon keeps the calendar day stable in any timezone.
+    const at = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, '0')}:15:00`).toISOString()
+    const d = buildWrapped([session({
+      user_message_timestamps: [
+        at('2026-03-07', 12), at('2026-03-07', 12), at('2026-03-07', 13), // a Saturday
+        at('2026-03-09', 12),                                              // a Monday
+      ],
+    })], 2026)
+    expect(d.active_hours).toBe(3)
+    expect(d.busiest_day).toEqual({ date: '2026-03-07', messages: 3 })
+    expect(d.weekend_share).toBeCloseTo(0.75)
+    expect(d.weekdays).toEqual([1, 0, 0, 0, 0, 3, 0])
+  })
+
+  it('keeps the session with the most messages as the marathon', () => {
+    const d = buildWrapped([
+      session({ user_message_count: 5, assistant_message_count: 5 }),
+      session({ project_path: '/w/big', user_message_count: 200, assistant_message_count: 300, start_time: '2026-05-04T08:00:00.000Z' }),
+    ], 2026)
+    expect(d.biggest_session).toEqual({ messages: 500, project: 'big', date: '2026-05-04' })
+  })
+
+  it('totals sub-agents and the sessions that used them', () => {
+    const d = buildWrapped([session({ agent_count: 4 }), session({ uses_task_agent: true }), session()], 2026)
+    expect(d.agents).toEqual({ count: 4, sessions: 2 })
+  })
+})
+
+describe('archetype', () => {
+  it('names a night owl from late messages', () => {
+    const d = buildWrapped([session({ message_hours: [23, 0, 1, 2, 15] })], 2026)
+    expect(d.archetype.id).toBe('night-owl')
+  })
+
+  it('names an orchestrator from heavy delegation', () => {
+    const d = buildWrapped(run(4, '2026-02-02', { agent_count: 6 }), 2026)
+    expect(d.archetype.id).toBe('orchestrator')
+  })
+
+  it('names a marathoner from a long streak', () => {
+    const d = buildWrapped(run(30, '2026-02-02'), 2026)
+    expect(d.longest_streak_days).toBe(30)
+    expect(d.archetype.id).toBe('marathoner')
+  })
+
+  it('names a shell whisperer from a shell-heavy toolbox', () => {
+    const d = buildWrapped([session({ tool_counts: { Bash: 90, Read: 10 } })], 2026)
+    expect(d.archetype.id).toBe('shell-whisperer')
+  })
+
+  it('falls back to the pair programmer when nothing stands out', () => {
+    const d = buildWrapped([session({ tool_counts: { Bash: 3, Read: 3, Edit: 2, TodoWrite: 4 }, message_hours: [10, 11, 15] })], 2026)
+    expect(d.archetype.id).toBe('pair-programmer')
+  })
+
+  it('picks the trait furthest above its own bar', () => {
+    // Night share 100% (4x its bar) beats a shell share of 100% (2.5x its bar).
+    const d = buildWrapped([session({ message_hours: [23, 23], tool_counts: { Bash: 10 } })], 2026)
+    expect(d.archetype.id).toBe('night-owl')
+  })
+})
+
+describe('mastery', () => {
+  it('never grades below E, even an empty year', () => {
+    const m = buildWrapped([], 2026).mastery
+    expect(m.rank).toBe('E')
+    expect(m.score).toBe(0)
+    expect(m.axes).toHaveLength(5)
+  })
+
+  it('ranks skills under their short name', () => {
+    const d = buildWrapped(run(2, '2026-03-02', { skill_counts: { 'plugin:review': 3, commit: 1 } }), 2026)
+    expect(d.top_skill).toEqual({ name: 'review', calls: 6 })
+    expect(d.top_skills.map(s => s.name)).toEqual(['review', 'commit'])
+    expect(d.top_skills[0].share).toBeCloseTo(0.75)
+    expect(d.skill_variety).toBe(2)
+    expect(wrappedCopy(d).skills).toBeTruthy()
+  })
+
+  it('puts SS and SSS above S, and G only at a perfect score', () => {
+    expect([0, 14, 15, 30, 84, 85, 91, 92, 96, 97, 99, 100].map(rankForScore))
+      .toEqual(['E', 'E', 'E', 'D', 'A', 'S', 'S', 'SS', 'SS', 'SSS', 'SSS', 'G'])
+  })
+
+  it('keeps every axis within 0..1', () => {
+    const d = buildWrapped(run(300, '2026-01-01', {
+      agent_count: 50, uses_mcp: true, skill_counts: { commit: 9 }, tool_counts: { Bash: 5, Read: 5 },
+      input_tokens: 10, cache_read_input_tokens: 100_000,
+    }), 2026)
+    for (const axis of d.mastery.axes) {
+      expect(axis.value).toBeGreaterThanOrEqual(0)
+      expect(axis.value).toBeLessThanOrEqual(1)
+    }
+  })
+
+  it('ranks a heavy, regular, delegating year above a handful of sessions', () => {
+    const light = buildWrapped(run(3, '2026-02-02'), 2026).mastery
+    const heavy = buildWrapped(run(300, '2026-01-01', {
+      agent_count: 5, uses_mcp: true, skill_counts: { commit: 1 },
+      tool_counts: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`Tool${i}`, 2])),
+      input_tokens: 10, cache_read_input_tokens: 100_000,
+    }), 2026).mastery
+    expect(heavy.score).toBeGreaterThan(light.score)
+    expect(['S', 'SS', 'SSS', 'G']).toContain(heavy.rank)
+    expect(light.rank).toBe('E')
+  })
+})
+
+describe('copy', () => {
+  it('gives every slide a line', () => {
+    const d = buildWrapped(run(40, '2026-02-02', {
+      tool_counts: { Read: 50, Edit: 10 }, message_hours: [10, 11], agent_count: 2, output_tokens: 400_000,
+    }), 2026)
+    for (const line of Object.values(wrappedCopy(d))) expect(line.length).toBeGreaterThan(10)
+  })
+
+  it('is stable for the same year', () => {
+    const d = buildWrapped(run(400, '2026-01-01').slice(0, 300), 2026)
+    expect(wrappedCopy(d)).toEqual(wrappedCopy(d))
+  })
+
+  it('scales the volume line with the number of sessions', () => {
+    const quiet = wrappedCopy(buildWrapped(run(3, '2026-02-02'), 2026)).volume
+    const loud = wrappedCopy(buildWrapped(run(320, '2026-01-01'), 2026)).volume
+    expect(quiet).not.toBe(loud)
+  })
+
+  it('writes a caption that carries the command to run', () => {
+    const caption = shareCaption(buildWrapped(run(12, '2026-02-02'), 2026))
+    expect(caption).toContain('npx cc-tap wrapped')
+    expect(caption).toContain('12 sessions')
+  })
+})
