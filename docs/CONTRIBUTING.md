@@ -44,6 +44,7 @@ Data flow, boundaries and code standards are in [ARCHITECTURE.md](ARCHITECTURE.m
 - `lib/agent-timeline.ts`, `lib/workflow-runs.ts`: agent/workflow investigation
 - `lib/session-ledger.ts`, `lib/reported-cost.ts`: per-turn and reported costs
 - `lib/redact.ts`: Team export allowlist
+- `lib/session-bundle.ts`, `lib/bundle-redact.ts`, `bin/session-bundle.js`: shareable session bundle (export, redaction, `--open <file>`)
 - `lib/__tests__/`: Vitest coverage
 - `proxy/`: raw API forwarding and local capture storage
 - `types/claude.ts`: shared app types

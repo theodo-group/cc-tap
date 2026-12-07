@@ -47,10 +47,6 @@ The session page has the data to explain a bad session and leaves the user to fi
 
 Show what changed between two consecutive captured requests. The first use is finding the edit that invalidated the prompt cache.
 
-### Shareable session
-
-Export one session as a redacted bundle that a colleague opens with `npx cc-tap --open`. Today the only way to show someone a session is to share your screen.
-
 ### Compare two sessions
 
 Put two sessions side by side with cost, turns, context growth and tool mix. Use it to judge a model change, a `CLAUDE.md` edit or a new skill on the same task.
@@ -81,4 +77,4 @@ Pick from this list after the five observations. None of it is committed.
 
 ## Already on main
 
-The session page has a searchable replay, an Agents tab with workflow runs, a Context tab, time windows and tool-call filters. Live Capture and the Raw API tab work through the local proxy. Cost uses Claude Code's reported total when one covers the session, and flags any model that has no price entry. Team mode has redacted exports, a shared-folder view, a push hub and `cc-tap digest`. The CLI has `--demo`, `--open` and builds under a path prefix. [CHANGELOG.md](./CHANGELOG.md) has the detail.
+The session page has a searchable replay, an Agents tab with workflow runs, a Context tab, time windows and tool-call filters. Live Capture and the Raw API tab work through the local proxy. Cost uses Claude Code's reported total when one covers the session, and flags any model that has no price entry. Team mode has redacted exports, a shared-folder view, a push hub and `cc-tap digest`. A session's Share button exports it as a redacted bundle that a colleague opens with `npx cc-tap --open <file>`; raw API captures are not in it. The CLI has `--demo`, `--open` and builds under a path prefix. [CHANGELOG.md](./CHANGELOG.md) has the detail.

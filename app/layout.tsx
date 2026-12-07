@@ -73,7 +73,7 @@ export default function RootLayout({
             <SidebarProvider>
               <div className="flex min-h-screen">
                 <Sidebar />
-                <ClientLayout demo={!!process.env.CC_LENS_DEMO}>{children}</ClientLayout>
+                <ClientLayout demo={!!process.env.CC_LENS_DEMO} bundle={!!process.env.CC_TAP_BUNDLE}>{children}</ClientLayout>
               </div>
               <BottomNav />
               <KeyboardNavProvider />

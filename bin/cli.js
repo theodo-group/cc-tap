@@ -10,6 +10,7 @@ const { openPath } = require('./open-path')
 const { resolveBindHost, LOOPBACK } = require('./bind-host')
 const { readBasePath } = require('./read-base-path')
 const { demoDirs } = require('./demo-dirs')
+const { isBundleFile, readBundle, unpackBundle } = require('./session-bundle')
 
 const PKG_DIR    = path.join(__dirname, '..')
 const STANDALONE = path.join(PKG_DIR, '.next', 'standalone')
@@ -52,7 +53,10 @@ function printBanner(env) {
   console.log(`  ${B}${O}Claude Code Lens${R} ${DIM}(cc-tap)${R}   ${DIM}—  your ~/.claude/ at a glance${R}`)
   console.log(`  ${DIM}Theodo fork of ${R}${upstream}${DIM} · originally made with ♥ by ${R}${author}`)
   console.log()
-  if (env.CC_LENS_DEMO) {
+  if (env.CC_TAP_BUNDLE) {
+    console.log(`  ${B}${O}● SHARED SESSION${R}  ${DIM}— a redacted bundle. Your real ~/.claude/ is not read.${R}`)
+    console.log(`  ${DIM}Run ${R}${O2}npx cc-tap${R}${DIM} (no --open) to see your own data.${R}`)
+  } else if (env.CC_LENS_DEMO) {
     console.log(`  ${B}${O}● DEMO MODE${R}  ${DIM}— fictional sample data. Your real ~/.claude/ is not read.${R}`)
     console.log(`  ${DIM}Run ${R}${O2}npx cc-tap${R}${DIM} (no --demo) to see your own data.${R}`)
   } else {
@@ -105,6 +109,9 @@ function printHelp() {
                     cc-tap before you have history, or for screenshots/demos.
     --open <path>   Open the browser on that app path instead of the overview,
                     e.g. ${O2}/sessions/<id>${R}.
+    --open <file>   Open a session bundle (${O2}.cctap${R}) a colleague exported with
+                    the Share button of a session page. Only the bundle is
+                    shown; your own ~/.claude/ is not read.
     --host <host>   Address to bind (default ${O2}127.0.0.1${R}, loopback only).
                     Set ${O2}0.0.0.0${R} to expose on your LAN. Env: ${O2}CC_LENS_HOST${R}.
     --port <port>   Port to listen on (default ${O2}3000${R}; auto-increments if
@@ -134,6 +141,29 @@ function browserOpenerCommand(url) {
   if (process.platform === 'darwin') return ['open', [url]]
   if (process.platform === 'win32')  return ['rundll32', ['url.dll,FileProtocolHandler', url]]
   return ['xdg-open', [url]]
+}
+
+/** Unpack a session bundle into a throwaway config dir, removed on exit.
+ *  Returns the dir, the checked bundle and the page to land on. */
+function prepareBundle(file) {
+  let dir
+  try {
+    const bundle = readBundle(file)
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tap-bundle-'))
+    const landing = unpackBundle(bundle, path.join(dir, '.claude'))
+    return { dir, landing, bundle }
+  } catch (err) {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true })
+    console.error(`  ${O}✗${R}  Could not open ${file}: ${err?.message ?? err}`)
+    process.exit(1)
+  }
+}
+
+/** A bundle wins over --demo and over a demo flag inherited from the shell */
+function sharedSessionEnv(dir) {
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(dir, '.claude'), CC_TAP_BUNDLE: '1' }
+  delete env.CC_LENS_DEMO
+  return env
 }
 
 function openBrowser(url) {
@@ -322,8 +352,9 @@ async function main() {
     return
   }
 
-  const serverEnv = args.demo
-    ? { ...process.env, ...prepareDemoData(), CC_LENS_DEMO: '1' }
+  const shared = isBundleFile(args.open) ? prepareBundle(args.open) : null
+  const serverEnv = shared ? sharedSessionEnv(shared.dir)
+    : args.demo ? { ...process.env, ...prepareDemoData(), CC_LENS_DEMO: '1' }
     : process.env
 
   printBanner(serverEnv)
@@ -332,8 +363,13 @@ async function main() {
   const hostname = resolveBindHost(args, process.env)
   const port     = await findFreePort(Number(args.port ?? process.env.PORT) || 3000, hostname)
   const url      = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}${readBasePath(STANDALONE)}`
-  const landing  = openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
-  if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a plain app path (e.g. /sessions/<id>).`)
+  const landing  = shared ? shared.landing : openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
+  if (shared) {
+    const { bundle } = shared
+    const what = [bundle.title || bundle.project, bundle.exportedAt && `exported ${bundle.exportedAt.slice(0, 10)}`].filter(Boolean).join(', ')
+    console.log(`  ${DIM}Session:${R}     ${O2}${bundle.sessionId}${R}${what ? `  ${DIM}(${what})${R}` : ''}`)
+  }
+  if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a session bundle on disk nor a plain app path (e.g. /sessions/<id>).`)
 
   console.log(`  ${DIM}Starting server on${R} ${O2}${B}${url}${R}`)
   console.log(`  ${DIM}Inspector proxy is launched on demand from the dashboard.${R}\n`)
@@ -365,7 +401,12 @@ async function main() {
     try { child.kill(signal) } catch {}
   }
 
-  child.on('exit', (code) => { restoreTerminal(); process.exit(code ?? 0) })
+  child.on('exit', (code) => {
+    restoreTerminal()
+    // The unpacked bundle is someone else's session: do not leave it behind
+    if (shared) { try { fs.rmSync(shared.dir, { recursive: true, force: true }) } catch {} }
+    process.exit(code ?? 0)
+  })
 
   process.on('SIGINT',  () => forwardSignal('SIGINT'))
   process.on('SIGTERM', () => forwardSignal('SIGTERM'))
