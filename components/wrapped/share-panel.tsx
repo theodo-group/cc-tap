@@ -32,7 +32,6 @@ function useLogoDataUrl(): string | null {
   return logo
 }
 
-/** The recap card with everything needed to post it: the last screen of the story. */
 export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: () => void }) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const logo = useLogoDataUrl()

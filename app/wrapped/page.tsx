@@ -28,13 +28,11 @@ interface Playback {
 
 export default function WrappedPage() {
   const currentYear = new Date().getFullYear()
-  // In early January the story worth opening is still last year's.
   const [year, setYear] = useState(() => wrappedSeason(new Date()) ?? currentYear)
   const { data, error, isLoading } = useSWR<WrappedData>(`/api/wrapped?year=${year}`, fetcher)
   const [playback, setPlayback] = useState<Playback | null>(null)
   const hasData = Boolean(data && data.sessions > 0)
 
-  // The first visit of a year plays on its own: the reveal is the feature.
   useEffect(() => {
     if (!hasData || localStorage.getItem(seenKey(year))) return
     const id = setTimeout(() => setPlayback(p => p ?? { startAt: 'intro', run: 0 }), 0)

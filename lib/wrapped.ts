@@ -24,7 +24,6 @@ export type ArchetypeId =
 export interface Archetype {
   id: ArchetypeId
   name: string
-  /** One line under the name */
   tagline: string
   /** The number that earned it */
   proof: string
@@ -284,7 +283,6 @@ export function rankForScore(score: number): RankId {
   return RANK_TABLE.find(r => r.rank !== 'F' && score >= r.floor)?.rank ?? 'E'
 }
 
-/** The name a rank goes by, e.g. `Virtuoso` for S. */
 export function rankTitle(rank: RankId): string {
   return RANK_TABLE.find(r => r.rank === rank)?.title ?? ''
 }
@@ -630,7 +628,6 @@ export function wrappedCopy(d: WrappedData): WrappedCopy {
   }
 }
 
-/** The text that travels with the card. */
 export function shareCaption(d: WrappedData): string {
   return [
     `My ${d.year} with Claude Code: rank ${d.mastery.rank} (${d.mastery.title}), ${d.archetype.name}`,

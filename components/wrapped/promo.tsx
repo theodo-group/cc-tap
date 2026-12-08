@@ -19,8 +19,6 @@ function useSeason(): number | null {
   return year
 }
 
-/** True during the season until this year's story has been watched: the
- *  sidebar marks its Wrapped entry with it. */
 export function useWrappedUnseen(pathname: string): boolean {
   const year = useSeason()
   const [unseen, setUnseen] = useState(false)
@@ -32,9 +30,6 @@ export function useWrappedUnseen(pathname: string): boolean {
   return unseen
 }
 
-/** A strip across the top of every page, from December to mid-January, that
- *  sends people to their Wrapped. It goes away once dismissed or once the
- *  story has been watched, and never shows on the Wrapped page itself. */
 export function WrappedPromoBanner({ pathname }: { pathname: string }) {
   const year = useSeason()
   const [hidden, setHidden] = useState(true)

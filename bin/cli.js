@@ -337,7 +337,6 @@ async function main() {
   const port     = await findFreePort(Number(args.port ?? process.env.PORT) || 3000, hostname)
   const url      = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}${readBasePath(STANDALONE)}`
   // --open /sessions/<id>: land on that page rather than the overview.
-  // `cc-tap wrapped` is the shareable entry point: land on the year in review.
   const landing  = openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
   if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a plain app path (e.g. /sessions/<id>).`)
 

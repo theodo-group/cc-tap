@@ -314,7 +314,6 @@ function Punch({ at, children }: { at: number; children: React.ReactNode }) {
   return <div className="wr-punch wr-in" style={delay(at)}><span>{children}</span></div>
 }
 
-/** The common slide: teaser, kicker, one big figure, label, detail, punchline. */
 function StatSlide({
   teaser, kicker, value, format, text, label, detail, punch,
 }: {
@@ -377,7 +376,6 @@ function Confetti({ count = 40, at = 0 }: { count?: number; at?: number }) {
   )
 }
 
-/** Ranked horizontal bars, used for tools and models. */
 function Bars({ rows, startAt }: { rows: Array<{ name: string; share: number; value: string }>; startAt: number }) {
   const max = Math.max(...rows.map(r => r.share), 0.0001)
   return (
@@ -513,8 +511,6 @@ function ClockSlide({ data, punch }: { data: WrappedData; punch: string }) {
   )
 }
 
-/** The streak, one day at a time: a cell lights up for each day while the
- *  count climbs, and embers rise off the flame beside it. */
 function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
   const t = AFTER_TEASER
   const days = data.longest_streak_days
@@ -969,7 +965,6 @@ interface Slide {
   pattern?: Pattern
   /** Which side the illustration sits on (content takes the other) */
   side?: 'left' | 'right'
-  /** The vector illustration that lands beside the figure */
   art?: ArtName
   /** Extra motion for the illustration */
   artClass?: string
@@ -1194,7 +1189,6 @@ export function WrappedStory({
     setPaused(false)
   }, [last])
 
-  // Every slide arrives on a whoosh, and its big figure lands on a thud.
   useEffect(() => {
     sound.play('whoosh')
     sound.scene(slide.id)
@@ -1263,7 +1257,6 @@ export function WrappedStory({
     <div className={`wr-root ${paused ? 'wr-paused' : ''}`} onPointerDownCapture={unlockSound} role="dialog" aria-modal="true" aria-label={`Claude Code Wrapped ${data.year}`}>
       <WrappedStyles />
 
-      {/* Progress segments */}
       <div className="flex gap-1.5 px-4 pt-3 sm:px-6">
         {slides.map((s, i) => (
           <button
@@ -1285,7 +1278,6 @@ export function WrappedStory({
         ))}
       </div>
 
-      {/* Stage */}
       <div className="flex min-h-0 flex-1 p-3 sm:p-5">
         <div className="wr-stage" onClick={onStageClick}>
           <HoldContext.Provider value={hold}>
@@ -1296,7 +1288,6 @@ export function WrappedStory({
         </div>
       </div>
 
-      {/* Controls */}
       <div className="flex items-center justify-between gap-3 px-4 pb-3 sm:px-6 sm:pb-4">
         <button type="button" className="wr-ctl" aria-label="Previous screen" disabled={index === 0} onClick={() => go(index - 1)}>
           <ChevronLeft className="size-5" />

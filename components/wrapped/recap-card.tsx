@@ -87,7 +87,6 @@ export function RecapCard({
         <rect width={CARD_W} height={CARD_H} fill="url(#wr-grid)" />
         <circle cx="805" cy="384" r="250" fill="url(#wr-halo)" />
 
-        {/* Header */}
         {logoDataUrl && (
           <image href={logoDataUrl} x={LEFT} y="52" width="52" height="52" clipPath="url(#wr-logo-clip)" preserveAspectRatio="xMidYMid slice" />
         )}
@@ -123,7 +122,6 @@ export function RecapCard({
         </text>
         <Radar axes={m.axes} ink={CREAM} fill={accent} line={accent} x={556} y={214} size={340} labelSize={17} fontFamily={SANS} />
 
-        {/* Archetype: the one solid block of color */}
         <rect x={LEFT} y="594" width={RIGHT - LEFT} height="164" rx="34" fill={accent} />
         <Art name={ARCHETYPE_ART[a.id]} colors={{ ink: INK, a: CREAM, b: INK, c: '#ffffff' }} x={LEFT + 22} y={610} size={132} />
         <text x={LEFT + 176} y="640" fill={INK} fillOpacity="0.7" fontSize="20" fontWeight="700" letterSpacing="3" fontFamily={MONO}>
@@ -136,7 +134,6 @@ export function RecapCard({
           {a.tagline}
         </text>
 
-        {/* The two headline figures */}
         {[
           { x: LEFT, label: 'TOKENS', value: compact(data.total_tokens), sub: 'in and out, cache included' },
           { x: 540, label: 'API VALUE', value: money(data.total_cost), sub: 'at list prices' },
@@ -154,7 +151,6 @@ export function RecapCard({
           </g>
         ))}
 
-        {/* The shape of a day */}
         {data.hours.map((n, h) => {
           const height = Math.max(4, (n / maxHour) * 112)
           return (
@@ -174,7 +170,6 @@ export function RecapCard({
           MY DAY · PEAK {hourLabel(data.busiest_hour)}
         </text>
 
-        {/* Ledger */}
         {ledger.map(([label, value], i) => {
           const y = 1068 + i * 54
           return (
@@ -190,7 +185,6 @@ export function RecapCard({
           )
         })}
 
-        {/* Footer: the line that brings the next person in */}
         <rect x={LEFT} y="1262" width={RIGHT - LEFT} height="58" rx="29" fill="none" stroke={CREAM} strokeOpacity="0.3" strokeWidth="2" />
         <text x={LEFT + 30} y="1299" fill={CREAM} fontSize="23" fontWeight="600" fontFamily={SANS}>
           Get yours:
@@ -206,7 +200,6 @@ export function RecapCard({
   )
 }
 
-/** Rasterize the card: serialize the live SVG, draw it on a 2x canvas, encode. */
 export async function cardToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
   const xml = new XMLSerializer().serializeToString(svg)
   const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }))

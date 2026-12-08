@@ -280,7 +280,6 @@ export function Art({ name, colors, className, style, x, y, size }: {
 
 // ─── Mastery radar ──────────────────────────────────────────────────────────
 
-/** A point on the radar: axis i of n, at a fraction of the radius. */
 function polar(i: number, n: number, r: number, cx: number, cy: number): [number, number] {
   const angle = -Math.PI / 2 + (i / n) * Math.PI * 2
   return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
@@ -289,7 +288,6 @@ function polar(i: number, n: number, r: number, cx: number, cy: number): [number
 const ring = (n: number, r: number, cx: number, cy: number) =>
   Array.from({ length: n }, (_, i) => polar(i, n, r, cx, cy).map(v => v.toFixed(1)).join(',')).join(' ')
 
-/** One color per rank; the share card and the rank slide take their accent from it. */
 export const RANK_COLORS = {
   F: '#a8a29e', E: '#86efac', D: '#7dd3fc', C: '#c4b5fd', B: '#f9a8d4', A: '#fb923c', S: '#fbbf24', SS: '#fb7185', SSS: '#e879f9', G: '#bef264',
 } as const

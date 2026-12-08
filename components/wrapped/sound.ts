@@ -84,21 +84,18 @@ const at = (offset: number, notes: Note[]): Note[] => notes.map(([s, n, d]) => [
 // chord above, so any lead can play over any progression.
 const CALL: Note[] = [[0, 16, 3], [3, 19, 3], [6, 21, 4], [10, 19, 2], [12, 16, 4], [16, 14, 3], [19, 16, 3], [22, 19, 6], [28, 16, 2], [30, 14, 2]]
 const HOOKS = {
-  /** Syncopated: the main lead */
   bounce: [
     ...CALL,
     ...at(32, [[0, 16, 3], [3, 19, 3], [6, 21, 4], [10, 24, 2], [12, 21, 4], [16, 19, 3], [19, 16, 3], [22, 14, 6], [28, 12, 4]]),
     ...at(64, CALL),
     ...at(96, [[0, 16, 3], [3, 19, 3], [6, 21, 4], [10, 24, 2], [12, 26, 4], [16, 24, 3], [19, 21, 3], [22, 19, 10]]),
   ] as Note[],
-  /** Long held notes: the slow, wide lead */
   float: [
     [0, 21, 6], [6, 19, 2], [8, 16, 8], [16, 14, 6], [22, 16, 2], [24, 19, 8],
     [32, 21, 6], [38, 24, 2], [40, 21, 8], [48, 19, 6], [54, 16, 2], [56, 14, 8],
     [64, 21, 6], [70, 19, 2], [72, 16, 8], [80, 14, 6], [86, 16, 2], [88, 19, 8],
     [96, 24, 6], [102, 21, 2], [104, 19, 8], [112, 16, 6], [118, 19, 2], [120, 21, 8],
   ] as Note[],
-  /** Repeated notes, pushing forward */
   push: [0, 32, 64, 96].flatMap((bar, i) => [
     ...at(bar, [[0, 19, 2], [2, 19, 2], [4, 21, 2], [6, 19, 4], [10, 16, 2], [12, 14, 4]] as Note[]),
     ...at(bar + 16, (i % 2 === 0
@@ -117,10 +114,8 @@ interface Scene {
   bass: string
   /** Chord tones 0..3, low to high. `saw` is the bright sequencer, `bell` a soft FM-like chime. */
   arp?: { steps: string; wave: 'saw' | 'bell'; octave: number; gain: number }
-  /** A wide detuned pad, held for the bar */
   pad: number
   kick?: string
-  /** The big gated snare */
   snare?: string
   /** `x` closed, `X` accented, `o` open */
   hat?: string
@@ -139,7 +134,6 @@ const RUN = '0123012301230123'
 const WAVE = '0123212301232123'
 
 const SCENES: Record<string, Scene> = {
-  // The classic opening: arpeggio and pad alone, no drums yet.
   intro: {
     key: 0, prog: 'home', level: 0.85, pad: 0.8, bass: 's...............',
     arp: { steps: WAVE, wave: 'saw', octave: 2, gain: 0.07 },
@@ -163,12 +157,10 @@ const SCENES: Record<string, Scene> = {
     key: 0, prog: 'dark', level: 1, pad: 0.7, bass: PULSE, ...HALF, fill: true,
     hook: { notes: 'bounce', gain: 0.12 },
   },
-  // Sequencer and drums only: no pad, no lead.
   tools: {
     key: 0, prog: 'drive', level: 0.9, pad: 0, bass: GALLOP, ...BEAT, hat: 'xxXxxxXxxxXxxxXx',
     arp: { steps: '0.0.2.0.1.0.2.3.', wave: 'saw', octave: 2, gain: 0.07 },
   },
-  // Night drive: no kick, just the pad, bells and a slow lead.
   clock: {
     key: 0, prog: 'home', level: 0.85, pad: 0.9, bass: 's...............', hat: 'X...x...x...x...',
     arp: { steps: '0...2...3...1...', wave: 'bell', octave: 3, gain: 0.11 },
@@ -317,14 +309,12 @@ class WrappedSound {
     if (this.ctx.state === 'suspended' && !document.hidden && !this.paused) void this.ctx.resume()
   }
 
-  // A tab left in the background should not keep playing.
   private onVisibility = () => {
     if (!this.ctx) return
     if (document.hidden || this.paused) void this.ctx.suspend()
     else void this.ctx.resume()
   }
 
-  /** Freeze all sound, music included, while the story is paused. */
   setPaused(paused: boolean): void {
     this.paused = paused
     this.onVisibility()
@@ -470,7 +460,6 @@ class WrappedSound {
         this.noise(bus, { dur: 0.5, gain: 0.12, filter: 'highpass', freq: 4000 })
         break
       case 'chord':
-        // The finale's major chord, wide, with a run of bright notes over the top.
         for (const [i, s] of [0, 7, 12, 16, 19, 24].entries()) {
           this.tone(bus, { type: 'sawtooth', freq: semitones(FINALE, s) * (1 + (i % 2 ? 0.004 : -0.004)), dur: 2.8, gain: 0.07, attack: 0.02, cutoff: 2600 })
         }
@@ -567,7 +556,6 @@ class WrappedSound {
     if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(0.7 * level, this.ctx.currentTime, seconds / 3)
   }
 
-  /** Everything off: the story was closed. */
   stop(): void {
     this.music(false)
     this.riser(0)
@@ -615,7 +603,6 @@ class WrappedSound {
     this.musicTimer = null
   }
 
-  /** The hit that opens a scene: a cymbal over a low drum. */
   private crash(delay: number): void {
     const bus = this.musicBus
     if (!bus || delay < 0) return
@@ -634,7 +621,6 @@ class WrappedSound {
     const base = semitones(ROOT, scene.key)
     const v = scene.level
 
-    // Pad: three detuned saws per note, held for the whole bar.
     if (s === 0 && scene.pad > 0) {
       for (const tone of chord) {
         for (const detune of [0.993, 1, 1.007]) {
@@ -642,7 +628,6 @@ class WrappedSound {
         }
       }
     }
-    // Bass: a filtered saw over a sine, the engine of the track.
     const b = scene.bass[s]
     if (b === 'r' || b === 'R' || b === 's') {
       let length = 1
@@ -653,7 +638,6 @@ class WrappedSound {
       this.tone(bus, { type: 'sawtooth', freq, dur, gain: (held ? 0.14 : 0.24) * v, attack: 0.004, cutoff: held ? 500 : 950, sustain: held, delay })
       this.tone(bus, { freq, dur, gain: (held ? 0.2 : 0.3) * v, attack: 0.004, sustain: held, delay })
     }
-    // Arpeggio
     const a = scene.arp?.steps[s]
     if (scene.arp && a && a !== '.') {
       const freq = semitones(base * 2 ** (scene.arp.octave - 1), chord[Number(a)])
@@ -664,7 +648,6 @@ class WrappedSound {
         this.tone(echo, { type: 'sawtooth', freq, dur: STEP * 1.3, gain: scene.arp.gain * v, attack: 0.003, cutoff: 3200, delay })
       }
     }
-    // Lead: two detuned saws with a light vibrato, through the echo.
     if (scene.hook) {
       for (const [step, tone, length] of HOOKS[scene.hook.notes]) {
         if (step !== index) continue
@@ -677,7 +660,6 @@ class WrappedSound {
         this.tone(echo, { type: 'square', freq: freq / 2, dur, gain: g * 0.2, attack: 0.012, cutoff: 1500, sustain: true, delay })
       }
     }
-    // Drums
     if (scene.kick?.[s] === 'x') {
       this.tone(bus, { freq: 150, to: 44, dur: 0.2, gain: 0.6 * v, delay })
       this.noise(bus, { dur: 0.012, gain: 0.08 * v, filter: 'highpass', freq: 3000, delay })
@@ -691,7 +673,6 @@ class WrappedSound {
     const h = scene.hat?.[s]
     if (h === 'x' || h === 'X') this.noise(bus, { dur: h === 'X' ? 0.05 : 0.028, gain: (h === 'X' ? 0.08 : 0.045) * v, filter: 'highpass', freq: 7500, delay })
     if (h === 'o') this.noise(bus, { dur: 0.2, gain: 0.06 * v, filter: 'highpass', freq: 6500, delay })
-    // Tom fill: four drums falling in pitch, at the end of every fourth bar.
     if (scene.fill && bar % 4 === 3 && s >= 12) {
       const pitch = [230, 185, 145, 110][s - 12]
       this.tone(bus, { freq: pitch, to: pitch * 0.45, dur: 0.24, gain: 0.5 * v, delay })
