@@ -13,14 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { TimeWindow } from '@/lib/time-window'
 import type { UsageWindow } from '@/types/claude'
 
-export type RangeMode = 'dates' | '5h'
+export type TimeWindowMode = 'dates' | '5h'
 
 export const FIVE_HOURS_MS = 5 * 60 * 60 * 1000
 
 interface Props {
   window: TimeWindow | null
-  mode: RangeMode
-  onChange: (window: TimeWindow | null, mode: RangeMode) => void
+  mode: TimeWindowMode
+  onChange: (window: TimeWindow | null, mode: TimeWindowMode) => void
 }
 
 const fetcher = (url: string) => apiFetch(url).then(r => r.json())
@@ -39,12 +39,12 @@ function floorMinute(t: number): number {
 }
 
 const ClearButton = ({ onClick }: { onClick: () => void }) => (
-  <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title="Clear range" onClick={onClick}>
+  <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title="Clear time window" onClick={onClick}>
     <X />
   </Button>
 )
 
-export function RangeFilter({ window: w, mode, onChange }: Props) {
+export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
   const [draft, setDraft] = useState<DateRange>({})
   const { data: windowsData } = useSWR<{ windows: UsageWindow[] }>(
     mode === '5h' ? '/api/usage-windows' : null,
@@ -61,7 +61,7 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
 
   const selectedKnown = w ? knownWindows.find(k => k.inferred_start === w.from && k.reset === w.to) : undefined
 
-  function setMode(next: RangeMode) {
+  function setMode(next: TimeWindowMode) {
     if (next === mode) return
     setDraft({})
     if (next === '5h' && w) {
@@ -85,10 +85,10 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Tabs value={mode} onValueChange={v => setMode(v as RangeMode)}>
+      <Tabs value={mode} onValueChange={v => setMode(v as TimeWindowMode)}>
         <TabsList>
           <TabsTrigger value="dates">Dates</TabsTrigger>
-          <TabsTrigger value="5h">5h window</TabsTrigger>
+          <TabsTrigger value="5h">5 hours</TabsTrigger>
         </TabsList>
       </Tabs>
 

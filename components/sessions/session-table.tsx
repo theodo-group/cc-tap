@@ -7,7 +7,7 @@ import { SessionBadges } from './session-badges'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatCost, formatDuration, formatDateTime, formatTokens, projectDisplayName } from '@/lib/decode'
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
-import type { SessionMetrics, SessionWithFacet, SessionsRangeSummary } from '@/types/claude'
+import type { SessionMetrics, SessionWithFacet, SessionsWindowSummary } from '@/types/claude'
 
 const PAGE_SIZE = 25
 
@@ -16,7 +16,7 @@ type SortDir = 'asc' | 'desc'
 
 interface Props {
   sessions: SessionWithFacet[]
-  range?: SessionsRangeSummary
+  windowSummary?: SessionsWindowSummary
 }
 
 interface RowMetrics {
@@ -53,7 +53,7 @@ function SortHeader({
   )
 }
 
-export function SessionTable({ sessions, range }: Props) {
+export function SessionTable({ sessions, windowSummary }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('start_time')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [page, setPage] = useState(1)
@@ -185,12 +185,12 @@ export function SessionTable({ sessions, range }: Props) {
           🔌 mcp
         </label>
         <span className="ml-auto text-[13px] text-muted-foreground">
-          {range ? (
+          {windowSummary ? (
             <>
-              <span className="text-foreground">{range.sessions}</span> sessions ·{' '}
-              <span className="text-foreground">{formatTokens(range.tokens)}</span> tokens ·{' '}
-              <span className="text-primary font-mono">{formatCost(range.cost)}</span> in this range
-              {filtered.length !== range.sessions && <> · {filtered.length} shown</>}
+              <span className="text-foreground">{windowSummary.sessions}</span> sessions ·{' '}
+              <span className="text-foreground">{formatTokens(windowSummary.tokens)}</span> tokens ·{' '}
+              <span className="text-primary font-mono">{formatCost(windowSummary.cost)}</span> in this time window
+              {filtered.length !== windowSummary.sessions && <> · {filtered.length} shown</>}
             </>
           ) : (
             <>{filtered.length} sessions</>
@@ -245,7 +245,7 @@ export function SessionTable({ sessions, range }: Props) {
                             <span className="ml-1.5 px-1 rounded text-[10px] uppercase tracking-wider bg-amber-500/15 text-amber-500 cursor-help">partial</span>
                           </TooltipTrigger>
                           <TooltipContent side="right" className="text-xs">
-                            Session extends outside the range; metrics count only the turns inside it
+                            Session extends outside the time window; metrics count only the turns inside it
                           </TooltipContent>
                         </Tooltip>
                       )}

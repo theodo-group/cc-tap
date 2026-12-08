@@ -1,4 +1,4 @@
-import type { ModelUsage, ReportedCost, SessionMeta, SessionMetrics, SessionSlice, SessionsRangeSummary } from '@/types/claude'
+import type { ModelUsage, ReportedCost, SessionMeta, SessionMetrics, SessionSlice, SessionsWindowSummary } from '@/types/claude'
 import { agentsCost, costOfUsage, estimateTotalCostFromModel, requestMultiplier, sessionCost, type RequestTerms } from '@/lib/pricing'
 import { intersectsWindow, type TimeWindow } from '@/lib/time-window'
 
@@ -325,7 +325,7 @@ export function sliceSession({ session: s, ledger }: LedgeredSession, w: TimeWin
   return { from: w.from, to: w.to, partial, ...metrics }
 }
 
-export function summarizeRange(w: TimeWindow, slices: SessionSlice[]): SessionsRangeSummary {
+export function summarizeWindow(w: TimeWindow, slices: SessionSlice[]): SessionsWindowSummary {
   let tokens = 0
   let cost = 0
   for (const s of slices) {
