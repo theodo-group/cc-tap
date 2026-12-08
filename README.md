@@ -243,6 +243,8 @@ Only a plain app path is accepted (a leading `/`, letters, digits, `/ _ - . ~`, 
 
 ## Share a Session
 
+![Share a session](./public/share-session.png)
+
 To show a colleague one session without sharing your screen, open the session and click **Share**. cc-tap downloads a single `.cctap` file. Your colleague runs:
 
 ```bash
@@ -253,7 +255,7 @@ Their cc-tap opens on that session with its replay, agents, context and costs. I
 
 The bundle holds the session's transcript and those of its sub-agents and Workflow runs. Raw API captures are left out. Before the file is written:
 
-- API keys, tokens, private keys and passwords are masked when they match a known format or sit next to a name such as `API_KEY` or `password`.
+- API keys, tokens and private keys are masked when they match a known format. So is any value assigned to a name such as `API_KEY`, `token` or `password`.
 - E-mail addresses are masked.
 - Your home directory becomes `/Users/user` (or `/home/user`), and your login is replaced wherever else it appears.
 - Images and other attachments are removed.

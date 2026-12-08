@@ -30,7 +30,7 @@ const FILES: Record<string, string> = {
   [`${ID}/subagents/agent-abc123.meta.json`]: JSON.stringify({ agentType: 'Explore', description: 'look in /Users/jdoe' }),
   [`${ID}/subagents/workflows/${RUN}/agent-def456.jsonl`]: jsonl([call(3, 'w1', 'workflow agent')]),
   [`${ID}/subagents/workflows/${RUN}/journal.jsonl`]: jsonl([{ agentId: 'def456', cwd: '/Users/jdoe/Dev/shop' }]),
-  [`${ID}/workflows/${RUN}.json`]: JSON.stringify({ id: RUN, cwd: '/Users/jdoe/Dev/shop' }),
+  [`${ID}/workflows/${RUN}.json`]: JSON.stringify({ id: RUN, cwd: '/Users/jdoe/Dev/shop', scriptPath: 'SCRIPT_PATH' }),
   [`${ID}/workflows/scripts/review-${RUN}.js`]: `// by jdoe@corp.test\nexport const meta = {}`,
   // Not part of a session's layout: must stay out of the bundle
   [`${ID}/notes/private.txt`]: 'not for sharing',
@@ -53,10 +53,12 @@ describe('session bundle', () => {
   beforeAll(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cc-tap-bundle-test-'))
     const projectDir = path.join(tmpDir, 'source', 'projects', '-Users-jdoe-Dev-shop')
+    // A record names its script by absolute path, as Claude Code writes it
+    const scriptPath = path.join(projectDir, ID, 'workflows', 'scripts', `review-${RUN}.js`)
     for (const [rel, text] of Object.entries(FILES)) {
       const target = path.join(projectDir, rel)
       await fs.mkdir(path.dirname(target), { recursive: true })
-      await fs.writeFile(target, text)
+      await fs.writeFile(target, text.replace('SCRIPT_PATH', scriptPath))
     }
     previous = process.env.CLAUDE_CONFIG_DIR
     await useConfigDir(path.join(tmpDir, 'source'))
@@ -96,9 +98,15 @@ describe('session bundle', () => {
     expect(all).not.toContain('iVBORw0KGgo=')
     expect(all).toContain('/Users/user/Dev/shop')
     expect(bundle.redaction.secrets).toBe(1)
-    expect(bundle.redaction.emails).toBe(2)
+    expect(bundle.redaction.emails).toBe(3)
     expect(bundle.redaction.attachments).toBe(1)
     expect(bundle.redaction.home_paths).toBeGreaterThanOrEqual(8)
+  })
+
+  it('carries a workflow script in its record, since the path to it does not travel', async () => {
+    const bundle = (await build())!
+    const record = JSON.parse(bundle.files.find(f => f.path === `workflows/${RUN}.json`)!.text)
+    expect(record.script).toBe('// by [redacted email]\nexport const meta = {}')
   })
 
   it('answers null for a session it does not have, or an id that is not one', async () => {

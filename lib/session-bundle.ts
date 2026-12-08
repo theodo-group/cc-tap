@@ -57,6 +57,23 @@ function redactJSONL(raw: string, redactor: Redactor, onLine?: (line: Record<str
   return out.join('\n') + '\n'
 }
 
+const RECORD_RE = /^workflows\/[^/]+\.json$/
+
+/**
+ * A Workflow record names its script by the absolute path it had on the
+ * exporter's disk, which means nothing once the bundle is opened elsewhere. The
+ * script is put in the record instead, where the workflow page looks first.
+ */
+async function inlineScript(record: unknown, sessionFolder: string): Promise<unknown> {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return record
+  const { script, scriptPath } = record as { script?: unknown; scriptPath?: unknown }
+  if (typeof script === 'string' || typeof scriptPath !== 'string') return record
+  const scriptsDir = path.join(sessionFolder, 'workflows', 'scripts')
+  const resolved = path.resolve(scriptPath)
+  if (!resolved.startsWith(scriptsDir + path.sep)) return record
+  try { return { ...record, script: await readFile(resolved, 'utf-8') } } catch { return record }
+}
+
 function redactFile(relPath: string, raw: string, redactor: Redactor): string {
   if (relPath.endsWith('.jsonl')) return redactJSONL(raw, redactor)
   if (relPath.endsWith('.json')) {
@@ -108,7 +125,11 @@ export async function buildSessionBundle(
   for (const rel of (await walk(dir)).sort()) {
     if (!paths.isBundlePath(rel) || rel === paths.TRANSCRIPT_PATH) continue
     try {
-      files.push({ path: rel, text: redactFile(rel, await readFile(path.join(dir, ...rel.split('/')), 'utf-8'), redactor) })
+      let raw = await readFile(path.join(dir, ...rel.split('/')), 'utf-8')
+      if (RECORD_RE.test(rel)) {
+        try { raw = JSON.stringify(await inlineScript(JSON.parse(raw), dir)) } catch { /* not JSON: redacted as text */ }
+      }
+      files.push({ path: rel, text: redactFile(rel, raw, redactor) })
     } catch { /* unreadable: the bundle goes without it */ }
   }
 

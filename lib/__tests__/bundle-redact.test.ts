@@ -36,6 +36,14 @@ describe('bundle redaction: secrets', () => {
     expect(r.text('postgres://admin:s3cr3tpw@db.internal:5432/app')).toBe(`postgres://${SECRET}@db.internal:5432/app`)
   })
 
+  it('masks a named credential that has no digit in it', () => {
+    const r = redactor()
+    expect(r.text('{"password":"correcthorsebatterystaple"}')).toBe(`{"password":"${SECRET}"}`)
+    expect(r.text('API_KEY=abcdefghijklmnopqrstuvwx')).toBe(`API_KEY=${SECRET}`)
+    expect(r.value({ password: 'correcthorsebatterystaple' })).toEqual({ password: SECRET })
+    expect(r.counts.secrets).toBe(3)
+  })
+
   it('leaves code that only talks about credentials', () => {
     const r = redactor()
     for (const code of [
@@ -45,7 +53,14 @@ describe('bundle redaction: secrets', () => {
       'apiKey = process.env.ANTHROPIC_API_KEY_2',
       'password=${DB_PASSWORD_1}',
       'Use a Bearer authentication header',
+      'password: undefined,',
+      'apiKey: config.apiKey,',
+      'token = session?.accessToken',
+      'const secret = await getSecret(name)',
+      'token: Promise<string>',
+      'API_KEY=changeme-please',
     ]) expect(r.text(code)).toBe(code)
+    expect(r.value({ token: 'config.auth.token', apiKey: 'undefined' })).toEqual({ token: 'config.auth.token', apiKey: 'undefined' })
     expect(r.counts.secrets).toBe(0)
   })
 

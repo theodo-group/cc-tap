@@ -68,8 +68,17 @@ const SECRET_ASSIGNMENT = new RegExp(
   `(${SECRET_NAME}[A-Za-z0-9_-]{0,40}["']?\\s*[=:]\\s*["']?)([^\\s"'\`,;&)]{8,})`, 'gi',
 )
 const SECRET_KEY = new RegExp(SECRET_NAME, 'i')
-// A reference to a secret is not the secret
-const REFERENCE = /^(?:\$|\{|<|\[|process\.env|os\.environ|env\.|import\.meta)/
+// What follows a credential name in code without being a credential: a
+// reference (`$TOKEN`, `process.env.X`, `config.apiKey`), a number
+// (`max_tokens: 4096`), a literal or a type (`token: undefined`), a call or a
+// generic (`getToken(req`, `Promise<string>`)
+const NOT_A_VALUE = new RegExp([
+  '^(?:\\$|\\{|<|\\[|\\*{3})',
+  '^[0-9.,_]+$',
+  '^(?:undefined|null|none|nil|true|false|string|number|boolean|required|optional|redacted|changeme|example|placeholder)\\b',
+  '^[A-Za-z_$][\\w$]*(?:\\??\\.[A-Za-z_$][\\w$]*)+$',
+  '[(<[{]',
+].join('|'), 'i')
 
 // The lookbehind starts a match at the head of a run only, so a long blob is read once
 const EMAIL_RE = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g
@@ -87,8 +96,10 @@ const COMMON_LOGINS = new Set([
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** A real credential mixes letters and digits; `undefined`, `4096` and `string` do not */
-const looksLikeSecret = (v: string) => /[A-Za-z]/.test(v) && /[0-9]/.test(v) && !REFERENCE.test(v)
+/** With no name to go by, a token is told from a word by its mix of letters and digits */
+const looksLikeToken = (v: string) => /[A-Za-z]/.test(v) && /[0-9]/.test(v)
+/** A value under a credential name is one unless it reads as code: a passphrase has no digit */
+const isNamedSecret = (v: string) => !NOT_A_VALUE.test(v)
 
 export function createRedactor(identity: RedactorIdentity = {}): Redactor {
   const counts: RedactionCounts = { secrets: 0, emails: 0, home_paths: 0, attachments: 0 }
@@ -111,13 +122,13 @@ export function createRedactor(identity: RedactorIdentity = {}): Redactor {
       s = s.replace(re, () => { counts.secrets++; return SECRET })
     }
     s = s.replace(AUTH_SCHEME, (m, scheme: string, gap: string, value: string) => {
-      if (!looksLikeSecret(value)) return m
+      if (!looksLikeToken(value)) return m
       counts.secrets++
       return `${scheme}${gap}${SECRET}`
     })
     s = s.replace(URL_CREDENTIALS, (_m, scheme: string) => { counts.secrets++; return `${scheme}${SECRET}@` })
     s = s.replace(SECRET_ASSIGNMENT, (m, name: string, value: string) => {
-      if (!looksLikeSecret(value)) return m
+      if (!isNamedSecret(value)) return m
       counts.secrets++
       return `${name}${SECRET}`
     })
@@ -148,7 +159,7 @@ export function createRedactor(identity: RedactorIdentity = {}): Redactor {
     if (typeof input === 'string') {
       // A thinking block's signature is opaque base64: nothing to find, and random matches to avoid
       if (key === 'signature') return input
-      if (key && SECRET_KEY.test(key) && input.length >= 8 && looksLikeSecret(input)) {
+      if (key && SECRET_KEY.test(key) && input.length >= 8 && isNamedSecret(input)) {
         counts.secrets++
         return SECRET as T
       }
