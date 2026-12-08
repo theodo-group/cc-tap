@@ -116,7 +116,7 @@ function printHelp() {
  *  data is regenerated on every --demo launch so its dates always end "today".
  *  Nothing from the real ~/.claude/ is read. */
 function prepareDemoData() {
-  const demoDir = path.join(os.homedir(), '.cc-lens', 'demo', '.claude')
+  const demoDir = path.join(process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens'), 'demo', '.claude')
   try {
     const { generate } = require('./generate-sample.js')
     generate(demoDir, { days: 90, seed: 42 })

@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import os from 'node:os'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
+import { configDir } from '@/lib/config'
 
-const ROOT = path.join(os.homedir(), '.cc-lens')
+const ROOT = configDir()
 const PID_FILE = path.join(ROOT, 'proxy.json')
 
 export interface ProxyState {
@@ -99,7 +99,7 @@ export async function startProxy(): Promise<ProxyState> {
   const port = await findFreePort(8089)
   const script = resolveProxyScript()
   if (!script) {
-    throw new Error('proxy/server.js not found in cwd or ~/.cc-lens/')
+    throw new Error(`proxy/server.js not found in cwd or ${ROOT}`)
   }
 
   // --disable-warning=ExperimentalWarning: the proxy uses node:sqlite, which

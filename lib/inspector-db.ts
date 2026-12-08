@@ -1,11 +1,11 @@
 import path from 'path'
-import os from 'os'
 import fs from 'fs'
 import zlib from 'zlib'
 import { DatabaseSync } from 'node:sqlite'
+import { configDir } from '@/lib/config'
 import type { CaptureRow, CaptureSummary, CaptureDetail, AnthropicRequestBody } from '@/types/inspector'
 
-const ROOT = path.join(os.homedir(), '.cc-lens')
+const ROOT = configDir()
 const DB_PATH = path.join(ROOT, 'inspector.db')
 const PAYLOADS_DIR = path.join(ROOT, 'payloads')
 
