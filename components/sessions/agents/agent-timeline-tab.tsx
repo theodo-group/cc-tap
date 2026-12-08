@@ -18,6 +18,8 @@ interface Props {
   sessionId: string
   timeline: AgentTimeline
   window: TimeWindow | null
+  expanded: Set<string> | undefined
+  onExpandedChange(next: Set<string>): void
   onWindowChange(w: TimeWindow | null): void
   onSelectAgent(agent: AgentRun, atMs?: number): void
   onSelectWorkflow(run: WorkflowRun): void
@@ -76,9 +78,9 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
 
 const MATCH_LIST_PAGE = 100
 
-export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
+export function AgentTimelineTab({ sessionId, timeline, window: win, expanded: expandedState, onExpandedChange, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
   const runs = useMemo(() => timeline.workflows ?? [], [timeline])
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(runs.length === 1 ? [runs[0].id] : []))
+  const expanded = useMemo(() => expandedState ?? new Set(runs.length === 1 ? [runs[0].id] : []), [expandedState, runs])
   const [zoom, setZoom] = useState(true)
 
   const searchParams = useSearchParams()
@@ -93,13 +95,11 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
   const [listLimit, setListLimit] = useState(MATCH_LIST_PAGE)
 
   const onToggle = useCallback((id: string) => {
-    setExpanded(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }, [])
+    const next = new Set(expanded)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    onExpandedChange(next)
+  }, [expanded, onExpandedChange])
   const onSelect = onSelectAgent
   const onOrchestratorClick = onOpenOrchestratorAt
 
@@ -191,8 +191,8 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           )}
           {expandable.length > 0 && (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set(expandable))}>Expand all</Button>
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>Collapse all</Button>
+              <Button variant="ghost" size="sm" onClick={() => onExpandedChange(new Set(expandable))}>Expand all</Button>
+              <Button variant="ghost" size="sm" onClick={() => onExpandedChange(new Set())}>Collapse all</Button>
             </>
           )}
         </div>
