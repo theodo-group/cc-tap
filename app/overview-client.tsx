@@ -62,8 +62,12 @@ function isoDay(date: Date): string {
   return toDay(date).toISOString().slice(0, 10)
 }
 
+function inclusiveDayCount(from: Date, to: Date): number {
+  return Math.max(1, Math.round((toDay(to).getTime() - toDay(from).getTime()) / 86_400_000) + 1)
+}
+
 function previousRange(from: Date, to: Date): { from: Date; to: Date } {
-  const days = Math.max(1, Math.round((toDay(to).getTime() - toDay(from).getTime()) / 86_400_000) + 1)
+  const days = inclusiveDayCount(from, to)
   const prevTo = new Date(toDay(from))
   prevTo.setDate(prevTo.getDate() - 1)
   const prevFrom = new Date(prevTo)
@@ -80,7 +84,7 @@ function filterActivityByRange(dailyActivity: DailyActivity[], from: Date, to: D
   return dailyActivity.filter(d => inRange(d.date, from, to))
 }
 
-function sessionCost(session: SessionWithFacet): number {
+function estimatedCostOf(session: SessionWithFacet): number {
   return session.estimated_cost ?? 0
 }
 
@@ -116,7 +120,7 @@ export function OverviewClient() {
 
   const usingCustom = !!(customRange.from && customRange.to)
   const chartDays = usingCustom
-    ? Math.ceil((customRange.to!.getTime() - customRange.from!.getTime()) / (24 * 60 * 60 * 1000)) + 1
+    ? inclusiveDayCount(customRange.from!, customRange.to!)
     : datePreset === '7d' ? 7 : datePreset === '30d' ? 30 : 90
   const effectiveDateFrom = usingCustom
     ? format(customRange.from!, 'MM/dd/yyyy')
@@ -190,8 +194,8 @@ export function OverviewClient() {
       0
     )
 
-    const totalCost = rangeSessions.reduce((sum, s) => sum + sessionCost(s), 0)
-    const previousCost = previousSessions.reduce((sum, s) => sum + sessionCost(s), 0)
+    const totalCost = rangeSessions.reduce((sum, s) => sum + estimatedCostOf(s), 0)
+    const previousCost = previousSessions.reduce((sum, s) => sum + estimatedCostOf(s), 0)
     const totalCacheSavings = rangeSessions.reduce((sum, s) => sum + sessionCacheSavings(s), 0)
     const modelUsage = rangeSessions.reduce<Record<string, NonNullable<SessionWithFacet['model_usage']>[string]>>((acc, session) => {
       for (const [model, usage] of Object.entries(session.model_usage ?? {})) {
@@ -249,7 +253,7 @@ export function OverviewClient() {
         existing.session_count += 1
         existing.total_messages += (session.user_message_count ?? 0) + (session.assistant_message_count ?? 0)
         existing.total_duration_minutes += session.duration_minutes ?? 0
-        existing.estimated_cost += sessionCost(session)
+        existing.estimated_cost += estimatedCostOf(session)
         existing.input_tokens += session.input_tokens ?? 0
         existing.output_tokens += session.output_tokens ?? 0
         existing.uses_mcp = existing.uses_mcp || session.uses_mcp
@@ -306,7 +310,7 @@ export function OverviewClient() {
         const day = d.date.slice(0, 10)
         return rangeSessions
           .filter(s => s.start_time.slice(0, 10) === day)
-          .reduce((sum, s) => sum + sessionCost(s), 0)
+          .reduce((sum, s) => sum + estimatedCostOf(s), 0)
       }),
       modelUsage,
       hourCounts,
