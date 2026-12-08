@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSessions } from '@/lib/claude-reader'
-import { FALLBACK_MODEL, estimateTotalCostFromModel, cacheEfficiency, hasKnownPricing, isSyntheticModel, pricedAs, usageCost } from '@/lib/pricing'
+import { FALLBACK_MODEL, estimateTotalCostFromModel, cacheEfficiency, hasKnownPricing, isSyntheticModel, pricedAs, rateTable, usageCost } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import type { CostAnalytics, ModelCostBreakdown, DailyCost, ProjectCost, ModelUsage, SessionMeta } from '@/types/claude'
 
@@ -184,6 +184,7 @@ export async function GET(req: Request) {
     models,
     daily,
     by_project,
+    rates: rateTable(),
   }
   return NextResponse.json(result)
 }

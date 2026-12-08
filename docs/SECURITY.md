@@ -34,6 +34,8 @@ Please include:
   sharing flows; Live Capture forwards requests upstream and stores local copies.
 - The packaged CLI binds to `127.0.0.1` by default.
 - LAN access requires an explicit `--host 0.0.0.0` (or `CC_LENS_HOST=0.0.0.0`) opt-in.
+- Requests addressed to an unknown hostname (DNS rebinding) and cross-origin
+  writes are refused; `CC_LENS_ALLOWED_HOSTS` names extra hostnames.
 - The Team push token protects the push endpoint, not every dashboard/API route.
   A network-accessible instance needs appropriate network/access controls.
 

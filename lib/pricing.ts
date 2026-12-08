@@ -1,4 +1,4 @@
-import type { TurnUsage, ModelUsage, SessionMeta, FallbackPricedModel } from '@/types/claude'
+import type { TurnUsage, ModelUsage, RateRow, SessionMeta, SessionPrices, FallbackPricedModel } from '@/types/claude'
 import { parseModel } from '@/lib/model-label'
 import { statePath } from '@/lib/state-dir'
 
@@ -113,12 +113,16 @@ function getPricingTable(): Record<string, TokenPricing> {
   return perToken
 }
 
-export const PRICING: Record<string, TokenPricing> = new Proxy({} as Record<string, TokenPricing>, {
-  get:           (_, k: string)        => getPricingTable()[k],
-  has:           (_, k: string)        => k in getPricingTable(),
-  ownKeys:       ()                    => Reflect.ownKeys(getPricingTable()),
-  getOwnPropertyDescriptor: (_, k: string) => Object.getOwnPropertyDescriptor(getPricingTable(), k),
-})
+export function rateTable(): RateRow[] {
+  return Object.entries(getPricingTable()).map(([model, p]) => ({
+    model,
+    input: p.input * 1_000_000,
+    output: p.output * 1_000_000,
+    cacheWrite: p.cacheWrite * 1_000_000,
+    cacheWrite1h: p.cacheWrite1h * 1_000_000,
+    cacheRead: p.cacheRead * 1_000_000,
+  }))
+}
 
 function matchesPricingKey(model: string, key: string): boolean {
   return model === key || model.startsWith(`${key}-`)
@@ -265,6 +269,27 @@ export function sessionCost(s: SessionMeta): number {
 
 export function agentsCost(s: Pick<SessionMeta, 'agent_model_usage'>): number {
   return costOfUsage(s.agent_model_usage)
+}
+
+/** What reading from cache saved over sending the same tokens as fresh input */
+export function sessionCacheSavings(s: SessionMeta): number {
+  const saved = (model: string, tokens: number) => {
+    const p = getPricing(model)
+    return tokens * (p.input - p.cacheRead)
+  }
+  if (s.model_usage && Object.keys(s.model_usage).length > 0) {
+    return Object.entries(s.model_usage).reduce((sum, [model, u]) => sum + saved(model, u.cacheReadInputTokens ?? 0), 0)
+  }
+  return saved(FALLBACK_MODEL, s.cache_read_input_tokens ?? 0)
+}
+
+/** A session's cost figures, priced on the server so pricing.json applies */
+export function sessionPrices(s: SessionMeta): SessionPrices {
+  return {
+    estimated_cost: sessionCost(s),
+    agents_cost: agentsCost(s),
+    cache_savings: sessionCacheSavings(s),
+  }
 }
 
 export { getPricing }

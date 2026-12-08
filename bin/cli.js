@@ -10,6 +10,7 @@ const { openPath } = require('./open-path')
 const { resolveBindHost, LOOPBACK } = require('./bind-host')
 const { readBasePath } = require('./read-base-path')
 const { demoDirs } = require('./demo-dirs')
+const { resolvePathEnv } = require('./path-env')
 const { isBundleFile, readBundle, unpackBundle } = require('./session-bundle')
 
 const PKG_DIR    = path.join(__dirname, '..')
@@ -343,6 +344,7 @@ async function main() {
   if (argv.includes('--version') || argv.includes('-v')) { console.log(readVersion()); return }
 
   const args = parseArgs(argv)
+  process.env = resolvePathEnv(process.env, process.cwd())
   if (args._[0] === 'push') {
     await runPush(args)
     return

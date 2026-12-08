@@ -14,7 +14,6 @@ import { OverviewConversationTable } from '@/components/overview/conversation-ta
 import { LiveSessionsPanel } from '@/components/overview/live-sessions-panel'
 import { StatCard } from '@/components/overview/stat-card'
 import { formatTokens, formatBytes, formatCost, pathToSlug, pluralize } from '@/lib/decode'
-import { FALLBACK_MODEL, getPricing } from '@/lib/pricing'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -86,17 +85,6 @@ function filterActivityByRange(dailyActivity: DailyActivity[], from: Date, to: D
 
 function estimatedCostOf(session: SessionWithFacet): number {
   return session.estimated_cost ?? 0
-}
-
-function sessionCacheSavings(session: SessionWithFacet): number {
-  if (session.model_usage && Object.keys(session.model_usage).length > 0) {
-    return Object.entries(session.model_usage).reduce((sum, [model, usage]) => {
-      const p = getPricing(model)
-      return sum + ((usage.cacheReadInputTokens ?? 0) * (p.input - p.cacheRead))
-    }, 0)
-  }
-  const p = getPricing(FALLBACK_MODEL)
-  return (session.cache_read_input_tokens ?? 0) * (p.input - p.cacheRead)
 }
 
 export function OverviewClient() {
@@ -196,7 +184,7 @@ export function OverviewClient() {
 
     const totalCost = rangeSessions.reduce((sum, s) => sum + estimatedCostOf(s), 0)
     const previousCost = previousSessions.reduce((sum, s) => sum + estimatedCostOf(s), 0)
-    const totalCacheSavings = rangeSessions.reduce((sum, s) => sum + sessionCacheSavings(s), 0)
+    const totalCacheSavings = rangeSessions.reduce((sum, s) => sum + s.cache_savings, 0)
     const modelUsage = rangeSessions.reduce<Record<string, NonNullable<SessionWithFacet['model_usage']>[string]>>((acc, session) => {
       for (const [model, usage] of Object.entries(session.model_usage ?? {})) {
         const existing = acc[model] ?? {

@@ -32,6 +32,8 @@ lib/ shared (no I/O; used by routes, pages or both)
   context-series.ts, time-window.ts, time-scale.ts, windowed-replay.ts, workflow-agents.ts   session page
   replay-search.ts, search-query.ts, tool-categories.ts, model-label.ts, decode.ts, sse.ts, redact.ts, utils.ts
                         replay search, term matching, labels, formatting, SSE parsing, Team allowlist, cn()
+  request-guard.ts, mask-secrets.ts
+                        Host/Origin check behind proxy.ts; credential masking for /api/settings
   tool-display.ts       the text a replay card shows for a tool call and its result, which the search indexes
   nav-pages.ts          sidebar groups, which pages show by default, and the split between sidebar and More
 lib/ browser-side (imported only by client code)
@@ -47,8 +49,12 @@ app/**/page.tsx         client pages (app/page.tsx and app/live/page.tsx are ser
 components/**           panels and charts; SWR refreshInterval polls (often 5 s or 30 s)
 ```
 
-- `pricing.ts` also runs in the browser with only the vendored table: `pricing.json` overrides reach server-computed
-  costs, not the Costs page rate table, Overview cache savings or the session page's agent cost.
+- `pricing.ts` also runs in the browser with only the vendored table, so pages show costs the server priced:
+  `SessionWithFacet` carries `estimated_cost`, `agents_cost` and `cache_savings` (`sessionPrices()`), and
+  `/api/costs` carries the merged rate table as `rates`.
+- `proxy.ts` (Next's request hook, unrelated to `proxy/`) runs `lib/request-guard.ts` on every request: a Host other
+  than `localhost`, an IP literal, the machine's name or `CC_LENS_ALLOWED_HOSTS` gets a 403 (DNS rebinding), and so
+  does a write whose `Origin` is another site. `/api/team/push` is exempt; it checks its own token.
 - Routes that touch files themselves: `projects`, `projects/[slug]`, `tools` (scan JSONL), `sessions/[id]/workflows/[runId]`
   (workflow scripts). Server-side writes: `PATCH /api/memory`, `PUT /api/config`, `POST /api/team/push`, and
   `POST /api/proxy/start|stop` (the proxy and `proxy.json`).
@@ -73,9 +79,10 @@ components/**           panels and charts; SWR refreshInterval polls (often 5 s 
 | Variable | Read by | Default / note |
 | --- | --- | --- |
 | `CLAUDE_CONFIG_DIR` | `lib/claude-reader.ts`, `bin/cli.js`, `lib/demo-data.ts` | `~/.claude` |
-| `CC_LENS_CONFIG_DIR`, `CC_LENS_TEAM_DIR` | `lib/config.ts`, `pricing.ts`, `context-limits.ts`, `team-reader.ts` | `~/.cc-lens`, `<config dir>/team`. Moves only `config.json`, `pricing.json`, `context.json`, `team/`: the rest is hard-coded to `~/.cc-lens/` in `proxy/server.js`, `inspector-db.ts`, `proxy-control.ts`, `bin/cli.js` |
+| `CC_LENS_CONFIG_DIR`, `CC_LENS_TEAM_DIR` | `lib/state-dir.ts`, `pricing.ts`, `context-limits.ts`, `team-reader.ts`, `proxy/server.js`, `bin/demo-dirs.js` | `~/.cc-lens`, `<config dir>/team`. Moves every file in the table above |
 | `CC_LENS_TEAM_TOKEN`, `CC_LENS_TEAM_INSECURE_LOCAL` | hub: `app/api/team/push`; member: `cc-tap push` (or `--token`) | push refused without a token unless insecure-local is `1`/`true` |
 | `CC_LENS_HOST`, `PORT` | `bin/bind-host.js`, `bin/cli.js` | `127.0.0.1`; 3000, or the next free port |
+| `CC_LENS_ALLOWED_HOSTS` | `proxy.ts` (`lib/request-guard.ts`) | empty: only `localhost`, IP literals and the machine's name answer; comma-separated extra hostnames, or `*` (set by `vercel.json`) |
 | `CC_LENS_DEMO` | `bin/cli.js`, `lib/demo-data.ts`, `app/layout.tsx` (banner); set by `vercel.json` | off |
 | `CC_TAP_BASE_PATH` | `next.config.ts`, `lib/base-path.ts` | empty; build time only |
 | `CC_LENS_PROXY_PORT`, `CC_LENS_UPSTREAM` | `proxy/server.js` | 8089 (overwritten by `proxy-control.ts`); `https://api.anthropic.com` |
@@ -96,8 +103,9 @@ once a minute: rows and payload files older than `CC_LENS_RETENTION_DAYS`, then 
 `lib/inspector-db.ts` opens the database read-only and gunzips bodies from `payloads/` for `app/api/captures`,
 `app/api/captures/[reqId]` and `app/api/sessions/[id]/captures`. The schema has a JS writer (`proxy/server.js`,
 `proxy/schema.sql`) and a TS reader (`lib/inspector-db.ts`, row type `CaptureRow` in `types/inspector.ts`); change
-all three together. There is no migration: `schema.sql` is `CREATE TABLE IF NOT EXISTS`, so a new column needs an
-`ALTER TABLE` path for existing databases.
+all three together. `proxy/migrate.js` runs on proxy start: `APPEND_ONLY_MIGRATIONS[v]` takes a database at `PRAGMA user_version`
+v to v + 1, in a transaction. Step 0 is `schema.sql`. Add a column by appending an `ALTER TABLE` step; never edit a
+shipped one.
 
 ## Distribution
 

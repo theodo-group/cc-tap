@@ -45,6 +45,10 @@ reach it (an office box, a small VM, behind your VPN):
 CC_LENS_TEAM_TOKEN='replace-with-your-shared-secret' npx cc-tap --host 0.0.0.0
 ```
 
+Pushes reach the hub under any name. To open the hub's dashboard under a DNS
+name such as `hub.internal`, add it to `CC_LENS_ALLOWED_HOSTS`; see
+[Network Access](./PRIVACY.md#network-access).
+
 The token authenticates `/api/team/push`, not the dashboard's other routes. The
 hub can expose the local history of the account running it; use appropriate
 network/access controls and HTTPS or another protected transport for remote

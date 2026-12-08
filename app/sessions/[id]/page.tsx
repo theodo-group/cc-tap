@@ -11,7 +11,6 @@ import { TurnList } from '@/components/sessions/replay/turn-list'
 import { SessionBadges } from '@/components/sessions/session-badges'
 import { ShareSessionButton } from '@/components/sessions/share-session-button'
 import { formatCost, formatTokens, formatDuration, projectDisplayName } from '@/lib/decode'
-import { agentsCost as priceAgents } from '@/lib/pricing'
 import { modelLabel } from '@/lib/model-label'
 import { groupByRun, sortWorkflowAgents } from '@/lib/workflow-agents'
 import type { AgentRun, AgentTimeline, ReplayData, SessionWithFacet, WorkflowRun } from '@/types/claude'
@@ -80,7 +79,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
   }, [sessionReplay, win])
 
   const sessionCostWithAgents = meta?.estimated_cost ?? sessionReplay?.total_cost ?? 0
-  const agentsCost = useMemo(() => (meta ? priceAgents(meta) : 0), [meta])
+  const agentsCost = meta?.agents_cost ?? 0
   const costSource = meta?.reported_cost ? 'Reported by Claude Code' : 'Estimated from the rate table'
   const sessionAgentCount = meta?.agent_count ?? 0
   const shownCost = win ? (windowedReplay?.total_cost ?? 0) : sessionCostWithAgents

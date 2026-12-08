@@ -76,6 +76,12 @@ private local data and includes APIs that write memory files. A Team push token
 authenticates pushes; it does not add access control to every dashboard route.
 Use suitable network/access controls when making a hub reachable.
 
+Whatever the bind address, the server answers only requests addressed to
+`localhost`, an IP address, this machine's name, or a name listed in
+`CC_LENS_ALLOWED_HOSTS`, and refuses writes whose `Origin` is another site. This
+stops a web page from reaching the dashboard through DNS rebinding. The settings
+API masks `env` and `headers` values and credential-named fields.
+
 The `push` command sends data to the selected hub; use HTTPS or another protected
 transport for remote sharing. Live Capture forwards requests upstream. npm also
 needs network access to download the package and dependencies on first use.

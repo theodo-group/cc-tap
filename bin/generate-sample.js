@@ -132,6 +132,7 @@ function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
 const DEMO_MARKER = '.cc-tap-demo'
 const DEMO_VERSION = '4'
+const ACCOUNT_STUB = { oauthAccount: { organizationType: 'max20x' } }
 
 function isDemoDir(dir) {
   return fs.existsSync(path.join(dir, DEMO_MARKER))
@@ -139,6 +140,18 @@ function isDemoDir(dir) {
 
 function isCurrentDemo(dir) {
   try { return fs.readFileSync(path.join(dir, DEMO_MARKER), 'utf8').trim() === DEMO_VERSION } catch { return false }
+}
+
+function hasLegacyAccountStub(dir) {
+  try {
+    return fs.readFileSync(path.join(dir, '.claude.json'), 'utf8') === JSON.stringify(ACCOUNT_STUB, null, 2) + '\n'
+  } catch {
+    return false
+  }
+}
+
+function isGeneratedDir(dir) {
+  return isDemoDir(dir) || hasLegacyAccountStub(dir)
 }
 
 function assertSafeOutDir(dir, env) {
@@ -153,6 +166,9 @@ function assertSafeOutDir(dir, env) {
   const active = env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : null
   if (resolved === path.join(os.homedir(), '.claude') || (resolved === active && !isDemoDir(resolved))) {
     throw new Error(`refusing to generate into ${resolved}: it holds your real Claude Code data`)
+  }
+  if (fs.existsSync(resolved) && fs.readdirSync(resolved).length > 0 && !isGeneratedDir(resolved)) {
+    throw new Error(`refusing to generate into ${resolved}: it holds files this generator did not write`)
   }
 }
 function writeJSON(file, obj) {
@@ -448,7 +464,7 @@ function generate(outDir, opts) {
   fs.mkdirSync(memDir, { recursive: true })
   fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '# acme-web notes\n\n- Cart state lives in a Zustand store, not React context.\n- The checkout 500 was an empty-array assumption in the webhook handler.\n')
 
-  writeJSON(path.join(outDir, '.claude.json'), { oauthAccount: { organizationType: 'max20x' } })
+  writeJSON(path.join(outDir, '.claude.json'), ACCOUNT_STUB)
   fs.writeFileSync(path.join(outDir, DEMO_MARKER), DEMO_VERSION + '\n')
 
   return { totalSessions, totalMessages, days, projects: PROJECTS.length, ...agentSummary }
