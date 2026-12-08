@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { AgentRun, AgentTimeline, WorkflowRun } from '@/types/claude'
-import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, NUDGE_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, ORCHESTRATOR_KEY, type MarkLayer } from './agent-flame-chart'
+import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, CONTINUATION_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, ORCHESTRATOR_KEY, type MarkLayer } from './agent-flame-chart'
 import { ToolFilterBar } from './tool-filter-bar'
 import { filterColor, filterKey, filtersFromSearch, filtersToSearch, useToolSearches, type ToolFilter } from '@/lib/tool-filters'
 import { isBlocked } from '@/lib/workflow-agents'
@@ -58,7 +58,7 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
       </span>
       <span className="text-muted-foreground/80">Click a bar to open the conversation at that time</span>
       <span className="flex items-center gap-1.5">
-        <span className="inline-block h-3.5 w-[3px]" style={{ background: NUDGE_COLOR }} /> Message sent to the agent by its launcher
+        <span className="inline-block h-3.5 w-[3px]" style={{ background: CONTINUATION_COLOR }} /> Continuation (message sent to an existing agent)
       </span>
       <span className="flex items-center gap-1.5">
         <span className="inline-block h-2.5 w-4 rounded-sm border border-dashed border-border bg-muted-foreground/10" /> Idle gap &gt; 30 min
