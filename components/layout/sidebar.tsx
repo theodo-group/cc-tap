@@ -2,11 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import {
-  LayoutDashboard, FolderOpen, MessageSquare, DollarSign,
-  Wrench, Activity, History, Blocks, FileText, Lightbulb, Gift,
-  Brain, Settings, Download, Users, ListTodo, Gauge, Moon, Sun, PanelLeftClose, PanelLeft, Radio,
-} from 'lucide-react'
+import { Moon, Sun, PanelLeftClose, PanelLeft } from 'lucide-react'
+import { NAV } from '@/components/layout/nav'
 import { useTheme } from '@/components/theme-provider'
 import { useSidebar } from '@/components/layout/sidebar-context'
 import { SidebarLogo } from '@/components/layout/sidebar-logo'
@@ -14,27 +11,6 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useWrappedUnseen } from '@/components/wrapped/promo'
-
-const NAV = [
-  { href: '/',         label: 'Overview',  icon: LayoutDashboard },
-  { href: '/projects', label: 'Projects',  icon: FolderOpen      },
-  { href: '/sessions', label: 'Sessions',  icon: MessageSquare   },
-  { href: '/live',     label: 'Live',      icon: Radio           },
-  { href: '/costs',    label: 'Costs',     icon: DollarSign      },
-  { href: '/usage',    label: 'Usage',     icon: Gauge           },
-  { href: '/insights', label: 'Insights',  icon: Lightbulb       },
-  { href: '/tools',    label: 'Tools',     icon: Wrench          },
-  { href: '/activity', label: 'Activity',  icon: Activity        },
-  { href: '/history',  label: 'History',   icon: History         },
-  { href: '/workspace', label: 'Workspace', icon: Blocks         },
-  { href: '/team',     label: 'Team',      icon: Users           },
-  { href: '/wrapped',  label: 'Wrapped',   icon: Gift            },
-  { href: '/plans',    label: 'Plans',     icon: FileText        },
-  { href: '/tasks',    label: 'Tasks',     icon: ListTodo        },
-  { href: '/memory',   label: 'Memory',    icon: Brain           },
-  { href: '/settings', label: 'Settings',  icon: Settings        },
-  { href: '/export',   label: 'Export',    icon: Download        },
-]
 
 function NavItem({
   href, label, icon: Icon, active, collapsed, fresh = false,
