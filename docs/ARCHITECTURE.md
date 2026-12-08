@@ -147,8 +147,9 @@ Serialized names outlive a build. Rename the TypeScript symbol, map at the bound
   cc-tap versions; the general `.cclens.json` export (`ExportPayload`), read back by import.
 - Files on disk: every file in the `~/.cc-lens` table above (`config.json` is `CcLensConfig`), including the
   `inspector.db` schema and the `payloads/` layout it points into; export names `.cclens.json`, `.cclens-team.json`.
-- API JSON consumed by pages, and API route paths and query params (`bin/cli.js` calls `/api/export/team`,
-  `/api/digest?days&scope`, and a hub's `/api/team/push`).
+- API routes, query params and JSON fields read from outside our own pages: `bin/cli.js` calls `/api/export/team`
+  and `/api/digest?days&scope`, other machines call a hub's `/api/team/push`. A route or field only our pages read
+  can be renamed together with those pages in the same PR.
 - localStorage keys (`theme`, `cc-sidebar-collapsed`, `cclens_usage_alerts_enabled`, `cclens_usage_alerts_fired`,
   and from `wrappedKeys`: `cc-tap:wrapped-seen:<year>`, `cc-tap:wrapped-promo-dismissed:<year>`,
   `cc-tap:wrapped-name`, `cc-tap:wrapped-muted`) and page query params, which links and `--open` carry:

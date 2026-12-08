@@ -48,6 +48,7 @@ Proxy capture can affect Claude Code's behavior. See
 | --- | --- |
 | General Export (`.cclens.json`) | Downloads stats, session metadata, facets, and recent command history. Treat the file as private; Team redaction does not apply. |
 | Team export (`.cclens-team.json`) | Downloads an allowlisted metrics file. Sharing the file or placing it in a synced folder makes it available to that destination's readers. |
+| Session bundle (`.cctap`) | The **Share** button of a session downloads its transcripts, sub-agent and Workflow transcripts included, with secrets, e-mail addresses, home paths and attachments masked. Prompts, code and tool output stay readable. |
 | `cc-tap push --to <hub-url>` | Builds a Team export and sends it to the hub you specify. The hub stores a redacted copy for team aggregation. |
 | Wrapped card | Renders an aggregate yearly stats card in the browser, to download, copy or hand to the system share sheet. It shows totals and the name of your most used skill, never a project or file name. Nothing is sent anywhere until you post it; the X and LinkedIn buttons only open a compose window with a caption. Review it before sharing. |
 
@@ -56,6 +57,12 @@ history by default. They retain project folder names, tool counts, session IDs,
 duration/usage metrics, hour-granularity session timestamps, and the supplied
 member name, optional email, and machine label. These are redacted metrics, not
 anonymous data. The opt-in `titles` level adds each session's first prompt.
+
+A session bundle is not a Team export: it keeps the content of the session so
+that a colleague can read it. Its redaction (`lib/bundle-redact.ts`) finds
+credentials by their format or by the name they are assigned to, so a secret
+with neither gets through, and timestamps are exact. Raw API captures are never
+included. Share a bundle only with someone who may see the project.
 
 Inspect exports before sharing, particularly with `titles` enabled. The hub
 re-applies the redaction allowlist on receipt. See [Team mode](./TEAM.md) and
@@ -84,6 +91,9 @@ There is no default upload to a cc-tap telemetry or cloud-sync service.
   in `~/.cc-lens/demo/`. `CC_LENS_DEMO=1 npm run dev` uses
   `$TMPDIR/cc-lens-demo/` the same way. A demo never reads `~/.cc-lens/` itself,
   and ignores `CC_LENS_TEAM_DIR`.
+- `--open <file>` unpacks a session bundle into a temporary directory, reads
+  that instead of your history, and deletes it when cc-tap stops. Only the
+  transcript files a session is made of are written, whatever the bundle lists.
 - A team hub stores received metrics in its configured team directory.
 - Import is preview-only and does not write merged sessions into `~/.claude/`.
 

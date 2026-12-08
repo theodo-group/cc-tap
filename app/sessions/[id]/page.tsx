@@ -9,6 +9,7 @@ import { TopBar } from '@/components/layout/top-bar'
 import { SessionSidebar } from '@/components/sessions/replay/session-sidebar'
 import { TurnList } from '@/components/sessions/replay/turn-list'
 import { SessionBadges } from '@/components/sessions/session-badges'
+import { ShareSessionButton } from '@/components/sessions/share-session-button'
 import { formatCost, formatTokens, formatDuration, projectDisplayName } from '@/lib/decode'
 import { agentsCost as priceAgents } from '@/lib/pricing'
 import { modelLabel } from '@/lib/model-label'
@@ -263,7 +264,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 {win
                   ? 'Estimated orchestrator spend in window'
                   : sessionAgentCount > 0
-                    ? `main ${formatCost(sessionCostWithAgents - agentsCost)} · agents ${formatCost(agentsCost)} (${sessionAgentCount})`
+                    ? `orchestrator ${formatCost(sessionCostWithAgents - agentsCost)} · agents ${formatCost(agentsCost)} (${sessionAgentCount})`
                     : costSource}
               </p>
               {!win && sessionAgentCount > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{costSource}</p>}
@@ -309,14 +310,14 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground">Context window events</p>
+                <p className="text-xs text-muted-foreground">Context events</p>
               </CardContent>
             </Card>
           )}
         </div>
 
-        {meta && (
-          <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {meta && (
             <SessionBadges
               has_compaction={windowedReplay.compactions.length > 0}
               uses_task_agent={meta.uses_task_agent}
@@ -325,8 +326,11 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
               uses_web_fetch={meta.uses_web_fetch}
               has_thinking={meta.has_thinking}
             />
+          )}
+          <div className="ml-auto">
+            <ShareSessionButton sessionId={id} />
           </div>
-        )}
+        </div>
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col overflow-hidden">

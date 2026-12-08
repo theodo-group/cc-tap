@@ -51,6 +51,7 @@ export interface TranscriptLine {
   timestamp?: string
   requestId?: string
   isMeta?: boolean
+  isCompactSummary?: boolean
   isSidechain?: boolean
   promptSource?: string
   origin?: { kind?: string }

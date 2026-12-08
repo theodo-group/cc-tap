@@ -64,7 +64,6 @@ export async function parseSessionReplay(
         trigger: meta.trigger ?? 'auto',
         pre_tokens: meta.preTokens ?? 0,
         turn_index: turnIndex,
-        summary: summaries.length > 0 ? summaries[summaries.length - 1].summary : undefined,
       })
       continue
     }
@@ -91,6 +90,12 @@ export async function parseSessionReplay(
             })
           }
         }
+      }
+
+      const compaction = compactions.at(-1)
+      if (l.isCompactSummary && compaction && compaction.summary === undefined) {
+        compaction.summary = text.trim()
+        continue
       }
 
       turns.push({

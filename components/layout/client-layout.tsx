@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation'
 import { useSidebar } from '@/components/layout/sidebar-context'
 import { WrappedPromoBanner } from '@/components/wrapped/promo'
 
-export function ClientLayout({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
+export function ClientLayout({ children, demo = false, bundle = false }: { children: React.ReactNode; demo?: boolean; bundle?: boolean }) {
   const { collapsed } = useSidebar()
   const pathname = usePathname()
   return (
@@ -32,7 +32,17 @@ export function ClientLayout({ children, demo = false }: { children: React.React
           </a>
         </div>
       )}
-      <WrappedPromoBanner pathname={pathname} />
+      {bundle && (
+        <div className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-primary/30 bg-primary/10 px-4 py-2 text-center text-xs text-foreground backdrop-blur">
+          <span className="font-medium text-primary">● Shared session</span>
+          <span className="text-muted-foreground">
+            A redacted bundle someone sent you, not your own history. Secrets, e-mail addresses and home paths
+            are masked. Run <code className="rounded bg-muted px-1 py-0.5 font-mono">npx cc-tap</code> without{' '}
+            <code className="rounded bg-muted px-1 py-0.5 font-mono">--open</code> to see your own.
+          </span>
+        </div>
+      )}
+      {!bundle && <WrappedPromoBanner pathname={pathname} />}
       <div key={pathname} className="t-page-enter">
         {children}
       </div>

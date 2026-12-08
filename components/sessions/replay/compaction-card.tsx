@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CompactionEvent } from '@/types/claude'
 import { formatTokens } from '@/lib/decode'
 
@@ -15,11 +16,26 @@ export function CompactionCard({ event }: { event: CompactionEvent }) {
         <span>trigger: <span className="text-amber-300 font-medium">{event.trigger}</span></span>
         <span>context before: <span className="text-amber-300 font-medium">{formatTokens(event.pre_tokens)} tokens</span></span>
       </div>
-      {event.summary && (
-        <p className="mt-1.5 text-sm text-amber-200/60 italic line-clamp-2">
-          &ldquo;{event.summary}&rdquo;
-        </p>
-      )}
+      {event.summary && <CompactionSummary text={event.summary} />}
     </div>
+  )
+}
+
+function CompactionSummary({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <>
+      <p className={`mt-1.5 text-sm text-amber-200/60 italic ${expanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}>
+        &ldquo;{text}&rdquo;
+      </p>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(e => !e)}
+        className="mt-1 text-xs text-amber-400 hover:underline"
+      >
+        {expanded ? 'Show less' : 'Show full summary'}
+      </button>
+    </>
   )
 }

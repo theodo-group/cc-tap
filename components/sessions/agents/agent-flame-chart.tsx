@@ -35,7 +35,7 @@ export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
 }
 export const BUSY_COLOR = '#6b8be6'
 export const TICK_COLOR = '#e0824b'
-export const NUDGE_COLOR = '#a78bfa'
+export const CONTINUATION_COLOR = '#a78bfa'
 export const BASE_COLOR = 'var(--muted)'
 export const WINDOW_COLOR = 'var(--primary)'
 export const ORCHESTRATOR_KEY = '__orchestrator'
@@ -259,7 +259,7 @@ function makeRowShape(cb: ShapeCallbacks) {
     const w = Math.max(width, 3)
     const toPx = (v: number) => x + (v - x0) * px
     const opacity = payload.dim ? 0.25 : 1
-    const tickColor = payload.kind === 'agent' ? NUDGE_COLOR : TICK_COLOR
+    const tickColor = payload.kind === 'agent' ? CONTINUATION_COLOR : TICK_COLOR
     const running = payload.kind === 'workflow' ? payload.workflow?.status === 'running' : payload.agent?.outcome === 'running'
     const isGroup = payload.kind !== 'agent'
     const blocked = payload.agent?.workflow?.state === 'blocked'
@@ -432,7 +432,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           <span style={{ color: row.color }}>{a.outcome}</span>
           <span>{a.agent_type}{a.model ? ` · ${a.model}` : ''}</span>
           <span>{a.turns} turns</span>
-          {a.continued_at.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.continued_at.length} message{a.continued_at.length > 1 ? 's' : ''} from launcher</span>}
+          {a.continued_at.length > 0 && <span style={{ color: CONTINUATION_COLOR }}>{a.continued_at.length} continuation{a.continued_at.length > 1 ? 's' : ''}</span>}
           {a.children_count > 0 && <span>{a.children_count} sub-agents</span>}
           {a.workflow?.phase && <span>P{a.workflow?.phase_number ?? '?'} {a.workflow?.phase}</span>}
           {a.workflow?.state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow?.state] }}>{WORKFLOW_STATE_LABEL[a.workflow?.state]}</span>}

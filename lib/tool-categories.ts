@@ -22,12 +22,8 @@ export const TOOL_CATEGORIES: Record<string, ToolCategory> = {
   Task:           'agent',
   Agent:          'agent',
   Workflow:       'agent',
-  TaskCreate:     'agent',
-  TaskUpdate:     'agent',
-  TaskList:       'agent',
   TaskOutput:     'agent',
   TaskStop:       'agent',
-  TaskGet:        'agent',
 
   WebSearch:      'web',
   WebFetch:       'web',
@@ -37,12 +33,18 @@ export const TOOL_CATEGORIES: Record<string, ToolCategory> = {
   AskUserQuestion:'planning',
 
   TodoWrite:      'todo',
+  TaskCreate:     'todo',
+  TaskUpdate:     'todo',
+  TaskList:       'todo',
+  TaskGet:        'todo',
 
   Skill:          'skill',
   ToolSearch:     'skill',
   ListMcpResourcesTool: 'skill',
   ReadMcpResourceTool:  'skill',
 }
+
+export const AGENT_LAUNCH_TOOLS: ReadonlySet<string> = new Set(['Task', 'Agent', 'Workflow'])
 
 export const CATEGORY_COLORS: Record<ToolCategory, string> = {
   'file-io':  'var(--viz-tool-file-io)',

@@ -195,7 +195,7 @@ function pickArchetype(s: Stats): Archetype {
       id: 'orchestrator',
       value: s.sessions > 0 ? s.agents.count / s.sessions : 0, bar: 1.5,
       tagline: 'Why do it yourself when a fleet can?',
-      proof: `${s.agents.count.toLocaleString('en-US')} sub-agents dispatched`,
+      proof: `${s.agents.count.toLocaleString('en-US')} agents dispatched`,
     },
     {
       id: 'weekend-warrior', value: s.weekend_share, bar: 0.35,
@@ -392,7 +392,7 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   const days = ranked(activityByDay)
   const topSkill = ranked(skills)[0]
   const skillCalls = Array.from(skills.values()).reduce((a, b) => a + b, 0)
-  const context = inputTok + cacheRead + cacheWrite
+  const context = inputTok + cacheRead
   const sortedDays = Array.from(new Set(sessionDays)).sort()
 
   const stats: Stats = {

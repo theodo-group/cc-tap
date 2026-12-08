@@ -41,7 +41,7 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
             <SheetHeader>
               <SheetTitle className="pr-6">Orchestrator</SheetTitle>
               <SheetDescription className="flex flex-wrap gap-1.5 pt-1">
-                <Badge variant="secondary">main session</Badge>
+                <Badge variant="secondary">top-level agent</Badge>
                 <Badge variant="outline">at {formatClock(atMs)}</Badge>
               </SheetDescription>
             </SheetHeader>
@@ -51,7 +51,7 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
               <Row label="End">{formatDayClock(end)}</Row>
               <Row label="Duration">{formatDurationMs(end - start)}</Row>
               <Row label="Human prompts">{timeline.orchestrator.prompts.length}</Row>
-              <Row label="Agents launched">{topLevel}{timeline.agents.length > topLevel ? ` (+${timeline.agents.length - topLevel} sub-agents)` : ''}</Row>
+              <Row label="Agents launched">{topLevel}{timeline.agents.length > topLevel ? ` (+${timeline.agents.length - topLevel} nested)` : ''}</Row>
             </div>
 
             {onJumpToTime && (

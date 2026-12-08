@@ -21,7 +21,7 @@ function SidechainBadge() {
       variant="outline"
       className="text-[11px] px-1.5 py-0 h-5 gap-1 text-purple-700 border-purple-500/30 bg-purple-500/10 dark:text-purple-300"
     >
-      <Bot className="w-3 h-3" /> subagent
+      <Bot className="w-3 h-3" /> sub-agent
     </Badge>
   )
 }
