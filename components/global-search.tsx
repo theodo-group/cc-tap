@@ -14,7 +14,7 @@ import {
   CommandShortcut,
 } from '@/components/ui/command'
 import { apiFetch } from '@/lib/base-path'
-import { projectDisplayName } from '@/lib/decode'
+import { projectDisplayName, pluralize } from '@/lib/decode'
 import type { PlanFile, MemoryEntry } from '@/lib/claude-reader'
 import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
 
@@ -132,7 +132,7 @@ export function GlobalSearch() {
                 >
                   <FolderOpen className="w-3.5 h-3.5 text-green-400 shrink-0" />
                   <span className="flex-1 truncate">{p.display_name}</span>
-                  <CommandShortcut>{p.session_count} sessions</CommandShortcut>
+                  <CommandShortcut>{p.session_count} {pluralize(p.session_count, 'session')}</CommandShortcut>
                 </CommandItem>
               ))}
             </CommandGroup>

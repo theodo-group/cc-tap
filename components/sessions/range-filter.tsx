@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import useSWR from 'swr'
 import { format } from 'date-fns'
 import { X } from 'lucide-react'
@@ -45,7 +45,6 @@ const ClearButton = ({ onClick }: { onClick: () => void }) => (
 )
 
 export function RangeFilter({ window: w, mode, onChange }: Props) {
-  const [draft, setDraft] = useState<DateRange>({})
   const { data: windowsData } = useSWR<{ windows: UsageWindow[] }>(
     mode === '5h' ? '/api/usage-windows' : null,
     fetcher,
@@ -53,17 +52,15 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
   )
   const knownWindows = windowsData?.windows ?? []
 
-  const dateValue: DateRange = useMemo(() => {
-    if (draft.from && !draft.to) return draft
-    if (w) return { from: new Date(w.from), to: new Date(w.to) }
-    return {}
-  }, [draft, w])
+  const dateValue: DateRange = useMemo(
+    () => (w ? { from: new Date(w.from), to: new Date(w.to) } : {}),
+    [w],
+  )
 
   const selectedKnown = w ? knownWindows.find(k => k.inferred_start === w.from && k.reset === w.to) : undefined
 
   function setMode(next: RangeMode) {
     if (next === mode) return
-    setDraft({})
     if (next === '5h' && w) {
       const from = floorMinute(w.from)
       onChange({ from, to: from + FIVE_HOURS_MS }, next)
@@ -75,7 +72,6 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
   }
 
   function clear() {
-    setDraft({})
     onChange(null, mode)
   }
 
@@ -98,14 +94,7 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
             align="start"
             placeholder="Pick two dates"
             value={dateValue}
-            onChange={range => {
-              if (range.from && range.to) {
-                setDraft({})
-                onChange({ from: startOfDay(range.from), to: endOfDay(range.to) }, 'dates')
-              } else {
-                setDraft(range)
-              }
-            }}
+            onChange={range => onChange({ from: startOfDay(range.from), to: endOfDay(range.to) }, 'dates')}
           />
           {w && <ClearButton onClick={clear} />}
         </>

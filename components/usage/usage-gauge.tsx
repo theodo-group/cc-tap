@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { formatCost, formatTokens } from '@/lib/decode'
+import { formatCost, formatTokens, pluralize } from '@/lib/decode'
 
 export interface GaugeWindow {
   costUSD: number
@@ -112,7 +112,7 @@ export function UsageGauge({
         <span className="text-border">·</span>
         <span>{formatTokens(w.totalTokens)} tok</span>
         <span className="text-border">·</span>
-        <span>{w.turnCount} turns</span>
+        <span>{w.turnCount} {pluralize(w.turnCount, 'turn')}</span>
       </div>
     </div>
   )

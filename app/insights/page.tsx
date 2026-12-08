@@ -4,7 +4,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { formatCost } from '@/lib/decode'
+import { formatCost, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import type { InsightsResponse } from '@/app/api/insights/route'
 import type { Insight } from '@/lib/insights'
@@ -216,7 +216,7 @@ export default function InsightsPage() {
                           </Badge>
                         )}
                         {insight.affected_sessions > 0 && (
-                          <span className="text-xs text-muted-foreground">{insight.affected_sessions} sessions</span>
+                          <span className="text-xs text-muted-foreground">{insight.affected_sessions} {pluralize(insight.affected_sessions, 'session')}</span>
                         )}
                       </div>
                     </CardHeader>
