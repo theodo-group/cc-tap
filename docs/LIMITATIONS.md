@@ -7,6 +7,7 @@ not a stable public API. This document describes current `main`; see
 ## Data Accuracy
 
 - Costs are usage diagnostics, not invoice totals or subscription charges.
+- The session Diagnosis list reads the orchestrator's transcript and the agent outcomes. It does not look inside sub-agent transcripts. Tool result sizes are estimated at 4 characters per token, and the cost of a cache break comes from the rate table, so both are approximate. The cause it gives for a cache break (a pause, a model change, a changed prompt) is inferred from timing and usage, not read from the API.
 - A session uses Claude Code's reported `cost-state` total only when that record
   covers all its turns and has no unknown model cost. Running, interrupted, older,
   or incompletely covered sessions use table estimates and are labelled as such.
