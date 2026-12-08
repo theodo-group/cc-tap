@@ -162,7 +162,7 @@ export function SessionSidebar({ replay, meta }: Props) {
         <div className="space-y-2">
           {replay.slug && (
             <div className="flex items-start gap-2">
-              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Slug</span>
+              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Session slug</span>
               <span className="break-all text-xs text-foreground/80">{replay.slug}</span>
             </div>
           )}

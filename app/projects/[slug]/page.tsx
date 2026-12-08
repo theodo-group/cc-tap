@@ -185,7 +185,7 @@ export default function ProjectDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>Slug</TableHead>
+                    <TableHead>Session</TableHead>
                     <TableHead className="text-right">Msgs</TableHead>
                     <TableHead className="text-right">Cost</TableHead>
                   </TableRow>
