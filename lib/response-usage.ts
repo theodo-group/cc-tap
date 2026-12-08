@@ -71,16 +71,31 @@ export class ResponseTracker {
   }
 }
 
-export function responsesOf(lines: TranscriptLine[]): { usage: Map<string, UsageFields>; last: Map<string, number> } {
-  const usage = new Map<string, UsageFields>()
-  const last = new Map<string, number>()
+interface ResponseUsage {
+  usage: UsageFields
+  lastLineIndex: number
+}
+
+function responsesOf(lines: TranscriptLine[]): Map<string, ResponseUsage> {
+  const responses = new Map<string, ResponseUsage>()
   lines.forEach((l, i) => {
     if (l?.type !== 'assistant' || !l.message?.usage) return
     const key = responseKey(l)
     if (key === null) return
-    const before = usage.get(key)
-    usage.set(key, before ? maxUsage(before, l.message.usage) : l.message.usage)
-    last.set(key, i)
+    const before = responses.get(key)
+    responses.set(key, {
+      usage: before ? maxUsage(before.usage, l.message.usage) : l.message.usage,
+      lastLineIndex: i,
+    })
   })
-  return { usage, last }
+  return responses
+}
+
+export function responseUsageByLastLine(lines: TranscriptLine[]): Map<number, UsageFields> {
+  const byLine = new Map<number, UsageFields>()
+  lines.forEach((l, i) => {
+    if (l?.type === 'assistant' && l.message?.usage && responseKey(l) === null) byLine.set(i, l.message.usage)
+  })
+  for (const { usage, lastLineIndex } of responsesOf(lines).values()) byLine.set(lastLineIndex, usage)
+  return byLine
 }
