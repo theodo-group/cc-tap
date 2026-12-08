@@ -104,8 +104,8 @@ export interface SessionMetrics {
   cache_read_input_tokens: number
   cache_creation_input_tokens: number
   user_message_count: number
-  assistant_message_count: number
-  tool_calls: number
+  orchestrator_assistant_message_count: number
+  orchestrator_tool_calls: number
   duration_minutes: number
   agents_tokens: number
   agents_cost: number
