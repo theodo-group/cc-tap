@@ -102,7 +102,7 @@ once a minute: rows and payload files older than `CC_LENS_RETENTION_DAYS`, then 
 `lib/inspector-db.ts` opens the database read-only and gunzips bodies from `payloads/` for `app/api/captures`,
 `app/api/captures/[reqId]` and `app/api/sessions/[id]/captures`. The schema has a JS writer (`proxy/server.js`,
 `proxy/schema.sql`) and a TS reader (`lib/inspector-db.ts`, row type `CaptureRow` in `types/inspector.ts`); change
-all three together. `proxy/migrate.js` runs on proxy start: `MIGRATIONS[v]` takes a database at `PRAGMA user_version`
+all three together. `proxy/migrate.js` runs on proxy start: `APPEND_ONLY_MIGRATIONS[v]` takes a database at `PRAGMA user_version`
 v to v + 1, in a transaction. Step 0 is `schema.sql`. Add a column by appending an `ALTER TABLE` step; never edit a
 shipped one.
 

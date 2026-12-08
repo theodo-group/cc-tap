@@ -142,14 +142,16 @@ function isCurrentDemo(dir) {
   try { return fs.readFileSync(path.join(dir, DEMO_MARKER), 'utf8').trim() === DEMO_VERSION } catch { return false }
 }
 
-function isGeneratedDir(dir) {
-  if (isDemoDir(dir)) return true
-  // Datasets written before the marker existed carry exactly this stub
+function hasLegacyAccountStub(dir) {
   try {
     return fs.readFileSync(path.join(dir, '.claude.json'), 'utf8') === JSON.stringify(ACCOUNT_STUB, null, 2) + '\n'
   } catch {
     return false
   }
+}
+
+function isGeneratedDir(dir) {
+  return isDemoDir(dir) || hasLegacyAccountStub(dir)
 }
 
 function assertSafeOutDir(dir, env) {

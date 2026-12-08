@@ -16,8 +16,7 @@ export interface GuardOptions {
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
-/** Authenticated by its own bearer token, and pushed to by teammates under whatever name they know the hub by */
-const HOST_AGNOSTIC_PATHS = new Set(['/api/team/push'])
+const BEARER_AUTHED_PATHS = new Set(['/api/team/push'])
 
 export function parseAllowedHosts(value: string | undefined): string[] {
   return (value ?? '').split(',').map(h => h.trim().toLowerCase()).filter(Boolean)
@@ -61,7 +60,7 @@ function isAllowedHostname(hostname: string, options: GuardOptions): boolean {
  * browser sends (and lets take effect) without asking cc-tap first.
  */
 export function rejectRequest(req: GuardedRequest, options: GuardOptions): string | null {
-  if (HOST_AGNOSTIC_PATHS.has(req.pathname)) return null
+  if (BEARER_AUTHED_PATHS.has(req.pathname)) return null
 
   const host = req.host?.toLowerCase() ?? ''
   const hostname = hostnameOf(host)
