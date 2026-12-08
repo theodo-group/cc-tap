@@ -29,7 +29,7 @@ export interface ReplayIndex {
   lowered: readonly string[]
   cased?: readonly string[]
   refold: () => string[]
-  last?: PreviousSearch
+  previousSearch?: PreviousSearch
 }
 
 export function buildReplayIndex(
@@ -44,9 +44,12 @@ export function buildReplayIndex(
   }
 }
 
-function haystack(index: ReplayIndex, caseSensitive: boolean): readonly string[] {
-  if (!caseSensitive) { index.cased = undefined; return index.lowered }
+function ensureCasedTexts(index: ReplayIndex): readonly string[] {
   return (index.cased ??= index.refold())
+}
+
+function releaseCasedTexts(index: ReplayIndex): void {
+  index.cased = undefined
 }
 
 export interface PreviousSearch {
@@ -66,13 +69,13 @@ export function searchIndex(
   index: ReplayIndex,
   query: string,
   options: SearchOptions = {},
-  previous: PreviousSearch | undefined = index.last,
 ): ReplayHit[] {
   const { caseSensitive = false, exact = false } = options
   const terms = searchTerms(query, options)
   if (terms.length === 0) return []
 
-  const texts = haystack(index, caseSensitive)
+  if (!caseSensitive) releaseCasedTexts(index)
+  const texts = caseSensitive ? ensureCasedTexts(index) : index.lowered
   const hits: ReplayHit[] = []
   const look = (i: number) => {
     const text = texts[i]
@@ -81,10 +84,11 @@ export function searchIndex(
     hits.push({ index: i, uuid: index.uuids[i] })
   }
 
-  if (narrowsFrom(previous, query, options)) for (const h of previous!.hits) look(h.index)
+  const previous = index.previousSearch
+  if (previous && narrowsFrom(previous, query, options)) for (const h of previous.hits) look(h.index)
   else for (let i = 0; i < texts.length; i++) look(i)
 
-  index.last = { query, options, hits }
+  index.previousSearch = { query, options, hits }
   return hits
 }
 
