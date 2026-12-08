@@ -82,7 +82,7 @@ function ToolIcon({ name, color }: { name: string; color: string }) {
   return <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" style={{ color }} />
 }
 
-export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool: ToolCall; failed?: boolean; inInput?: boolean }) {
+export function ToolCallBadge({ tool, failed = false, inInput = false, searchPart }: { tool: ToolCall; failed?: boolean; inInput?: boolean; searchPart?: string }) {
   const { open: isExpanded, toggle } = useSearchDisclosure(inInput)
   const input = JSON.stringify(tool.input, null, 2)
   const color = toolBarColor(tool.name)
@@ -92,6 +92,7 @@ export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool:
 
   return (
     <div
+      data-search-part={searchPart}
       className="overflow-hidden rounded-lg border text-sm font-mono"
       style={{
         borderColor: categoryColorMix(color, 32),

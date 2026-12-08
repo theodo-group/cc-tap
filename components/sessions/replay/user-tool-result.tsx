@@ -62,9 +62,10 @@ interface Props {
   content: string
   isError: boolean
   matched?: boolean
+  searchPart?: string
 }
 
-export function UserToolResult({ content, isError, matched = false }: Props) {
+export function UserToolResult({ content, isError, matched = false, searchPart }: Props) {
   const parsed = parseToolResultMessage(content)
   const { open: isExpanded, toggle } = useSearchDisclosure(matched)
 
@@ -87,6 +88,7 @@ export function UserToolResult({ content, isError, matched = false }: Props) {
             )}
           </div>
           <pre
+            data-search-part={searchPart}
             className={cn(
               'mt-1 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-[12px] leading-relaxed text-red-200/90',
               longErr && !isExpanded && 'max-h-32',
@@ -179,6 +181,7 @@ export function UserToolResult({ content, isError, matched = false }: Props) {
         )}
       </div>
       <pre
+        data-search-part={searchPart}
         className={cn(
           'mt-1.5 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-[12px] leading-relaxed',
           long && !isExpanded && 'max-h-32',

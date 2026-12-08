@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  buildReplayIndex, matchTurnParts, searchIndex,
-  type ReplayHit, type TurnMatch,
+  buildReplayIndex, listOccurrences, matchTurnParts, searchIndex,
+  type ReplayOccurrence, type SearchPart, type TurnMatch,
 } from '@/lib/replay-search'
 import { searchTerms, type SearchOptions } from '@/lib/search-query'
 import {
-  clearHighlights, paintHighlights, scrollRangeIntoView, termRanges,
+  clearHighlights, isRangeInView, occurrenceRange, paintHighlights, scrollRangeIntoView,
   type HighlightNames,
 } from '@/lib/replay-highlight'
 import { turnSelector } from '@/lib/turn-at-time'
@@ -33,7 +33,7 @@ function scrollHitIntoViewWhileListSettles(
     const turn = findTurn()
     if (!turn) { if (performance.now() < mountDeadline) nextFrame(); return }
     const mark = markIn(turn)
-    if (isOnScreen((mark ?? turn).getBoundingClientRect())) return
+    if (mark ? isRangeInView(mark) : isOnScreen(turn.getBoundingClientRect())) return
     if (mark) scrollRangeIntoView(mark)
     else turn.scrollIntoView({ block: 'center' })
     if (++scrolls < SETTLE_SCROLLS) timer = setTimeout(nextFrame, SETTLE_DELAY_MS)
@@ -57,12 +57,12 @@ export interface ReplaySearchState {
   onExactChange: (on: boolean) => void
   caseSensitive: boolean
   onCaseSensitiveChange: (on: boolean) => void
-  hits: ReplayHit[]
+  hits: ReplayOccurrence[]
   position: number
   onStep: (delta: number) => void
   terms: string[]
   hitUuids: ReadonlySet<string>
-  current?: { uuid: string; index: number; match: TurnMatch }
+  current?: { uuid: string; index: number; part: SearchPart; ordinal: number; match: TurnMatch }
   onRenderedChange: (first: number, last: number) => void
 }
 
@@ -82,16 +82,22 @@ export function useReplaySearch(
   const index = useMemo(() => (turns ? buildReplayIndex(turns) : null), [turns])
 
   const live = open && enabled ? query : ''
-  const hits = useMemo(() => (index ? searchIndex(index, live, options) : []), [index, live, options])
+  const turnHits = useMemo(() => (index ? searchIndex(index, live, options) : []), [index, live, options])
+  const hits = useMemo(() => (index ? listOccurrences(index, turnHits, live, options) : []), [index, turnHits, live, options])
   const terms = useMemo(() => searchTerms(live, options), [live, options])
-  const hitUuids = useMemo(() => new Set(hits.map(h => h.uuid)), [hits])
+  const hitUuids = useMemo(() => new Set(turnHits.map(h => h.uuid)), [turnHits])
 
   const at = hits.length > 0 ? Math.min(position, hits.length - 1) : -1
   const hit = at >= 0 ? hits[at] : undefined
-  const current = useMemo(() => {
-    if (!hit || !turns) return undefined
-    return { uuid: hit.uuid, index: hit.index, match: matchTurnParts(turns[hit.index], live, options) }
-  }, [hit, turns, live, options])
+  const currentIndex = hit?.index
+  const match = useMemo(
+    () => (currentIndex === undefined || !turns ? undefined : matchTurnParts(turns[currentIndex], live, options)),
+    [currentIndex, turns, live, options],
+  )
+  const current = useMemo(
+    () => (hit && match ? { uuid: hit.uuid, index: hit.index, part: hit.part, ordinal: hit.ordinal, match } : undefined),
+    [hit, match],
+  )
 
   const onQueryChange = useCallback((q: string) => { setQuery(q); setPosition(0) }, [])
   const onCaseSensitiveChange = useCallback((on: boolean) => { setCaseSensitive(on); setPosition(0) }, [])
@@ -112,21 +118,23 @@ export function useReplaySearch(
   useEffect(() => {
     if (!enabled) { clearHighlights(names); return }
     const t = setTimeout(
-      () => paintHighlights(hits.map(h => h.uuid), hit?.uuid, terms, { caseSensitive, names, find }),
+      () => paintHighlights(turnHits.map(h => h.uuid), terms, { caseSensitive, names, find, current: hit }),
       PAINT_DELAY_MS,
     )
     return () => clearTimeout(t)
-  }, [hits, hit, terms, caseSensitive, enabled, names, find, rendered])
+  }, [turnHits, hit, terms, caseSensitive, enabled, names, find, rendered])
   useEffect(() => () => clearHighlights(names), [names])
 
   const currentUuid = hit?.uuid
+  const currentPart = hit?.part
+  const currentOrdinal = hit?.ordinal ?? 0
   useEffect(() => {
-    if (!enabled || !currentUuid) return
+    if (!enabled || !currentUuid || !currentPart) return
     return scrollHitIntoViewWhileListSettles(
       () => find(currentUuid),
-      turn => termRanges(turn, terms, 1, caseSensitive)[0],
+      turn => occurrenceRange(turn, { part: currentPart, ordinal: currentOrdinal }, terms, caseSensitive),
     )
-  }, [currentUuid, terms, caseSensitive, enabled, find])
+  }, [currentUuid, currentPart, currentOrdinal, terms, caseSensitive, enabled, find])
 
   return {
     open, onOpenChange: setOpen,

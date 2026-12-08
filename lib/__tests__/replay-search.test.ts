@@ -1,25 +1,29 @@
 import { describe, it, expect } from 'vitest'
-import { searchIndex, buildReplayIndex, narrowsFrom, matchTurnParts, turnSearchText } from '@/lib/replay-search'
-import { searchTerms } from '@/lib/search-query'
+import { searchIndex, buildReplayIndex, narrowsFrom, matchTurnParts, turnParts, listOccurrences } from '@/lib/replay-search'
+import { searchTerms, type SearchOptions } from '@/lib/search-query'
 import type { ReplayTurn } from '@/types/claude'
 
 const turn = (p: Partial<ReplayTurn>): ReplayTurn => ({
   uuid: 'u', parentUuid: null, type: 'assistant', timestamp: '2026-01-01T00:00:00Z', text: '', ...p,
 } as ReplayTurn)
 
-describe('turnSearchText', () => {
-  it('covers text, thinking and tool input', () => {
-    const text = turnSearchText(
-      turn({ text: 'hello', thinking_text: 'pondering', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'ls -la' } }] }),
-    )
-    expect(text).toContain('hello')
-    expect(text).toContain('pondering')
-    expect(text).toContain('Bash')
-    expect(text).toContain('ls -la')
+describe('turnParts', () => {
+  it('lists an assistant turn as its card shows it: thinking, tool inputs, then text', () => {
+    const parts = turnParts(turn({ text: 'hello', thinking_text: 'pondering', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'ls -la' } }] }))
+    expect(parts).toEqual([
+      { part: 'thinking', text: 'pondering' },
+      { part: 'input:t1', text: 'Bash\nls -la' },
+      { part: 'text', text: 'hello' },
+    ])
   })
 
-  it('covers the tool results of a user turn', () => {
-    expect(turnSearchText(turn({ type: 'user', tool_results: [{ tool_use_id: 't1', content: 'result body', is_error: false }] }))).toContain('result body')
+  it('lists a user turn as its text, then each tool result by call id', () => {
+    const parts = turnParts(turn({ type: 'user', text: 'go', tool_results: [{ tool_use_id: 't1', content: 'done', is_error: false }] }))
+    expect(parts).toEqual([{ part: 'text', text: 'go' }, { part: 'result:t1', text: 'done' }])
+  })
+
+  it('leaves out empty parts', () => {
+    expect(turnParts(turn({ text: '', thinking_text: '' }))).toEqual([])
   })
 })
 
@@ -105,7 +109,7 @@ describe('buildReplayIndex', () => {
 
   it('folds the text at build time, and holds one copy for the default search', () => {
     const index = buildReplayIndex(turns)
-    expect(index.lowered[1]).toBe('the build is broken')
+    expect(index.lowered.texts[1]).toBe('the build is broken')
     expect(index.cased).toBeUndefined()
   })
 
@@ -206,6 +210,71 @@ describe('a tool result in the search', () => {
   const result = turn({ uuid: 'r', type: 'user', tool_results: [{ tool_use_id: 't1', content: 'case 638: keeps the total', is_error: true }] })
 
   it('counts once, on the user turn that carries it', () => {
-    expect(searchIndex(buildReplayIndex([call, result]), 'case 638: keeps', { exact: true }).map(h => h.uuid)).toEqual(['r'])
+    const index = buildReplayIndex([call, result])
+    const hits = searchIndex(index, 'case 638: keeps', { exact: true })
+    expect(hits.map(h => h.uuid)).toEqual(['r'])
+    expect(listOccurrences(index, hits, 'case 638: keeps', { exact: true })).toEqual([
+      { index: 1, uuid: 'r', part: 'result:t1', ordinal: 0 },
+    ])
+  })
+})
+
+describe('listOccurrences', () => {
+  const exact = { exact: true }
+  const occurrences = (turns: ReplayTurn[], query: string, options: SearchOptions = exact, budget?: number) => {
+    const index = buildReplayIndex(turns)
+    return listOccurrences(index, searchIndex(index, query, options), query, options, budget)
+  }
+
+  it('steps through every occurrence, not every turn', () => {
+    const tall = turn({ uuid: 'r', type: 'user', tool_results: [{ tool_use_id: 't1', content: 'a stale token\nok\na stale token\na stale token', is_error: false }] })
+    const found = occurrences([turn({ uuid: 'a', text: 'rejects a stale token' }), tall], 'a stale token')
+    expect(found.map(o => [o.uuid, o.part, o.ordinal])).toEqual([
+      ['a', 'text', 0],
+      ['r', 'result:t1', 0],
+      ['r', 'result:t1', 1],
+      ['r', 'result:t1', 2],
+    ])
+  })
+
+  it('follows the card order inside a turn: thinking, tool inputs, then text', () => {
+    const t = turn({ uuid: 'a', text: 'flaky', thinking_text: 'flaky? flaky.', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'grep flaky' } }] })
+    expect(occurrences([t], 'flaky').map(o => [o.part, o.ordinal])).toEqual([
+      ['thinking', 0], ['thinking', 1], ['input:t1', 0], ['text', 0],
+    ])
+  })
+
+  it('orders the terms of a word-by-word search by where they appear', () => {
+    const found = occurrences([turn({ uuid: 'a', text: 'beta alpha beta' })], 'alpha beta', {})
+    expect(found.map(o => o.ordinal)).toEqual([0, 1, 2])
+    expect(found).toHaveLength(3)
+  })
+
+  it('never counts a phrase that only spans two parts', () => {
+    const t = turn({ uuid: 'a', type: 'user', text: 'the end', tool_results: [{ tool_use_id: 't1', content: 'start here', is_error: false }] })
+    expect(occurrences([t], 'end start')).toEqual([{ index: 0, uuid: 'a', part: 'text', ordinal: 0 }])
+  })
+
+  it('keeps a loose match reachable as one stop on its turn', () => {
+    expect(occurrences([turn({ uuid: 'a', text: 'Install the dependencies' })], 'depncies', {})).toEqual([
+      { index: 0, uuid: 'a', part: 'text', ordinal: 0 },
+    ])
+  })
+
+  it('matches the case when asked', () => {
+    const turns = [turn({ uuid: 'a', text: 'Token token TOKEN' })]
+    expect(occurrences(turns, 'token')).toHaveLength(3)
+    expect(occurrences(turns, 'token', { exact: true, caseSensitive: true })).toHaveLength(1)
+  })
+
+  it('past the budget, keeps the first occurrence of every later turn', () => {
+    const turns = [turn({ uuid: 'a', text: 'x x x x' }), turn({ uuid: 'b', text: 'x x' }), turn({ uuid: 'c', text: 'x' })]
+    expect(occurrences(turns, 'x', exact, 3).map(o => [o.uuid, o.ordinal])).toEqual([
+      ['a', 0], ['a', 1], ['a', 2], ['b', 0], ['c', 0],
+    ])
+  })
+
+  it('is empty for a blank query', () => {
+    expect(occurrences([turn({ uuid: 'a', text: 'x' })], '  ')).toEqual([])
   })
 })
