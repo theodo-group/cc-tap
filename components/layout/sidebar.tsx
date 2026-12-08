@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -19,56 +19,75 @@ import {
   OVERVIEW_PAGE, WRAPPED_HREF, isMoreShown, splitNav, toggleMore, type MoreToggleState, type NavPage,
 } from '@/lib/nav-pages'
 
+const SLIDE = 'in-data-[animated=true]:transition-transform in-data-[animated=true]:duration-200 in-data-[animated=true]:ease-out motion-reduce:transition-none'
+const FADE = 'in-data-[animated=true]:transition-opacity in-data-[animated=true]:duration-150 in-data-[animated=true]:ease-out motion-reduce:transition-none'
+const SHIFT_TO_RAIL = '-translate-x-42'
+const CANCEL_RAIL_SHIFT = 'translate-x-42'
+const RAIL_ITEM_WIDTH = 'w-8'
+
 function NavItem({
   href, label, icon: Icon, active, collapsed, fresh = false,
 }: {
   href: string; label: string; icon: React.ElementType; active: boolean; collapsed: boolean
   fresh?: boolean
 }) {
-  const link = (
-    <Link
-      href={href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'group/nav relative flex items-center gap-2.5 rounded-md text-sm transition-colors',
-        collapsed ? 'justify-center p-2' : 'px-3 py-2',
-        active
-          ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
-          : 'font-normal text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground',
-      )}
-    >
-      {active && !collapsed && (
-        <span
-          aria-hidden
-          className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
-        />
-      )}
-      <Icon
-        className={cn(
-          'size-4 shrink-0 transition-colors',
-          active
-            ? collapsed
-              ? 'text-primary'
-              : 'text-sidebar-accent-foreground'
-            : 'text-sidebar-foreground/45 group-hover/nav:text-sidebar-foreground/80',
-        )}
-      />
-      {!collapsed && label}
-      {fresh && (collapsed
-        ? <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#fbbf24]" />
-        : <span className="ml-auto mr-6 rounded-full bg-[#fbbf24] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#1c1917]">NEW</span>)}
-    </Link>
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Link
+          href={href}
+          aria-current={active ? 'page' : undefined}
+          className={cn(
+            'group/nav relative flex items-center gap-2.5 rounded-md p-2 text-sm transition-colors',
+            collapsed && RAIL_ITEM_WIDTH,
+            active
+              ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+              : 'font-normal text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground',
+          )}
+        >
+          {active && (
+            <span
+              aria-hidden
+              className={cn(
+                'absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-primary',
+                FADE,
+                collapsed && 'opacity-0',
+              )}
+            />
+          )}
+          <Icon
+            className={cn(
+              'size-4 shrink-0 transition-colors',
+              active
+                ? collapsed
+                  ? 'text-primary'
+                  : 'text-sidebar-accent-foreground'
+                : 'text-sidebar-foreground/45 group-hover/nav:text-sidebar-foreground/80',
+            )}
+          />
+          <span className={cn('whitespace-nowrap', FADE, collapsed && 'opacity-0')}>{label}</span>
+          {fresh && (
+            <>
+              <span
+                aria-hidden
+                className={cn('absolute left-[22px] top-1 size-2 rounded-full bg-[#fbbf24]', FADE, !collapsed && 'opacity-0')}
+              />
+              <span
+                className={cn(
+                  'ml-auto mr-6 rounded-full bg-[#fbbf24] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#1c1917]',
+                  FADE,
+                  collapsed && 'opacity-0',
+                )}
+              >
+                NEW
+              </span>
+            </>
+          )}
+        </Link>
+      </TooltipTrigger>
+      {collapsed && <TooltipContent side="right" className="text-xs">{label}</TooltipContent>}
+    </Tooltip>
   )
-
-  if (collapsed) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{link}</TooltipTrigger>
-        <TooltipContent side="right" className="text-xs">{label}</TooltipContent>
-      </Tooltip>
-    )
-  }
-  return link
 }
 
 function PinButton({ label, pinned, onClick }: { label: string; pinned: boolean; onClick: () => void }) {
@@ -104,9 +123,11 @@ function MoreToggle({
       aria-controls={controls}
       aria-label={collapsed ? `More pages (${count})` : undefined}
       className={cn(
-        'flex w-full cursor-pointer items-center rounded-md transition-colors hover:text-sidebar-foreground/80',
+        'flex cursor-pointer items-center rounded-md transition-colors hover:text-sidebar-foreground/80',
         holdsCurrentPage && !open ? 'text-primary' : 'text-sidebar-foreground/40',
-        collapsed ? 'justify-center p-2' : 'gap-1.5 px-3 pb-1 text-[11px] font-medium uppercase tracking-wider',
+        collapsed
+          ? cn(RAIL_ITEM_WIDTH, 'justify-center p-2')
+          : 'w-full gap-1.5 px-2 pb-1 text-[11px] font-medium uppercase tracking-wider',
       )}
     >
       {collapsed ? <Ellipsis className="size-4" /> : (
@@ -145,7 +166,7 @@ function SidebarContents({
   const [moreState, setMoreState] = useState<MoreToggleState>({ opened: false, closedAt: null })
   const moreId = useId()
   const moreShown = isMoreShown(moreState, pathname, more)
-  const groupGap = collapsed ? 'mt-2 border-t border-sidebar-border pt-2' : 'mt-4'
+  const groupGap = collapsed ? cn(RAIL_ITEM_WIDTH, 'mt-2 border-t border-sidebar-border pt-2') : 'mt-4'
 
   const renderPage = (page: NavPage, pinned: boolean) => (
     <div key={page.href} className="group/row relative">
@@ -167,11 +188,8 @@ function SidebarContents({
 
   return (
     <div className="flex flex-col h-full">
-      <div className={cn(
-        'flex h-16 shrink-0 items-center border-b border-sidebar-border',
-        collapsed ? 'justify-center px-2' : 'justify-between px-4',
-      )}>
-        {!collapsed && (
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border pl-4 pr-3.5">
+        <div inert={collapsed} className={cn(FADE, collapsed && 'opacity-0')}>
           <Link
             href="/"
             aria-label="Overview"
@@ -181,22 +199,24 @@ function SidebarContents({
           >
             <SidebarLogo />
           </Link>
-        )}
-        <button
-          onClick={toggleCollapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden md:flex p-1.5 rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
-        >
-          {collapsed
-            ? <PanelLeft className="w-4 h-4" />
-            : <PanelLeftClose className="w-4 h-4" />}
-        </button>
+        </div>
+        <span className={cn('hidden md:block', SLIDE, collapsed && SHIFT_TO_RAIL)}>
+          <button
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex p-1.5 rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
+          >
+            {collapsed
+              ? <PanelLeft className="w-4 h-4" />
+              : <PanelLeftClose className="w-4 h-4" />}
+          </button>
+        </span>
       </div>
 
-      <nav className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-1' : 'px-3')}>
+      <nav className="flex-1 overflow-y-auto px-3 py-3">
         <TooltipProvider delayDuration={100}>
           {collapsed && (
-            <div className="mb-2 border-b border-sidebar-border pb-2">
+            <div className={cn(RAIL_ITEM_WIDTH, 'mb-2 border-b border-sidebar-border pb-2')}>
               <NavItem {...OVERVIEW_PAGE} icon={PAGE_ICONS[OVERVIEW_PAGE.href]} active={pathname === OVERVIEW_PAGE.href} collapsed />
             </div>
           )}
@@ -210,7 +230,7 @@ function SidebarContents({
               {!collapsed && (
                 <div
                   aria-hidden
-                  className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/40"
+                  className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/40"
                 >
                   {group.label}
                 </div>
@@ -232,7 +252,7 @@ function SidebarContents({
                 <div id={moreId} role="group" aria-label="More pages" className="space-y-0.5">
                   {more.map(page => renderPage(page, false))}
                   {!collapsed && !customized && (
-                    <p className="px-3 py-1.5 text-xs text-sidebar-foreground/35">
+                    <p className="px-2 py-1.5 text-xs text-sidebar-foreground/35">
                       Pin a page to keep it above.
                     </p>
                   )}
@@ -244,7 +264,7 @@ function SidebarContents({
             <button
               type="button"
               onClick={reset}
-              className="mt-1 block cursor-pointer px-3 py-1.5 text-xs text-sidebar-foreground/45 transition-colors hover:text-sidebar-foreground"
+              className="mt-1 block cursor-pointer px-2 py-1.5 text-xs text-sidebar-foreground/45 transition-colors hover:text-sidebar-foreground"
             >
               Reset sidebar
             </button>
@@ -252,11 +272,8 @@ function SidebarContents({
         </TooltipProvider>
       </nav>
 
-      <div className={cn(
-        'border-t border-sidebar-border flex items-center',
-        collapsed ? 'justify-center px-2 py-3' : 'justify-between px-4 py-3',
-      )}>
-        {!collapsed && (
+      <div className="flex items-center justify-between border-t border-sidebar-border py-3 pl-4 pr-3.5">
+        <span inert={collapsed} className={cn(FADE, collapsed && 'opacity-0')}>
           <a
             href={`https://github.com/theodo-group/cc-tap/releases/tag/v${process.env.CC_TAP_VERSION}`}
             target="_blank"
@@ -266,8 +283,8 @@ function SidebarContents({
           >
             v{process.env.CC_TAP_VERSION}
           </a>
-        )}
-        <div className={cn('flex items-center gap-1', collapsed && 'flex-col')}>
+        </span>
+        <div className={cn('flex items-center gap-1', SLIDE, collapsed && cn('flex-col', SHIFT_TO_RAIL))}>
           <Link
             href="/settings"
             aria-label="Settings"
@@ -302,19 +319,36 @@ function SidebarContents({
 }
 
 export function Sidebar() {
-  const { collapsed, mobileOpen, setMobileOpen } = useSidebar()
+  const { collapsed, mobileOpen, setMobileOpen, ready } = useSidebar()
+  const [animated, setAnimated] = useState(false)
+
+  useEffect(() => {
+    if (!ready) return
+    let inner = 0
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setAnimated(true))
+    })
+    return () => {
+      cancelAnimationFrame(outer)
+      cancelAnimationFrame(inner)
+    }
+  }, [ready])
 
   return (
     <>
-      <aside
-        className={cn(
-          'hidden md:flex fixed left-0 top-0 h-screen flex-col border-r border-sidebar-border bg-sidebar z-40',
-          'transition-[width] duration-300 overflow-hidden',
-          collapsed ? 'w-14' : 'w-56',
-        )}
-      >
-        <SidebarContents collapsed={collapsed} />
-      </aside>
+      <div data-animated={animated}>
+        <aside
+          className={cn(
+            'hidden md:block fixed left-0 top-0 h-screen w-56 overflow-hidden border-r border-sidebar-border bg-sidebar z-40',
+            SLIDE,
+            collapsed && SHIFT_TO_RAIL,
+          )}
+        >
+          <div className={cn('h-full', SLIDE, collapsed && CANCEL_RAIL_SHIFT)}>
+            <SidebarContents collapsed={collapsed} />
+          </div>
+        </aside>
+      </div>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-56 p-0 bg-sidebar border-sidebar-border">

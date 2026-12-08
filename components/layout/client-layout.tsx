@@ -11,7 +11,6 @@ export function ClientLayout({ children, demo = false, bundle = false }: { child
     <main
       className={[
         'flex-1 min-h-screen overflow-x-hidden bg-background pb-16 md:pb-0',
-        'transition-[margin] duration-300',
         collapsed ? 'md:ml-14' : 'md:ml-56',
       ].join(' ')}
     >
@@ -43,7 +42,7 @@ export function ClientLayout({ children, demo = false, bundle = false }: { child
         </div>
       )}
       {!bundle && <WrappedPromoBanner pathname={pathname} />}
-      <div key={pathname} className="t-page-enter">
+      <div key={pathname}>
         {children}
       </div>
     </main>
