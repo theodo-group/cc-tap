@@ -6,7 +6,7 @@ import { RANKS, compact, rankTitle, type RankId } from '@/lib/wrapped'
 import { RANK_HOLD_MS, rankClimb, rankOpening } from '@/lib/rank-reveal'
 import { sound } from '@/components/wrapped/sound'
 import { RANK_COLORS, Radar } from '@/components/wrapped/art'
-import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, delay, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
+import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, cue, delay, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
 
 const OPENING = rankOpening(AFTER_TEASER)
 
@@ -68,31 +68,31 @@ export function RankSlide({ data }: { data: WrappedData }) {
   }, [phase])
 
   useEffect(() => {
-    if (phase === 'montage') { sound.duck(0.3); sound.play('cut', cut) }
+    if (phase !== 'montage') return
+    sound.duck(0.3)
+    return cue('cut', { n: cut })
   }, [phase, cut])
   useEffect(() => {
     if (phase === 'dark') {
       sound.duck(0, 0.6)
-      sound.play('heartbeat')
-      return later(() => sound.play('heartbeat', 1), 850)
+      const cues = [cue('heartbeat'), cue('heartbeat', { at: 850, n: 1 })]
+      return () => cues.forEach(cancel => cancel())
     }
     if (phase === 'impact') {
       sound.engine(null)
-      sound.play('boom')
-      sound.play('chord')
       sound.scene('anthem')
-      return later(() => sound.duck(1, 2.5), 1800)
+      const cues = [cue('boom'), cue('chord'), later(() => sound.duck(1, 2.5), 1800)]
+      return () => cues.forEach(cancel => cancel())
     }
   }, [phase])
   useEffect(() => {
     if (phase !== 'climb') return
     if (stalled) {
       sound.engine(null)
-      sound.play('fizzle')
-    } else {
-      sound.engine((step + 1) / RANKS.length)
-      sound.play('step', step)
+      return cue('fizzle')
     }
+    sound.engine((step + 1) / RANKS.length)
+    return cue('step', { n: step })
   }, [phase, step, stalled])
   useEffect(() => () => { sound.engine(null); sound.riser(0) }, [])
 

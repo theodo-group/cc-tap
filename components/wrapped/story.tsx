@@ -9,7 +9,7 @@ import { ARCHETYPE_NAMES, compact, hourLabel, money, pct, wrappedCopy } from '@/
 import { rankSlideMs } from '@/lib/rank-reveal'
 import { sound } from '@/components/wrapped/sound'
 import { RankSlide } from '@/components/wrapped/rank-slide'
-import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
+import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, cue, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
 import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, type ArtColors, type ArtName } from '@/components/wrapped/art'
 
 interface Theme {
@@ -212,7 +212,7 @@ function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
   useEffect(() => {
     const pops = Math.min(cells, 12)
     const timers = Array.from({ length: pops }, (_, i) =>
-      later(() => sound.play('pop', i), AFTER_TEASER + 350 + (i * cells * step) / pops))
+      cue('pop', { at: AFTER_TEASER + 350 + (i * cells * step) / pops, n: i }))
     return () => timers.forEach(cancel => cancel())
   }, [cells, step])
   return (
@@ -309,7 +309,7 @@ function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors
   }, [phase])
 
   useEffect(() => {
-    if (phase === 'done') sound.play('reveal')
+    if (phase === 'done') return cue('reveal')
   }, [phase])
 
   return (
@@ -574,11 +574,12 @@ export function WrappedStory({
   }, [last])
 
   useEffect(() => {
-    sound.play('whoosh')
     sound.scene(slide.id)
     sound.duck(1)
-    if (slide.id === 'intro' || slide.id === 'archetype' || slide.id === 'rank' || slide.id === 'recap') return
-    return later(() => sound.play('slam'), AFTER_TEASER + 200)
+    const whoosh = cue('whoosh')
+    if (slide.id === 'intro' || slide.id === 'archetype' || slide.id === 'rank' || slide.id === 'recap') return whoosh
+    const slam = cue('slam', { at: AFTER_TEASER + 200 })
+    return () => { whoosh(); slam() }
   }, [slide.id])
 
   useEffect(() => {
