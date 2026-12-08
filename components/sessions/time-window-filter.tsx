@@ -11,7 +11,7 @@ import { DateRangePicker, type DateRange } from '@/components/ui/date-range-pick
 import { DateTimePicker } from '@/components/ui/date-time-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { TimeWindow } from '@/lib/time-window'
-import type { UsageWindow } from '@/types/claude'
+import type { RateLimitWindow } from '@/types/claude'
 
 export type TimeWindowMode = 'dates' | '5h'
 
@@ -46,12 +46,12 @@ const ClearButton = ({ onClick }: { onClick: () => void }) => (
 
 export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
   const [draft, setDraft] = useState<DateRange>({})
-  const { data: windowsData } = useSWR<{ windows: UsageWindow[] }>(
-    mode === '5h' ? '/api/usage-windows' : null,
+  const { data: rateLimitData } = useSWR<{ windows: RateLimitWindow[] }>(
+    mode === '5h' ? '/api/rate-limit-windows' : null,
     fetcher,
     { refreshInterval: 60_000 },
   )
-  const knownWindows = windowsData?.windows ?? []
+  const rateLimitWindows = rateLimitData?.windows ?? []
 
   const dateValue: DateRange = useMemo(() => {
     if (draft.from && !draft.to) return draft
@@ -59,7 +59,7 @@ export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
     return {}
   }, [draft, w])
 
-  const selectedKnown = w ? knownWindows.find(k => k.inferred_start === w.from && k.reset === w.to) : undefined
+  const selectedKnown = w ? rateLimitWindows.find(k => k.inferred_start === w.from && k.reset === w.to) : undefined
 
   function setMode(next: TimeWindowMode) {
     if (next === mode) return
@@ -122,11 +122,11 @@ export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
           <Button variant="outline" size="sm" onClick={() => setStart(floorMinute(Date.now() - FIVE_HOURS_MS))}>
             Last 5h
           </Button>
-          {knownWindows.length > 0 && (
+          {rateLimitWindows.length > 0 && (
             <Select
               value={selectedKnown ? String(selectedKnown.reset) : ''}
               onValueChange={v => {
-                const k = knownWindows.find(x => String(x.reset) === v)
+                const k = rateLimitWindows.find(x => String(x.reset) === v)
                 if (k) onChange({ from: k.inferred_start, to: k.reset }, '5h')
               }}
             >
@@ -134,7 +134,7 @@ export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
                 <SelectValue placeholder="5h limit reached…" />
               </SelectTrigger>
               <SelectContent>
-                {knownWindows.map(k => (
+                {rateLimitWindows.map(k => (
                   <SelectItem key={k.reset} value={String(k.reset)} className="font-mono text-[12px]">
                     {format(k.first_hit_at, 'd MMM')} · {format(k.inferred_start, 'HH:mm')} → {format(k.reset, 'HH:mm')} · limit reached {format(k.first_hit_at, 'HH:mm')}
                   </SelectItem>

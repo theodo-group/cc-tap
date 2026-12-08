@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAllSessionRecords } from '@/lib/claude-reader'
-import type { UsageWindow } from '@/types/claude'
+import type { RateLimitWindow } from '@/types/claude'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +19,7 @@ export async function GET() {
     }
   }
 
-  const windows: UsageWindow[] = [...byReset.entries()]
+  const windows: RateLimitWindow[] = [...byReset.entries()]
     .map(([reset, w]) => ({ reset, inferred_start: reset - FIVE_HOURS_MS, first_hit_at: w.firstHitAt, sessions: w.sessions.size }))
     .sort((a, b) => b.reset - a.reset)
 

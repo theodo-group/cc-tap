@@ -151,7 +151,7 @@ export interface SessionsResponse {
   window_summary?: SessionsWindowSummary
 }
 
-export interface UsageWindow {
+export interface RateLimitWindow {
   reset: number
   inferred_start: number
   first_hit_at: number
