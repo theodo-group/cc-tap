@@ -78,9 +78,12 @@ There is no default upload to a cc-tap telemetry or cloud-sync service.
 
 - The Memory page can edit memory files in the active Claude Code config directory.
 - Live Capture writes its index and payloads; runtime caches/configuration use
-  `~/.cc-lens/`.
+  `~/.cc-lens/`, or `CC_LENS_CONFIG_DIR` when it is set.
 - Demo mode generates fictional history in `~/.cc-lens/demo/.claude/` instead of
-  reading real session history.
+  reading real session history, and keeps its captures, config and team exports
+  in `~/.cc-lens/demo/`. `CC_LENS_DEMO=1 npm run dev` uses
+  `$TMPDIR/cc-lens-demo/` the same way. A demo never reads `~/.cc-lens/` itself,
+  and ignores `CC_LENS_TEAM_DIR`.
 - A team hub stores received metrics in its configured team directory.
 - Import is preview-only and does not write merged sessions into `~/.claude/`.
 

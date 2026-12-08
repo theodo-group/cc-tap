@@ -1,6 +1,5 @@
 import fs from 'fs/promises'
 import path from 'path'
-import os from 'os'
 import type {
   TeamExportPayload,
   TeamAnalytics,
@@ -10,13 +9,12 @@ import type {
   SessionMeta,
   ModelUsage,
 } from '@/types/claude'
+import { statePath } from '@/lib/state-dir'
 import { estimateTotalCostFromModel, estimateCostFromUsage, cacheEfficiency, sessionCost } from '@/lib/pricing'
 
 export function teamDir(): string {
-  return (
-    process.env.CC_LENS_TEAM_DIR ??
-    path.join(process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens'), 'team')
-  )
+  const override = process.env.CC_LENS_DEMO ? undefined : process.env.CC_LENS_TEAM_DIR
+  return override ?? statePath('team')
 }
 
 function isTeamExport(obj: unknown): obj is TeamExportPayload {

@@ -3,6 +3,7 @@
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
+const { enrichSessions, writeSessionFiles, FALLBACK_PRICED_MODEL } = require('./sample-agents')
 
 function parseArgs(argv) {
   const a = { _: [] }
@@ -36,6 +37,7 @@ const SAMPLE_PRICING_PER_MTOK = {
   'claude-opus-4-8':   { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
   'claude-sonnet-4-6': { input: 3, output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
   'claude-haiku-4-5':  { input: 1, output: 5,  cacheWrite: 1.25, cacheRead: 0.1 },
+  'claude-opus-5':     { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
 }
 
 function samplePricingFor(model) {
@@ -87,7 +89,7 @@ const TITLES = [
   'Settings dark mode', 'Terraform DB recreate fix', 'N+1 query batching',
 ]
 
-const TOOLS = ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob', 'TodoWrite']
+const TOOLS = ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob', 'MultiEdit']
 const MCP_TOOLS = ['mcp__github__create_pr', 'mcp__postgres__run_query', 'mcp__sentry__list_issues']
 const SKILLS = ['code-review', 'investigate', 'browse', 'ship', 'qa']
 
@@ -112,18 +114,45 @@ function uuid(rand) {
   }
   return out
 }
+function sampleRng(rand) {
+  const hex = (n) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(rand() * 16)]).join('')
+  return {
+    rand,
+    hex,
+    int: (lo, hi) => intBetween(rand, lo, hi),
+    pick: (arr) => pick(rand, arr),
+    chance: (p) => rand() < p,
+    shuffle: (arr) => arr.map((x) => [rand(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x),
+    uuid: () => uuid(rand),
+    toolu: () => `toolu_${hex(12)}`,
+    agentId: () => `a${hex(16)}`,
+  }
+}
 function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
-function assertSafeOutDir(dir) {
+const DEMO_MARKER = '.cc-tap-demo'
+const DEMO_VERSION = '3'
+
+function isDemoDir(dir) {
+  return fs.existsSync(path.join(dir, DEMO_MARKER))
+}
+
+function isCurrentDemo(dir) {
+  try { return fs.readFileSync(path.join(dir, DEMO_MARKER), 'utf8').trim() === DEMO_VERSION } catch { return false }
+}
+
+function assertSafeOutDir(dir, env) {
   const resolved = path.resolve(dir)
-  const unsafe =
+  if (
     path.basename(resolved) !== '.claude' ||
     resolved === path.parse(resolved).root ||
     resolved === os.homedir()
-  if (unsafe) {
-    throw new Error(
-      `refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`
-    )
+  ) {
+    throw new Error(`refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`)
+  }
+  const active = env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : null
+  if (resolved === path.join(os.homedir(), '.claude') || (resolved === active && !isDemoDir(resolved))) {
+    throw new Error(`refusing to generate into ${resolved}: it holds your real Claude Code data`)
   }
 }
 function writeJSON(file, obj) {
@@ -178,6 +207,7 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
         name === 'Bash' ? { command: pick(rand, ['npm test', 'go build ./...', 'git status', 'npm run lint']) } :
         name === 'Read' || name === 'Edit' || name === 'Write' ? { file_path: `${project.path}/src/${pick(rand, ['index', 'handler', 'routes', 'db', 'utils'])}.${project.langs[0] === 'Go' ? 'go' : 'ts'}` } :
         name === 'Grep' || name === 'Glob' ? { pattern: pick(rand, ['TODO', 'function', 'export', 'import']) } :
+        name === 'MultiEdit' ? { file_path: `${project.path}/README.md`, edits: [] } :
         {}
       const tu = { type: 'tool_use', id: `toolu_${uuid(rand).slice(0, 12)}`, name, input }
       content.push(tu)
@@ -263,7 +293,7 @@ function generate(outDir, opts) {
   const now = Date.now()
   const dayMs = 86400_000
 
-  assertSafeOutDir(outDir)
+  assertSafeOutDir(outDir, process.env)
   rmrf(outDir)
   fs.mkdirSync(outDir, { recursive: true })
 
@@ -278,15 +308,13 @@ function generate(outDir, opts) {
   const historyEntries = []
   let slugIdx = 0
 
+  const dayPlans = []
   for (let d = days - 1; d >= 0; d--) {
     const dayStart = now - d * dayMs
     const date = new Date(dayStart).toISOString().slice(0, 10)
     const dow = new Date(dayStart).getDay()
     const idle = rand() < (dow === 0 || dow === 6 ? 0.6 : 0.2)
-    let dayMessages = 0
-    let daySessions = 0
-    let dayTools = 0
-    const dayTokensByModel = {}
+    const sessions = []
 
     const sessionsToday = idle ? 0 : intBetween(rand, 1, 4)
     for (let s = 0; s < sessionsToday; s++) {
@@ -297,19 +325,48 @@ function generate(outDir, opts) {
       const branch = pick(rand, BRANCHES)
       const titleIdx = intBetween(rand, 0, TITLES.length - 1)
       const title = TITLES[titleIdx]
-
       const lines = buildSession(rand, { project, dayStart, sessionId, slug, version, branch, title })
-      const jsonl = lines.map((l) => JSON.stringify(l)).join('\n') + '\n'
-      const file = path.join(outDir, 'projects', project.slug, `${sessionId}.jsonl`)
-      fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, jsonl)
+      sessions.push({ project, sessionId, lines, files: [] })
+    }
+    dayPlans.push({ date, sessions })
+  }
+
+  const agentSummary = enrichSessions(sampleRng(mulberry32((opts.seed ^ 0x5bd1e995) >>> 0)), dayPlans.flatMap((p) => p.sessions), outDir)
+
+  const addTokens = (dayTokensByModel, m, u) => {
+    const mu = (modelUsage[m] = modelUsage[m] ?? { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 })
+    mu.inputTokens += u.input_tokens
+    mu.outputTokens += u.output_tokens
+    mu.cacheReadInputTokens += u.cache_read_input_tokens
+    mu.cacheCreationInputTokens += u.cache_creation_input_tokens
+    const tot = u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
+    dayTokensByModel[m] = (dayTokensByModel[m] ?? 0) + tot
+  }
+
+  for (const { date, sessions } of dayPlans) {
+    let dayMessages = 0
+    let daySessions = 0
+    let dayTools = 0
+    const dayTokensByModel = {}
+
+    for (const { project, sessionId, lines, files } of sessions) {
+      const projectDir = path.join(outDir, 'projects', project.slug)
+      fs.mkdirSync(projectDir, { recursive: true })
+      fs.writeFileSync(path.join(projectDir, `${sessionId}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+      writeSessionFiles(fs, path.join(projectDir, sessionId), files)
+      for (const f of files) {
+        if (!f.lines) continue
+        for (const l of f.lines) {
+          if (l.type === 'assistant' && l.message?.usage && l.message.model) addTokens(dayTokensByModel, l.message.model, l.message.usage)
+        }
+      }
 
       let sessMsgs = 0
       let firstTs = null
       let lastTs = null
       for (const l of lines) {
         if (l.timestamp) { if (!firstTs) firstTs = l.timestamp; lastTs = l.timestamp }
-        if (l.type === 'user' && typeof l.message?.content === 'string') {
+        if (l.type === 'user' && typeof l.message?.content === 'string' && !l.origin) {
           historyEntries.push({ display: l.message.content, timestamp: Math.floor(new Date(l.timestamp).getTime()), project: project.path })
         }
         if (l.type === 'user' || l.type === 'assistant') { sessMsgs++; dayMessages++ }
@@ -318,15 +375,7 @@ function generate(outDir, opts) {
           hourCounts[h] = (hourCounts[h] ?? 0) + 1
           const u = l.message?.usage
           const m = l.message?.model
-          if (u && m) {
-            const mu = (modelUsage[m] = modelUsage[m] ?? { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 })
-            mu.inputTokens += u.input_tokens
-            mu.outputTokens += u.output_tokens
-            mu.cacheReadInputTokens += u.cache_read_input_tokens
-            mu.cacheCreationInputTokens += u.cache_creation_input_tokens
-            const tot = u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
-            dayTokensByModel[m] = (dayTokensByModel[m] ?? 0) + tot
-          }
+          if (u && m) addTokens(dayTokensByModel, m, u)
           for (const c of l.message?.content ?? []) {
             if (c.type === 'tool_use') {
               dayTools++
@@ -343,10 +392,8 @@ function generate(outDir, opts) {
 
     totalMessages += dayMessages
     dailyActivity.push({ date, messageCount: dayMessages, sessionCount: daySessions, toolCallCount: dayTools })
-    const dayTotalTokens = Object.values(dayTokensByModel).reduce((a, b) => a + b, 0)
     tokensByDate.push({ date, tokensByModel: dayTokensByModel })
     dailyModelTokens.push({ date, tokensByModel: dayTokensByModel })
-    void dayTotalTokens
   }
 
   for (const [model, mu] of Object.entries(modelUsage)) {
@@ -402,8 +449,9 @@ function generate(outDir, opts) {
   fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '# acme-web notes\n\n- Cart state lives in a Zustand store, not React context.\n- The checkout 500 was an empty-array assumption in the webhook handler.\n')
 
   writeJSON(path.join(outDir, '.claude.json'), { oauthAccount: { organizationType: 'max20x' } })
+  fs.writeFileSync(path.join(outDir, DEMO_MARKER), DEMO_VERSION + '\n')
 
-  return { totalSessions, totalMessages, days, projects: PROJECTS.length }
+  return { totalSessions, totalMessages, days, projects: PROJECTS.length, ...agentSummary }
 }
 
 if (require.main === module) {
@@ -417,6 +465,7 @@ if (require.main === module) {
   const res = generate(outDir, { days, seed })
   console.log(`Generated demo dataset → ${outDir}`)
   console.log(`  ${res.totalSessions} sessions, ${res.totalMessages} messages, ${res.projects} projects, ${res.days} days`)
+  console.log(`  ${res.agents} agents in ${res.agentSessions} sessions, ${res.workflows.length} workflow runs`)
 }
 
-module.exports = { generate, MODELS, samplePricingFor }
+module.exports = { generate, assertSafeOutDir, isCurrentDemo, MODELS, FALLBACK_PRICED_MODEL, samplePricingFor }

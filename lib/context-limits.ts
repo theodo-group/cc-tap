@@ -1,3 +1,5 @@
+import { statePath } from '@/lib/state-dir'
+
 // Vendored defaults, in tokens. Opus, Fable and Mythos run with the 1M window
 // almost always; Sonnet and Haiku stay at 200k. A session log never records which
 // window was negotiated, so these are the best guess — override a model in
@@ -35,13 +37,10 @@ function isValidEntry(v: unknown): v is number {
 function loadUserOverrides(): ContextLimits {
   if (typeof window !== 'undefined') return {}
   try {
-    // eval keeps these out of any client bundle that imports this file by accident
-    const os   = eval('require')('os')   as typeof import('os')
-    const path = eval('require')('path') as typeof import('path')
-    const fs   = eval('require')('fs')   as typeof import('fs')
+    // eval keeps fs out of any client bundle that imports this file by accident
+    const fs = eval('require')('fs') as typeof import('fs')
 
-    const configDir = process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens')
-    const file = path.join(configDir, 'context.json')
+    const file = statePath('context.json')
     if (!fs.existsSync(file)) return {}
 
     const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>

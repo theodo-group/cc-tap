@@ -1,5 +1,6 @@
 import type { TurnUsage, ModelUsage, SessionMeta, FallbackPricedModel } from '@/types/claude'
 import { parseModel } from '@/lib/model-label'
+import { statePath } from '@/lib/state-dir'
 
 interface ModelPricing {
   input: number
@@ -77,14 +78,11 @@ function isValidEntry(v: unknown): v is ModelPricing {
 function loadUserOverrides(): Record<string, ModelPricing> {
   if (typeof window !== 'undefined') return {}
   try {
-    // Use eval to keep these out of any client bundle that might import this
-    // file by accident. They only run server-side.
-    const os   = eval('require')('os')   as typeof import('os')
-    const path = eval('require')('path') as typeof import('path')
-    const fs   = eval('require')('fs')   as typeof import('fs')
+    // Use eval to keep fs out of any client bundle that might import this
+    // file by accident. It only runs server-side.
+    const fs = eval('require')('fs') as typeof import('fs')
 
-    const configDir = process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens')
-    const file = path.join(configDir, 'pricing.json')
+    const file = statePath('pricing.json')
     if (!fs.existsSync(file)) return {}
 
     const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
