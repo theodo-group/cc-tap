@@ -35,6 +35,11 @@ function capAlert(prefix: string, label: string, fraction: number, instance: str
   return null
 }
 
+function weeklyInstanceKey(resetMs: number | null, nowMs: number): string {
+  if (resetMs !== null) return String(resetMs)
+  return new Date(nowMs).toISOString().slice(0, 10)
+}
+
 export function computeActiveAlerts(data: UsageResponse, nowMs: number): AlertDef[] {
   const out: AlertDef[] = []
 
@@ -55,8 +60,7 @@ export function computeActiveAlerts(data: UsageResponse, nowMs: number): AlertDe
   }
 
   const w = data.weekly
-  const inst = w.resetMs !== null ? String(w.resetMs) : new Date(nowMs).toISOString().slice(0, 10)
-  const cap = capAlert('cap7d', 'Weekly window', w.fraction, inst)
+  const cap = capAlert('cap7d', 'Weekly window', w.fraction, weeklyInstanceKey(w.resetMs, nowMs))
   if (cap) out.push(cap)
 
   return out

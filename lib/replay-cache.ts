@@ -15,15 +15,21 @@ const cache = new Map<string, CachedReplay>()
 
 export async function replayEtag(jsonlPath: string): Promise<string> {
   const { size, mtimeMs } = await stat(jsonlPath)
-  return `"${pkg.version}-${size.toString(36)}-${Math.trunc(mtimeMs).toString(36)}"`
+  const parserVersion = pkg.version
+  const logVersion = `${size.toString(36)}-${Math.trunc(mtimeMs).toString(36)}`
+  return `"${parserVersion}-${logVersion}"`
+}
+
+function markMostRecent(sessionId: string, entry: CachedReplay): void {
+  cache.delete(sessionId)
+  cache.set(sessionId, entry)
 }
 
 export async function cachedReplay(jsonlPath: string, sessionId: string): Promise<CachedReplay> {
   const etag = await replayEtag(jsonlPath)
   const held = cache.get(sessionId)
   if (held?.etag === etag) {
-    cache.delete(sessionId)
-    cache.set(sessionId, held)
+    markMostRecent(sessionId, held)
     return held
   }
 

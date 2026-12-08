@@ -27,10 +27,10 @@ export function clearHighlights(names: HighlightNames = REPLAY_HIGHLIGHTS): void
 }
 
 export interface FlatPiece {
-  index: number
-  from: number
-  to: number
-  afterSpace: boolean
+  rawIndex: number
+  flatStart: number
+  flatEnd: number
+  dropsLeadingSpace: boolean
 }
 
 const SPACE = /\s/
@@ -38,29 +38,42 @@ const SPACE = /\s/
 export function flattenPieces(raws: readonly string[]): { flat: string; pieces: FlatPiece[] } {
   const pieces: FlatPiece[] = []
   let flat = ''
-  let lastWasSpace = true
-  for (let index = 0; index < raws.length; index++) {
-    const raw = raws[index]
+  let dropNextSpace = true
+  for (let rawIndex = 0; rawIndex < raws.length; rawIndex++) {
+    const raw = raws[rawIndex]
     if (!raw) continue
-    const from = flat.length
-    const afterSpace = lastWasSpace
+    const flatStart = flat.length
+    const dropsLeadingSpace = dropNextSpace
     let out = ''
     for (let i = 0; i < raw.length; i++) {
       const c = raw[i]
       if (SPACE.test(c)) {
-        if (lastWasSpace) continue
+        if (dropNextSpace) continue
         out += ' '
-        lastWasSpace = true
+        dropNextSpace = true
         continue
       }
       out += c
-      lastWasSpace = false
+      dropNextSpace = false
     }
     if (!out) continue
     flat += out
-    pieces.push({ index, from, to: flat.length, afterSpace })
+    pieces.push({ rawIndex, flatStart, flatEnd: flat.length, dropsLeadingSpace })
   }
   return { flat, pieces }
+}
+
+function rawOffsetInPiece(raw: string, piece: FlatPiece, flatIndex: number): number | null {
+  let seen = piece.flatStart
+  let dropNextSpace = piece.dropsLeadingSpace
+  for (let i = 0; i < raw.length; i++) {
+    const isSpace = SPACE.test(raw[i])
+    if (isSpace && dropNextSpace) continue
+    if (seen === flatIndex) return i
+    seen++
+    dropNextSpace = isSpace
+  }
+  return null
 }
 
 export function locateFlat(pieces: readonly FlatPiece[], raws: readonly string[], index: number): { piece: number; offset: number } | null {
@@ -69,19 +82,10 @@ export function locateFlat(pieces: readonly FlatPiece[], raws: readonly string[]
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
     const p = pieces[mid]
-    if (index < p.from) { hi = mid - 1; continue }
-    if (index >= p.to) { lo = mid + 1; continue }
-    const raw = raws[p.index]
-    let seen = p.from
-    let lastWasSpace = p.afterSpace
-    for (let i = 0; i < raw.length; i++) {
-      const isSpace = SPACE.test(raw[i])
-      if (isSpace && lastWasSpace) continue
-      if (seen === index) return { piece: p.index, offset: i }
-      seen++
-      lastWasSpace = isSpace
-    }
-    return null
+    if (index < p.flatStart) { hi = mid - 1; continue }
+    if (index >= p.flatEnd) { lo = mid + 1; continue }
+    const offset = rawOffsetInPiece(raws[p.rawIndex], p, index)
+    return offset === null ? null : { piece: p.rawIndex, offset }
   }
   return null
 }
@@ -124,29 +128,24 @@ export function paintHighlights(
   currentUuid: string | undefined,
   terms: readonly string[],
   { caseSensitive = false, names = REPLAY_HIGHLIGHTS, find }: PaintOptions = {},
-): Range | undefined {
+): void {
   const reg = registry()
   if (terms.length === 0) { clearHighlights(names); return undefined }
   const locate = find ?? ((uuid: string) => document.getElementById(`turn-${uuid}`))
 
+  if (!reg) return
   const hit = new Highlight()
   const current = new Highlight()
-  let first: Range | undefined
   let budget = MAX_RANGES
   for (const uuid of uuids) {
     const el = locate(uuid)
     if (!el || budget <= 0) continue
-    const isCurrent = uuid === currentUuid
-    const ranges = termRanges(el, terms, budget, caseSensitive)
-    if (isCurrent) first = ranges[0]
-    if (!reg) { if (first) break; else continue }
-    const into = isCurrent ? current : hit
-    for (const range of ranges) into.add(range)
+    const into = uuid === currentUuid ? current : hit
+    for (const range of termRanges(el, terms, budget, caseSensitive)) into.add(range)
     budget = MAX_RANGES - (hit.size + current.size)
   }
-  reg?.set(names.hit, hit)
-  reg?.set(names.current, current)
-  return first
+  reg.set(names.hit, hit)
+  reg.set(names.current, current)
 }
 
 export function scrollRangeIntoView(range: Range): void {

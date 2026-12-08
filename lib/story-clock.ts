@@ -12,9 +12,9 @@ export function createStoryClock(
 ): StoryClock {
   let paused = false
   let pausedAt = 0
-  let lost = 0
+  let pausedTotalMs = 0
 
-  const now = () => (paused ? pausedAt : time()) - lost
+  const now = () => (paused ? pausedAt : time()) - pausedTotalMs
 
   function later(fn: () => void, ms: number): () => void {
     const due = now() + ms
@@ -40,7 +40,7 @@ export function createStoryClock(
     setPaused(next) {
       if (next === paused) return
       if (next) pausedAt = time()
-      else lost += time() - pausedAt
+      else pausedTotalMs += time() - pausedAt
       paused = next
     },
   }
