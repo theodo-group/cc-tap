@@ -9,6 +9,7 @@ import { useSidebar } from '@/components/layout/sidebar-context'
 import { LiveCaptureButton } from '@/components/proxy/live-capture-button'
 import { useToast } from '@/components/ui/toast'
 import { UsagePill } from '@/components/usage/usage-pill'
+import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 
 interface TopBarProps {
@@ -123,9 +124,7 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           {refreshing ? (
-            <span className="t-shimmer hidden sm:inline" data-text="Refreshing…">
-              Refreshing…
-            </span>
+            <ShimmerText text="Refreshing…" className="hidden sm:inline" />
           ) : (
             <span className="hidden sm:inline">Refresh</span>
           )}

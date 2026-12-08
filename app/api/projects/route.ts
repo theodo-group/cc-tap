@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getSessions, listProjectSlugs, listProjectJSONLFiles, readJSONLLines, resolveProjectPath } from '@/lib/claude-reader'
 import { sessionCost } from '@/lib/pricing'
-import { projectDisplayName } from '@/lib/decode'
+import { pathToSlug, projectDisplayName } from '@/lib/decode'
 import type { ProjectSummary } from '@/types/claude'
 import type { TranscriptLine } from '@/lib/transcript-line'
 
@@ -46,7 +46,7 @@ export async function GET() {
   const projects: ProjectSummary[] = []
 
   for (const [projectPath, sessionList] of byPath.entries()) {
-    const slug = pathToSlugMap.get(projectPath) ?? projectPath.replace(/\//g, '-')
+    const slug = pathToSlugMap.get(projectPath) ?? pathToSlug(projectPath)
 
     const totalMessages = sessionList.reduce(
       (s, m) => s + (m.user_message_count ?? 0) + (m.assistant_message_count ?? 0), 0

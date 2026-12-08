@@ -20,6 +20,10 @@ describe('slug helpers', () => {
     expect(pathToSlug('/Users/foo/bar')).toBe('-Users-foo-bar')
   })
 
+  it('round-trips a dashless path through slugToPath', () => {
+    expect(slugToPath(pathToSlug('/Users/foo/my.app_v2'))).toBe('/Users/foo/my.app_v2')
+  })
+
   it('derives display names', () => {
     expect(projectDisplayName('/Users/foo/Developer/studio1')).toBe('studio1')
     expect(projectDisplayName('')).toBe('Unknown')
