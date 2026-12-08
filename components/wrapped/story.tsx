@@ -506,6 +506,56 @@ interface Nav {
   prev: number | null
 }
 
+function StoryProgress({ slides, index, isHeld, onElapsed, onSelect }: {
+  slides: Slide[]
+  index: number
+  isHeld: () => boolean
+  onElapsed: () => void
+  onSelect: (index: number) => void
+}) {
+  const duration = slides[index].duration
+  const [progress, setProgress] = useState({ index, value: 0 })
+
+  useEffect(() => {
+    if (duration === null) return
+    let raf = 0
+    let elapsed = 0
+    let prev = storyClock.now()
+    const tick = () => {
+      const now = storyClock.now()
+      if (!isHeld()) elapsed += now - prev
+      prev = now
+      const value = Math.min(1, elapsed / duration)
+      setProgress(p => (p.index === index && p.value === value ? p : { index, value }))
+      if (value >= 1) { onElapsed(); return }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [index, duration, isHeld, onElapsed])
+
+  const current = duration === null ? 1 : progress.index === index ? progress.value : 0
+
+  return (
+    <div className="flex gap-1.5 px-4 pt-3 sm:px-6">
+      {slides.map((s, i) => (
+        <button
+          key={s.id}
+          type="button"
+          aria-label={`Go to screen ${i + 1}`}
+          onClick={() => onSelect(i)}
+          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"
+        >
+          <span
+            className="absolute inset-0 origin-left rounded-full bg-[#fbbf24]"
+            style={{ transform: `scaleX(${i < index ? 1 : i === index ? current : 0})` }}
+          />
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function WrappedStory({
   data, recap, onClose, startAt = 'intro',
 }: {
@@ -518,7 +568,6 @@ export function WrappedStory({
   const last = slides.length - 1
   const [nav, setNav] = useState<Nav>({ index: startAt === 'recap' ? last : 0, prev: null })
   const [paused, setPaused] = useState(false)
-  const barRef = useRef<HTMLSpanElement | null>(null)
   const pausedRef = useRef(false)
   useEffect(() => {
     pausedRef.current = paused
@@ -561,6 +610,7 @@ export function WrappedStory({
   }, [])
   const heldRef = useRef(false)
   const hold = useCallback((held: boolean) => { heldRef.current = held }, [])
+  const isHeld = useCallback(() => heldRef.current, [])
 
   const index = Math.min(nav.index, last)
   const slide = slides[index]
@@ -586,24 +636,7 @@ export function WrappedStory({
     return later(() => setNav(n => (n.prev === null ? n : { ...n, prev: null })), 950)
   }, [nav.index])
 
-  useEffect(() => {
-    const duration = slide.duration
-    if (duration === null) return
-    let raf = 0
-    let elapsed = 0
-    let prev = storyClock.now()
-    const tick = () => {
-      const now = storyClock.now()
-      if (!heldRef.current) elapsed += now - prev
-      prev = now
-      const p = Math.min(1, elapsed / duration)
-      if (barRef.current) barRef.current.style.transform = `scaleX(${p})`
-      if (p >= 1) { go(index + 1); return }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [index, slide.duration, go])
+  const next = useCallback(() => go(index + 1), [go, index])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -637,24 +670,7 @@ export function WrappedStory({
 
   return createPortal(
     <div className={`wr-root ${paused ? 'wr-paused' : ''}`} onPointerDownCapture={unlockSound} role="dialog" aria-modal="true" aria-label={`Claude Code Wrapped ${data.year}`}>
-      <div className="flex gap-1.5 px-4 pt-3 sm:px-6">
-        {slides.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-label={`Go to screen ${i + 1}`}
-            onClick={() => go(i)}
-            className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"
-          >
-            <span
-              key={i === index ? 'active' : i < index ? 'done' : 'todo'}
-              ref={i === index ? barRef : undefined}
-              className="absolute inset-0 origin-left rounded-full bg-[#fbbf24]"
-              style={{ transform: `scaleX(${i < index || (i === index && s.duration === null) ? 1 : 0})` }}
-            />
-          </button>
-        ))}
-      </div>
+      <StoryProgress slides={slides} index={index} isHeld={isHeld} onElapsed={next} onSelect={go} />
 
       <div className="flex min-h-0 flex-1 p-3 sm:p-5">
         <div className="wr-stage" onClick={onStageClick}>
