@@ -32,6 +32,7 @@ lib/ shared (no I/O; used by routes, pages or both)
   context-series.ts, time-window.ts, time-scale.ts, windowed-replay.ts, workflow-agents.ts   session page
   replay-search.ts, search-query.ts, tool-categories.ts, model-label.ts, decode.ts, sse.ts, redact.ts, utils.ts
                         replay search, term matching, labels, formatting, SSE parsing, Team allowlist, cn()
+  tool-display.ts       the text a replay card shows for a tool call and its result, which the search indexes
 lib/ browser-side (imported only by client code)
   base-path.ts (apiFetch), tool-filters.ts ('use client' SWR hook, f/fr params), replay-highlight.ts
   (CSS Highlight API), turn-at-time.ts (find and flash a turn), wait-for-element.ts,
