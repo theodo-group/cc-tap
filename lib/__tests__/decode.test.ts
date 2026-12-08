@@ -70,6 +70,18 @@ describe('formatters', () => {
     expect(formatDuration(95)).toBe('1h 35m')
   })
 
+  it('carries rounded minutes into hours', () => {
+    expect(formatDuration(0)).toBe('<1m')
+    expect(formatDuration(0.99)).toBe('<1m')
+    expect(formatDuration(1.4)).toBe('1m')
+    expect(formatDuration(59.4)).toBe('59m')
+    expect(formatDuration(59.5)).toBe('1h')
+    expect(formatDuration(119.6)).toBe('2h')
+    expect(formatDuration(42 * 60 + 59.7)).toBe('43h')
+    expect(formatDuration(42 * 60 + 59.2)).toBe('42h 59m')
+    expect(formatDuration(3 * 24 * 60 + 5)).toBe('72h 5m')
+  })
+
   it('formats percentages', () => {
     expect(formatPct(1, 4)).toBe('25.0%')
     expect(formatPct(1, 0)).toBe('0%')

@@ -51,9 +51,10 @@ export function formatBytes(bytes: number): string {
 
 export function formatDuration(minutes: number): string {
   if (minutes < 1) return '<1m'
-  if (minutes < 60) return `${Math.round(minutes)}m`
-  const h = Math.floor(minutes / 60)
-  const m = Math.round(minutes % 60)
+  const total = Math.round(minutes)
+  if (total < 60) return `${total}m`
+  const h = Math.floor(total / 60)
+  const m = total % 60
   if (m === 0) return `${h}h`
   return `${h}h ${m}m`
 }
