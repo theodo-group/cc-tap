@@ -13,7 +13,6 @@ const SEVERITY: Record<Finding['severity'], { dot: string; label: string }> = {
 
 interface Props {
   findings: Finding[]
-  /** False until the agents have loaded, so an empty list is not yet a clean bill */
   complete: boolean
   onOpen(link: FindingLink): void
 }

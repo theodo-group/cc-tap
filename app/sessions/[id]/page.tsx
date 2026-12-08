@@ -134,7 +134,6 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
     let undo: (() => void) | undefined
     const stopWaiting = waitForElement(listRoot, turnSelector(uuid), JUMP_TARGET_MOUNT_TIMEOUT_MS, el => { undo = flashTurn(el) })
     return () => { stopWaiting(); undo?.() }
-    // `jump` too: a finding asks for a turn while the Replay is already open
   }, [tab, listRoot, jump])
   const jumpToTurn = (uuid: string) => {
     jumpRef.current = uuid
@@ -142,7 +141,6 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
     if (idx >= 0) setJump(j => ({ index: idx, nonce: (j?.nonce ?? 0) + 1 }))
     setTab('replay')
   }
-  // ─── What explains this session, read from the same data the tabs show
   const findings = useMemo(
     () => (sessionReplay
       ? diagnoseSession({ turns: sessionReplay.turns, compactions: sessionReplay.compactions, agents: timeline?.agents, workflows: timeline?.workflows, window: win })

@@ -4,10 +4,6 @@ import { formatCost, formatTokens } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import { inWindow, intersectsWindow, type TimeWindow } from '@/lib/time-window'
 
-// Session diagnosis: each detector reads one session and names the turns that
-// explain a bad one. Thresholds are deliberately high. A finding on every
-// session teaches the reader to skip the list.
-
 export type FindingKind = 'failed-agents' | 'retry-storm' | 'cache-breaks' | 'expensive-turns' | 'large-tool-results'
 export type FindingSeverity = 'high' | 'medium' | 'info'
 
@@ -40,39 +36,34 @@ export interface DiagnosisInput {
   window?: TimeWindow | null
 }
 
-/** A session shorter than this has no typical turn to compare against */
 const MIN_TURNS_FOR_COST = 5
 const EXPENSIVE_SHARE = 0.05
 const EXPENSIVE_OVER_MEDIAN = 3
 const EXPENSIVE_MIN_USD = 0.05
-/** Tool results are sized at 4 characters per token; the transcript has no count */
 const CHARS_PER_TOKEN = 4
 const LARGE_RESULT_TOKENS = 10_000
 const RETRY_STORM_LENGTH = 3
-/** A prompt smaller than this is cheap to rewrite, cached or not */
 const CACHE_BREAK_MIN_PROMPT = 20_000
 const CACHE_BREAK_MISSED_SHARE = 0.5
-/** The shortest cache lifetime; a shorter pause cannot have expired it */
-const CACHE_TTL_MS = 5 * 60_000
+const CACHE_TTL_5M_MS = 5 * 60_000
+const CACHE_TTL_1H_MS = 60 * 60_000
 const MAX_LINKS = 5
 
 interface AssistantTurn {
   turn: ReplayTurn
-  /** Position in the full turn list */
-  index: number
-  /** 1-based count among assistant turns, the number the Replay prints */
-  ordinal: number
+  listIndex: number
+  replayNumber: number
   time: number
   cost: number
 }
 
 function assistantTurns(turns: readonly ReplayTurn[]): AssistantTurn[] {
   const out: AssistantTurn[] = []
-  let ordinal = 0
-  turns.forEach((turn, index) => {
+  let replayNumber = 0
+  turns.forEach((turn, listIndex) => {
     if (turn.type !== 'assistant') return
-    ordinal++
-    out.push({ turn, index, ordinal, time: new Date(turn.timestamp).getTime(), cost: turn.estimated_cost ?? 0 })
+    replayNumber++
+    out.push({ turn, listIndex, replayNumber, time: new Date(turn.timestamp).getTime(), cost: turn.estimated_cost ?? 0 })
   })
   return out
 }
@@ -94,9 +85,6 @@ function bySeverity(share: number, high: number, medium: number): FindingSeverit
   return share >= high ? 'high' : share >= medium ? 'medium' : 'info'
 }
 
-// ─── Expensive turns ─────────────────────────────────────────────────────────
-
-/** The part of a turn's usage that cost the most, in words */
 function mainCostDriver(model: string, u: TurnUsage): string {
   const zero: TurnUsage = { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
   const parts: Array<[number, string]> = [
@@ -112,9 +100,7 @@ function mainCostDriver(model: string, u: TurnUsage): string {
   return parts.reduce((a, b) => (b[0] > a[0] ? b : a))[1]
 }
 
-/** `explained` holds the turns another finding already names, and the ones
- *  that wrote the cache for the first time: every session pays for those. */
-function detectExpensiveTurns(scoped: AssistantTurn[], explained: ReadonlySet<string>): Finding | null {
+function detectExpensiveTurns(scoped: AssistantTurn[], claimedTurns: ReadonlySet<string>): Finding | null {
   const priced = scoped.filter(a => a.cost > 0)
   if (priced.length < MIN_TURNS_FOR_COST) return null
   const total = priced.reduce((s, a) => s + a.cost, 0)
@@ -122,7 +108,7 @@ function detectExpensiveTurns(scoped: AssistantTurn[], explained: ReadonlySet<st
   const median = sorted[Math.floor(sorted.length / 2)]
   const floor = Math.max(total * EXPENSIVE_SHARE, median * EXPENSIVE_OVER_MEDIAN, EXPENSIVE_MIN_USD)
   const top = priced
-    .filter(a => a.cost >= floor && !explained.has(a.turn.uuid))
+    .filter(a => a.cost >= floor && !claimedTurns.has(a.turn.uuid))
     .sort((a, b) => b.cost - a.cost)
     .slice(0, 3)
   if (top.length === 0) return null
@@ -134,13 +120,11 @@ function detectExpensiveTurns(scoped: AssistantTurn[], explained: ReadonlySet<st
     severity: bySeverity(share, 0.3, 0.15),
     title: `${plural(top.length, 'turn')} ${top.length === 1 ? 'accounts' : 'account'} for ${Math.round(share * 100)}% of the orchestrator's estimated spend`,
     detail: top
-      .map(a => `#${a.ordinal} cost ${formatCost(a.cost)}${a.turn.model && a.turn.usage ? `, mostly ${mainCostDriver(a.turn.model, a.turn.usage)}` : ''}`)
+      .map(a => `#${a.replayNumber} cost ${formatCost(a.cost)}${a.turn.model && a.turn.usage ? `, mostly ${mainCostDriver(a.turn.model, a.turn.usage)}` : ''}`)
       .join('. ') + `. The typical turn costs ${formatCost(median)}.`,
-    links: top.map(a => ({ label: `#${a.ordinal} · ${formatCost(a.cost)}`, turn_uuid: a.turn.uuid })),
+    links: top.map(a => ({ label: `#${a.replayNumber} · ${formatCost(a.cost)}`, turn_uuid: a.turn.uuid })),
   }
 }
-
-// ─── Tool results ────────────────────────────────────────────────────────────
 
 interface ToolResultRef {
   name: string
@@ -151,7 +135,6 @@ interface ToolResultRef {
   turn_uuid: string
 }
 
-/** The one argument that tells two calls of the same tool apart */
 function toolHint(input: Record<string, unknown>): string {
   for (const key of ['file_path', 'path', 'command', 'pattern', 'url', 'query', 'description', 'skill']) {
     const v = input[key]
@@ -161,7 +144,6 @@ function toolHint(input: Record<string, unknown>): string {
   return ''
 }
 
-/** Every tool result in the window, in order, named after the call that produced it */
 function toolResults(turns: readonly ReplayTurn[], win: TimeWindow | null): ToolResultRef[] {
   const calls = new Map<string, { name: string; hint: string }>()
   for (const t of turns) {
@@ -203,14 +185,12 @@ function detectLargeToolResults(results: ToolResultRef[]): Finding | null {
   }
 }
 
-/** How often each tool appears, most frequent first: "Bash ×4, Read" */
 function toolMix(results: ToolResultRef[]): string {
   const counts = new Map<string, number>()
   for (const r of results) counts.set(r.name, (counts.get(r.name) ?? 0) + 1)
   return [...counts].sort((a, b) => b[1] - a[1]).map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(', ')
 }
 
-/** Runs of tool calls that failed one after the other, longest first */
 function detectRetryStorms(results: ToolResultRef[]): Finding[] {
   const storms: ToolResultRef[][] = []
   let run: ToolResultRef[] = []
@@ -234,7 +214,11 @@ function detectRetryStorms(results: ToolResultRef[]): Finding[] {
   }))
 }
 
-// ─── Agents ──────────────────────────────────────────────────────────────────
+function describeAgentCounts(failed: number, stopped: number): string {
+  const wasStopped = (n: number) => `${n === 1 ? 'was' : 'were'} stopped`
+  if (failed === 0) return `${plural(stopped, 'agent')} ${wasStopped(stopped)}`
+  return `${plural(failed, 'agent')} failed${stopped > 0 ? ` and ${stopped} ${wasStopped(stopped)}` : ''}`
+}
 
 function detectFailedAgents(agents: readonly AgentRun[], workflows: readonly WorkflowRun[], win: TimeWindow | null): Finding | null {
   const scoped = agents.filter(a => intersectsWindow(a.start, a.end, win))
@@ -244,11 +228,6 @@ function detectFailedAgents(agents: readonly AgentRun[], workflows: readonly Wor
   const bad = [...failed, ...killed]
   if (bad.length === 0 && runs.length === 0) return null
 
-  const stopped = (n: number) => `${n === 1 ? 'was' : 'were'} stopped`
-  // No "of N agents": the Agents tab counts a Workflow run once, and its agents are counted here
-  const counts = failed.length > 0
-    ? `${plural(failed.length, 'agent')} failed${killed.length > 0 ? ` and ${killed.length} ${stopped(killed.length)}` : ''}`
-    : `${plural(killed.length, 'agent')} ${stopped(killed.length)}`
   const errors = bad.filter(a => a.workflow?.error).slice(0, 2).map(a => `${clip(a.description, 40)}: ${clip(a.workflow?.error ?? '', 120)}`)
   const runErrors = runs.map(w => `Workflow ${w.name} ${w.status === 'killed' ? 'was stopped' : 'failed'}${w.error ? `: ${clip(w.error, 120)}` : ''}`)
   const links: FindingLink[] = [
@@ -260,7 +239,7 @@ function detectFailedAgents(agents: readonly AgentRun[], workflows: readonly Wor
     id: 'failed-agents',
     kind: 'failed-agents',
     severity: failed.length > 0 || runs.some(w => w.status === 'failed') ? 'high' : 'medium',
-    title: bad.length > 0 ? counts : `${plural(runs.length, 'Workflow run')} did not complete`,
+    title: bad.length > 0 ? describeAgentCounts(failed.length, killed.length) : `${plural(runs.length, 'Workflow run')} did not complete`,
     detail: [...errors, ...runErrors].join('. ')
       || (more > 0 ? 'Open an agent to read its last turns. The Agents tab lists them all.' : 'Open an agent to read its last turns.'),
     links: links.slice(0, MAX_LINKS),
@@ -268,10 +247,6 @@ function detectFailedAgents(agents: readonly AgentRun[], workflows: readonly Wor
   }
 }
 
-// ─── Cache breaks ────────────────────────────────────────────────────────────
-
-/** The same request with `missed` prompt tokens read from the cache instead of
- *  written to it, or sent uncached */
 function withCacheHit(u: TurnUsage, missed: number): TurnUsage {
   const written = u.cache_creation_input_tokens ?? 0
   const fromWrite = Math.min(missed, written)
@@ -291,7 +266,8 @@ function withCacheHit(u: TurnUsage, missed: number): TurnUsage {
 
 type CacheBreakCause =
   | { kind: 'model'; from: string; to: string }
-  | { kind: 'pause'; ms: number }
+  | { kind: 'expired'; pauseMs: number }
+  | { kind: 'possibly-expired'; pauseMs: number }
   | { kind: 'prefix' }
 
 interface CacheBreak {
@@ -311,72 +287,93 @@ function formatPause(ms: number): string {
 function describeCause(c: CacheBreakCause): string {
   switch (c.kind) {
     case 'model': return `the model changed from ${modelLabel(c.from) ?? c.from} to ${modelLabel(c.to) ?? c.to}`
-    case 'pause': return `after a pause of ${formatPause(c.ms)}, long enough for the cache to expire`
+    case 'expired': return `after a pause of ${formatPause(c.pauseMs)}, long enough for the cache to expire`
+    case 'possibly-expired': return `after a pause of ${formatPause(c.pauseMs)}, which may have outlasted the cache`
     case 'prefix': return 'the start of the prompt changed'
   }
 }
 
-/** Several breaks in one or two sentences: how many had each cause, then the largest */
 function summarizeCauses(breaks: CacheBreak[], largest: CacheBreak): string {
-  const pauses = breaks.flatMap(b => (b.cause.kind === 'pause' ? [b.cause.ms] : []))
+  const pauses = (kind: 'expired' | 'possibly-expired') => breaks.flatMap(b => (b.cause.kind === kind ? [b.cause.pauseMs] : []))
+  const pauseCount = (ms: number[], what: string) =>
+    ms.length > 0 ? `${ms.length} came after a pause ${what} (the longest ${formatPause(Math.max(...ms))})` : ''
   const models = breaks.filter(b => b.cause.kind === 'model').length
   const prefixes = breaks.filter(b => b.cause.kind === 'prefix').length
   const parts = [
-    pauses.length > 0 ? `${pauses.length} came after a pause long enough for the cache to expire (the longest ${formatPause(Math.max(...pauses))})` : '',
+    pauseCount(pauses('expired'), 'long enough for the cache to expire'),
+    pauseCount(pauses('possibly-expired'), 'that may have outlasted the cache'),
     models > 0 ? `${models} followed a model change` : '',
     prefixes > 0 ? `${prefixes} came when the start of the prompt changed` : '',
   ].filter(Boolean)
   const causes = parts.length === 1
     ? `All ${parts[0]}`
     : `Of the ${breaks.length}, ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
-  return `${causes}. The largest, #${largest.at.ordinal}, re-sent ${formatTokens(largest.missed)} tokens.`
+  return `${causes}. The largest, #${largest.at.replayNumber}, re-sent ${formatTokens(largest.missed)} tokens.`
 }
 
-/** Requests that could read a cache: sub-agent lines in the main log keep their
- *  own, and a synthetic turn made no request */
-function cachedRequests(all: AssistantTurn[]): AssistantTurn[] {
+function mainThreadRequests(all: AssistantTurn[]): AssistantTurn[] {
   return all.filter(a => a.turn.usage && a.turn.model && a.turn.model !== '<synthetic>' && !a.turn.is_sidechain)
 }
 
-/** Turns that wrote the cache before the session could read most of its prompt
- *  back. The first request often reads a system prompt another session cached,
- *  so a first read is not yet a warm cache. */
-function coldStart(all: AssistantTurn[]): string[] {
-  const requests = cachedRequests(all)
+function writtenLifetime(u: TurnUsage): number | null {
+  if (!u.cache_creation) return null
+  if (u.cache_creation.ephemeral_1h_input_tokens > 0) return CACHE_TTL_1H_MS
+  return u.cache_creation.ephemeral_5m_input_tokens > 0 ? CACHE_TTL_5M_MS : null
+}
+
+function pauseCause(pauseMs: number, knownLifetime: number | null): CacheBreakCause | null {
+  if (knownLifetime !== null) return pauseMs >= knownLifetime ? { kind: 'expired', pauseMs } : null
+  if (pauseMs >= CACHE_TTL_1H_MS) return { kind: 'expired', pauseMs }
+  return pauseMs >= CACHE_TTL_5M_MS ? { kind: 'possibly-expired', pauseMs } : null
+}
+
+function compactedBetween(compactions: readonly CompactionEvent[], prev: AssistantTurn, cur: AssistantTurn): boolean {
+  return compactions.some(c => c.turn_index > prev.listIndex && c.turn_index <= cur.listIndex)
+}
+
+function cacheMissCost(turn: AssistantTurn, missed: number): number {
+  const model = turn.turn.model as string
+  const usage = turn.turn.usage as TurnUsage
+  const billed = estimateCostFromUsage(model, usage)
+  if (billed <= 0) return 0
+  const shareAvoidable = 1 - estimateCostFromUsage(model, withCacheHit(usage, missed)) / billed
+  return turn.cost * shareAvoidable
+}
+
+function unwarmedCacheWrites(all: AssistantTurn[]): string[] {
+  const requests = mainThreadRequests(all)
   const warm = requests.findIndex(a => {
     const u = a.turn.usage as TurnUsage
     return (u.cache_read_input_tokens ?? 0) >= promptTokens(u) * CACHE_BREAK_MISSED_SHARE
   })
-  return requests.slice(0, warm < 0 ? requests.length : warm).map(a => a.turn.uuid)
+  return requests
+    .slice(0, warm < 0 ? requests.length : warm)
+    .filter(a => ((a.turn.usage as TurnUsage).cache_creation_input_tokens ?? 0) > 0)
+    .map(a => a.turn.uuid)
 }
 
 function findCacheBreaks(all: AssistantTurn[], compactions: readonly CompactionEvent[], win: TimeWindow | null): CacheBreak[] {
-  const requests = cachedRequests(all)
+  const requests = mainThreadRequests(all)
   const breaks: CacheBreak[] = []
+  let lifetime: number | null = null
   for (let i = 1; i < requests.length; i++) {
     const prev = requests[i - 1]
     const cur = requests[i]
+    lifetime = writtenLifetime(prev.turn.usage as TurnUsage) ?? lifetime
     if (!inWindow(cur.turn.timestamp, win)) continue
-    // A compaction replaces the prompt, so nothing of it could have been read back
-    if (compactions.some(c => c.turn_index > prev.index && c.turn_index <= cur.index)) continue
+    if (compactedBetween(compactions, prev, cur)) continue
     const usage = cur.turn.usage as TurnUsage
     const model = cur.turn.model as string
-    // What the previous request left in the cache and this one still sent
-    const reusable = Math.min(promptTokens(prev.turn.usage as TurnUsage), promptTokens(usage))
-    const missed = reusable - (usage.cache_read_input_tokens ?? 0)
-    if (reusable < CACHE_BREAK_MIN_PROMPT || missed < reusable * CACHE_BREAK_MISSED_SHARE) continue
+    const previousPromptResent = Math.min(promptTokens(prev.turn.usage as TurnUsage), promptTokens(usage))
+    const missed = previousPromptResent - (usage.cache_read_input_tokens ?? 0)
+    if (previousPromptResent < CACHE_BREAK_MIN_PROMPT || missed < previousPromptResent * CACHE_BREAK_MISSED_SHARE) continue
 
-    const actual = estimateCostFromUsage(model, usage)
-    const cached = estimateCostFromUsage(model, withCacheHit(usage, missed))
     const pause = cur.time - prev.time
     const before = prev.turn.model as string
     const cause: CacheBreakCause = before !== model
       ? { kind: 'model', from: before, to: model }
-      : pause >= CACHE_TTL_MS
-        ? { kind: 'pause', ms: pause }
-        : { kind: 'prefix' }
-    // The turn's cost comes from the server's rate table; only the ratio is taken here
-    breaks.push({ at: cur, missed, extra: actual > 0 ? cur.cost * (1 - cached / actual) : 0, cause })
+      : pauseCause(pause, lifetime) ?? { kind: 'prefix' }
+    breaks.push({ at: cur, missed, extra: cacheMissCost(cur, missed), cause })
   }
   return breaks
 }
@@ -391,14 +388,12 @@ function detectCacheBreaks(breaks: CacheBreak[], total: number): Finding | null 
     severity: bySeverity(total > 0 ? extra / total : 0, 0.1, 0.03),
     title: `The prompt cache broke on ${plural(breaks.length, 'turn')}, costing about ${formatCost(extra)} more`,
     detail: breaks.length === 1
-      ? `#${top[0].at.ordinal} re-sent ${formatTokens(top[0].missed)} tokens the cache should have held: ${describeCause(top[0].cause)}.`
+      ? `#${top[0].at.replayNumber} re-sent ${formatTokens(top[0].missed)} tokens the cache should have held: ${describeCause(top[0].cause)}.`
       : summarizeCauses(breaks, top[0]),
-    links: top.map(b => ({ label: `#${b.at.ordinal} · ${formatCost(b.extra)}`, turn_uuid: b.at.turn.uuid })),
+    links: top.map(b => ({ label: `#${b.at.replayNumber} · ${formatCost(b.extra)}`, turn_uuid: b.at.turn.uuid })),
     more: breaks.length - top.length,
   }
 }
-
-// ─── Report ──────────────────────────────────────────────────────────────────
 
 const SEVERITY_RANK: Record<FindingSeverity, number> = { high: 0, medium: 1, info: 2 }
 const KIND_RANK: Record<FindingKind, number> = {
@@ -414,12 +409,12 @@ export function diagnoseSession({ turns, compactions = [], agents = [], workflow
   const scoped = all.filter(a => inWindow(a.turn.timestamp, win))
   const results = toolResults(turns, win)
   const breaks = findCacheBreaks(all, compactions, win)
-  const explained = new Set([...coldStart(all), ...breaks.map(b => b.at.turn.uuid)])
+  const claimedTurns = new Set([...unwarmedCacheWrites(all), ...breaks.map(b => b.at.turn.uuid)])
   const findings = [
     detectFailedAgents(agents, workflows, win),
     ...detectRetryStorms(results),
     detectCacheBreaks(breaks, scoped.reduce((s, a) => s + a.cost, 0)),
-    detectExpensiveTurns(scoped, explained),
+    detectExpensiveTurns(scoped, claimedTurns),
     detectLargeToolResults(results),
   ].filter((f): f is Finding => f !== null)
   return findings.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || KIND_RANK[a.kind] - KIND_RANK[b.kind])

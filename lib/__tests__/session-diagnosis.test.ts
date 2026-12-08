@@ -14,7 +14,6 @@ const usage = (p: Partial<TurnUsage> = {}): TurnUsage => ({
   ...p,
 })
 
-/** Builds a session turn by turn, ten seconds apart unless told otherwise */
 function session() {
   const turns: ReplayTurn[] = []
   let now = START
@@ -29,7 +28,6 @@ function session() {
       turns.push({ uuid: `a${turns.length}`, parentUuid: null, type: 'assistant', timestamp: at(), model, usage: full, estimated_cost: requestCost(model, full), ...p })
       return api
     },
-    /** A tool call and its result, as the assistant turn and the user turn that follows */
     tool(name: string, content: string, is_error = false, input: Record<string, unknown> = {}) {
       const id = `tool${turns.length}`
       api.assistant({ cache_read_input_tokens: 50_000, output_tokens: 100 }, { tool_calls: [{ id, name, input }] })
@@ -37,13 +35,11 @@ function session() {
       turns.push({ uuid: `u${turns.length}`, parentUuid: null, type: 'user', timestamp: at(), tool_results: [{ tool_use_id: id, content, is_error }] })
       return api
     },
-    /** `n` ordinary turns on a warm cache */
     steady(n: number, prompt = 50_000) {
       for (let i = 0; i < n; i++) api.assistant({ cache_read_input_tokens: prompt, cache_creation_input_tokens: 500, output_tokens: 200 })
       return api
     },
   }
-  // Every session opens by writing the cache
   return api.assistant({ cache_creation_input_tokens: 50_000, output_tokens: 200 })
 }
 
@@ -90,8 +86,6 @@ describe('cache breaks', () => {
     expect(f.detail).toContain('#12')
     expect(f.detail).toContain('pause of 90 min')
     expect(f.links).toEqual([expect.objectContaining({ turn_uuid: s.turns[11].uuid })])
-    // The 50.5K tokens of the previous prompt, written at $5/MTok when a cache
-    // hit would have read them at $0.20/MTok
     const extra = Number(f.links[0].label.split('$')[1])
     expect(extra).toBeCloseTo(50_500 * (5 - 0.2) / 1e6, 3)
   })
@@ -116,6 +110,22 @@ describe('cache breaks', () => {
     expect(f.more).toBe(0)
   })
 
+  it('takes the cache lifetime from what the session wrote before calling a pause the cause', () => {
+    const writes = (ttl: '5m' | '1h') => ({
+      cache_creation_input_tokens: 500,
+      cache_creation: { ephemeral_5m_input_tokens: ttl === '5m' ? 500 : 0, ephemeral_1h_input_tokens: ttl === '1h' ? 500 : 0 },
+    })
+    const after30min = (u: Partial<TurnUsage>) => {
+      const s = session()
+      for (let i = 0; i < 5; i++) s.assistant({ cache_read_input_tokens: 50_000, output_tokens: 200, ...u })
+      s.wait(30 * 60_000).assistant({ cache_creation_input_tokens: 51_000 })
+      return kind(diagnoseSession({ turns: s.turns }), 'cache-breaks')[0].detail
+    }
+    expect(after30min(writes('1h'))).toContain('the start of the prompt changed')
+    expect(after30min(writes('5m'))).toContain('pause of 30 min, long enough for the cache to expire')
+    expect(after30min({ cache_creation_input_tokens: 500 })).toContain('pause of 30 min, which may have outlasted the cache')
+  })
+
   it('blames a model switch when the model changed', () => {
     const s = session().steady(5).assistant({ cache_creation_input_tokens: 53_000 }, { model: 'claude-sonnet-5-5' })
     const [f] = kind(diagnoseSession({ turns: s.turns }), 'cache-breaks')
@@ -132,7 +142,6 @@ describe('cache breaks', () => {
 
   it('ignores a prompt too small to matter', () => {
     const s = session().steady(3, 8_000).wait(2 * 3_600_000).assistant({ cache_creation_input_tokens: 9_000 })
-    // The opening write was 50K, so only the later, small prompt is under test
     expect(kind(diagnoseSession({ turns: s.turns.slice(1) }), 'cache-breaks')).toEqual([])
   })
 })
@@ -153,6 +162,15 @@ describe('expensive turns', () => {
     expect(kind(findings, 'expensive-turns')).toEqual([])
   })
 
+  it('still names an expensive turn in a session that never reads the cache', () => {
+    const s = session()
+    for (let i = 0; i < 10; i++) s.assistant({ input_tokens: 5_000, output_tokens: 200 })
+    s.assistant({ input_tokens: 5_000, output_tokens: 30_000 })
+    for (let i = 0; i < 5; i++) s.assistant({ input_tokens: 5_000, output_tokens: 200 })
+    const [f] = kind(diagnoseSession({ turns: s.turns }), 'expensive-turns')
+    expect(f.links[0].turn_uuid).toBe(s.turns[11].uuid)
+  })
+
   it('says nothing about a session too short to have a typical turn', () => {
     const s = session().assistant({ cache_read_input_tokens: 50_000, output_tokens: 30_000 })
     expect(kind(diagnoseSession({ turns: s.turns }), 'expensive-turns')).toEqual([])
@@ -166,7 +184,6 @@ describe('tool results', () => {
     expect(f.title).toBe('1 tool result added about 30.0K tokens to the context')
     expect(f.detail).toContain('Read big-file.ts (~30.0K)')
     expect(f.severity).toBe('medium')
-    // The link opens the turn that carries the result
     expect(f.links[0].turn_uuid).toBe(s.turns[2].uuid)
   })
 
