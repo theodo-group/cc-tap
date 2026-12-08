@@ -31,8 +31,11 @@ function NavItem({
   href: string; label: string; icon: React.ElementType; active: boolean; collapsed: boolean
   fresh?: boolean
 }) {
+  const [tooltipOpen, setTooltipOpen] = useState(false)
+  if (!collapsed && tooltipOpen) setTooltipOpen(false)
+
   return (
-    <Tooltip>
+    <Tooltip open={collapsed && tooltipOpen} onOpenChange={next => setTooltipOpen(collapsed && next)}>
       <TooltipTrigger asChild>
         <Link
           href={href}
