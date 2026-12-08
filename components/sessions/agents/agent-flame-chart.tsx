@@ -50,9 +50,13 @@ const ROW_HEIGHT = 32
 const MIN_WIDTH = 720
 export const GAP_THRESHOLD_MS = 30 * 60_000
 const LABEL_WIDTH = 300
+const LABEL_PAD = 8
+const INDENT = 16
 const DURATION_WIDTH = 72
 const COUNT_WIDTH = 40
 const MARGIN = { top: 4, right: 8, bottom: 4, left: 8 }
+const X_AXIS_HEIGHT = 32
+const chartHeight = (rowCount: number) => rowCount * ROW_HEIGHT + X_AXIS_HEIGHT + MARGIN.top + MARGIN.bottom
 const PLOT_LEFT = MARGIN.left + LABEL_WIDTH
 const plotRight = (layerCount: number) => MARGIN.right + DURATION_WIDTH + Math.min(layerCount, 4) * COUNT_WIDTH
 const DRAG_MIN_PX = 5
@@ -338,51 +342,67 @@ function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) =>
     if (!row) return null
     const isOrch = row.kind === 'orchestrator'
     const isRun = row.kind === 'workflow'
-    const failed = row.agent?.outcome === 'failed' || row.agent?.outcome === 'killed'
-      || row.workflow?.status === 'failed' || row.workflow?.status === 'killed'
-    const indent = Math.max(0, row.depth - 1) * 14
+    const nested = row.depth > 1
+    const outcome = row.agent?.outcome ?? row.workflow?.status
+    const stopped = outcome === 'failed' || outcome === 'killed'
+    const level = Math.max(0, row.depth - 1)
+    const left = x - LABEL_WIDTH + LABEL_PAD
+    const slot = left + level * INDENT
+    const textX = slot + INDENT
     const count = row.workflow?.agent_count ?? row.agent?.children_count ?? 0
     const failures = row.workflow ? row.workflow.error_count : 0
     const label = row.expandable
       ? `${row.label} · ${count}${!row.expanded && failures > 0 ? ` · ${failures} failed` : ''}`
       : row.label
-    const maxChars = Math.max(10, Math.floor((LABEL_WIDTH - 28 - indent) / 7.2))
+    const maxChars = Math.max(10, Math.floor((x - 6 - textX) / 7.2))
     const shown = label.length > maxChars ? label.slice(0, maxChars - 1) + '…' : label
     const open = () => {
       if (row.agent) onSelect(row.agent)
       else if (row.workflow) onSelectWorkflow?.(row.workflow)
     }
-    const toggle = (e: React.MouseEvent) => { e.stopPropagation(); onToggle(row.key) }
+    const toggle = (e: React.SyntheticEvent) => { e.stopPropagation(); onToggle(row.key) }
+    const onToggleKey = (e: React.KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      toggle(e)
+    }
+    const toggleLabel = `${row.expanded ? 'Collapse' : 'Expand'} ${isRun ? 'workflow agents' : 'sub-agents'} of ${row.label}`
+    const cx = slot + INDENT / 2
     return (
       <g onClick={open} style={{ cursor: row.kind === 'agent' || (isRun && onSelectWorkflow) ? 'pointer' : 'default' }} opacity={row.dim ? 0.4 : 1}>
-        <title>{label}</title>
+        <title>{stopped ? `${label} · ${outcome}` : label}</title>
+        {Array.from({ length: level }, (_, k) => (
+          <line
+            key={k} x1={left + k * INDENT + INDENT / 2} x2={left + k * INDENT + INDENT / 2} y1={y - ROW_HEIGHT / 2} y2={y + ROW_HEIGHT / 2}
+            stroke="var(--muted-foreground)" strokeOpacity={0.35} pointerEvents="none"
+          />
+        ))}
         {row.expandable && (
-          <g onClick={toggle} style={{ cursor: 'pointer' }}>
-            <title>{row.expanded ? (isRun ? 'Collapse workflow agents' : 'Collapse sub-agents') : (isRun ? 'Expand workflow agents' : 'Expand sub-agents')}</title>
-            <rect x={x - 22 - measure(shown)} y={y - 10} width={20} height={20} fill="transparent" />
-            <text x={x - 6 - measure(shown)} y={y} dy={4} textAnchor="end" fontSize={11} fill="var(--muted-foreground)">
-              {row.expanded ? '▾' : '▸'}
-            </text>
+          <g
+            role="button" tabIndex={0} aria-label={toggleLabel} aria-expanded={row.expanded} data-toggle={row.key}
+            className="group" onClick={toggle} onKeyDown={onToggleKey} style={{ cursor: 'pointer' }}
+          >
+            <title>{toggleLabel}</title>
+            <rect x={slot} y={y - INDENT / 2 - 2} width={INDENT} height={INDENT + 4} rx={3} strokeWidth={1.5} className="fill-transparent group-hover:fill-accent group-focus-visible:stroke-ring" />
+            <path
+              d={row.expanded ? 'M -3.5 -1.5 L 0 2 L 3.5 -1.5' : 'M -1.5 -3.5 L 2 0 L -1.5 3.5'} transform={`translate(${cx} ${y})`}
+              fill="none" stroke="var(--foreground)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"
+            />
           </g>
         )}
         <text
-          x={x - 6}
+          x={textX}
           y={y}
           dy={4}
-          textAnchor="end"
           fontSize={isOrch ? 13 : 12}
-          fontWeight={isOrch || isRun || failed ? 600 : 400}
-          fill={isOrch ? 'var(--foreground)' : failed ? TICK_COLOR : row.depth > 1 ? 'var(--muted-foreground)' : 'var(--foreground)'}
+          fontWeight={isOrch || isRun || (stopped && !nested) ? 600 : 400}
+          fill={stopped ? OUTCOME_COLORS[outcome] : nested ? 'var(--muted-foreground)' : 'var(--foreground)'}
         >
           {shown}
         </text>
       </g>
     )
   }
-}
-
-function measure(text: string): number {
-  return text.length * 7.2
 }
 
 function formatClockSeconds(time: number): string {
@@ -573,7 +593,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
     return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
   }, [drag, onWindowChange, pxToTime, PLOT_RIGHT])
 
-  const height = rows.length * ROW_HEIGHT + 40
+  const height = chartHeight(rows.length)
   const onClickCapture = (e: React.MouseEvent) => {
     if (suppressClick.current) { e.stopPropagation(); e.preventDefault() }
   }
@@ -626,11 +646,12 @@ const ChartBody = memo(function ChartBody({ rows, scale, ticks, tickLabel, win, 
   // The wrapper's height is known and its width is at least the min width, so the first
   // render has a real size instead of Recharts' -1×-1 placeholder (which logs a warning)
   return (
-      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: MIN_WIDTH, height: rows.length * ROW_HEIGHT + 40 }}>
+      <ResponsiveContainer width="100%" height={chartHeight(rows.length)} initialDimension={{ width: MIN_WIDTH, height: chartHeight(rows.length) }}>
         {/* accessibilityLayer off: no focus outline or keyboard tooltip on click, hover is handled by the rows */}
         <ComposedChart layout="vertical" data={rows} margin={MARGIN} barCategoryGap={0} accessibilityLayer={false}>
           <XAxis
             type="number"
+            height={X_AXIS_HEIGHT}
             domain={[0, scale.compressedWidth]}
             ticks={ticks.map(t => t.x)}
             tickFormatter={(v: number) => tickLabel.get(v) ?? ''}
