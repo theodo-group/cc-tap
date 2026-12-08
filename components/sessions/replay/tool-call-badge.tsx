@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useSearchDisclosure } from './use-search-disclosure'
 import { categoryColorMix, parseMcpTool, isMcpTool, toolBarColor } from '@/lib/tool-categories'
 import type { ToolCall } from '@/types/claude'
 import { Button } from '@/components/ui/button'
@@ -23,8 +23,7 @@ function truncate(s: string, n = 80): string {
 }
 
 function ExpandableBlock({ label, text, isError = false, autoOpen = false }: { label: string; text: string; isError?: boolean; autoOpen?: boolean }) {
-  const [open, setOpen] = useState<boolean | null>(null)
-  const isOpen = open ?? autoOpen
+  const { open: isOpen, toggle } = useSearchDisclosure(autoOpen)
   const long = text.length > 1000
   return (
     <div>
@@ -40,7 +39,7 @@ function ExpandableBlock({ label, text, isError = false, autoOpen = false }: { l
         {long && (
           <button
             type="button"
-            onClick={() => setOpen(!isOpen)}
+            onClick={toggle}
             className="text-[11px] text-muted-foreground/70 hover:text-foreground transition-colors"
           >
             {isOpen ? 'Show less' : `Show full (${text.length.toLocaleString()} chars)`}
@@ -91,9 +90,8 @@ function ToolIcon({ name, color }: { name: string; color: string }) {
 }
 
 export function ToolCallBadge({ tool, result, inInput = false, inResult = false }: { tool: ToolCall; result?: { content: string; is_error: boolean }; inInput?: boolean; inResult?: boolean }) {
-  const [expanded, setExpanded] = useState<boolean | null>(null)
+  const { open: isExpanded, toggle } = useSearchDisclosure(inInput || inResult)
   const input = JSON.stringify(tool.input, null, 2)
-  const isExpanded = expanded ?? (inInput || inResult)
   const color = toolBarColor(tool.name)
   const mcp = parseMcpTool(tool.name)
   const arg = getToolArg(tool)
@@ -111,7 +109,7 @@ export function ToolCallBadge({ tool, result, inInput = false, inResult = false 
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => setExpanded(!isExpanded)}
+        onClick={toggle}
         className={cn(
           'h-auto min-h-8 w-full justify-between gap-2 rounded-none border-0 bg-transparent px-2.5 py-2 text-left shadow-none hover:bg-muted/50',
           'font-mono text-sm'
