@@ -166,9 +166,8 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             <ToolCallBadge
               key={tc.id}
               tool={tc}
-              result={toolResults.get(tc.id)}
+              failed={toolResults.get(tc.id)?.is_error}
               inInput={match?.inputs.has(tc.id)}
-              inResult={match?.results.has(tc.id)}
             />
           ))}
         </div>

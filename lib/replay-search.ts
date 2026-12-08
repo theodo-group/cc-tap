@@ -8,17 +8,12 @@ export interface ReplayHit {
   uuid: string
 }
 
-export function turnSearchText(
-  turn: ReplayTurn,
-  toolResults?: Map<string, { content: string; is_error: boolean }>,
-): string {
+export function turnSearchText(turn: ReplayTurn): string {
   const parts: string[] = [turn.text ?? '']
   if (turn.thinking_text) parts.push(turn.thinking_text)
   for (const c of turn.tool_calls ?? []) {
     parts.push(c.name)
     parts.push(inputText(c.input))
-    const res = toolResults?.get(c.id)
-    if (res) parts.push(res.content)
   }
   for (const r of turn.tool_results ?? []) parts.push(r.content)
   return parts.filter(Boolean).join('\n')
@@ -32,14 +27,11 @@ export interface ReplayIndex {
   previousSearch?: PreviousSearch
 }
 
-export function buildReplayIndex(
-  turns: readonly ReplayTurn[],
-  toolResults?: Map<string, { content: string; is_error: boolean }>,
-): ReplayIndex {
-  const refold = () => turns.map(t => fold(turnSearchText(t, toolResults)))
+export function buildReplayIndex(turns: readonly ReplayTurn[]): ReplayIndex {
+  const refold = () => turns.map(t => fold(turnSearchText(t)))
   return {
     uuids: turns.map(t => t.uuid),
-    lowered: turns.map(t => foldText(turnSearchText(t, toolResults))),
+    lowered: turns.map(t => foldText(turnSearchText(t))),
     refold,
   }
 }
@@ -106,7 +98,6 @@ function holds(text: string | undefined, terms: readonly string[], options: Sear
 export function matchTurnParts(
   turn: ReplayTurn,
   query: string,
-  toolResults?: Map<string, { content: string; is_error: boolean }>,
   options: SearchOptions = {},
 ): TurnMatch {
   const terms = searchTerms(query, options)
@@ -116,8 +107,6 @@ export function matchTurnParts(
   match.thinking = holds(turn.thinking_text, terms, options)
   for (const call of turn.tool_calls ?? []) {
     if (holds(`${call.name}\n${inputText(call.input)}`, terms, options)) match.inputs.add(call.id)
-    const res = toolResults?.get(call.id)
-    if (res && holds(res.content, terms, options)) match.results.add(call.id)
   }
   for (const r of turn.tool_results ?? []) {
     if (holds(r.content, terms, options)) match.results.add(r.tool_use_id)

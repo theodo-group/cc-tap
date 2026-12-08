@@ -79,7 +79,7 @@ export function useReplaySearch(
   const [rendered, setRendered] = useState<[number, number]>([0, 0])
 
   const options: SearchOptions = useMemo(() => ({ caseSensitive, exact }), [caseSensitive, exact])
-  const index = useMemo(() => (turns ? buildReplayIndex(turns, toolResults) : null), [turns, toolResults])
+  const index = useMemo(() => (turns ? buildReplayIndex(turns) : null), [turns])
 
   const live = open && enabled ? query : ''
   const hits = useMemo(() => (index ? searchIndex(index, live, options) : []), [index, live, options])
@@ -90,8 +90,8 @@ export function useReplaySearch(
   const hit = at >= 0 ? hits[at] : undefined
   const current = useMemo(() => {
     if (!hit || !turns) return undefined
-    return { uuid: hit.uuid, index: hit.index, match: matchTurnParts(turns[hit.index], live, toolResults, options) }
-  }, [hit, turns, live, toolResults, options])
+    return { uuid: hit.uuid, index: hit.index, match: matchTurnParts(turns[hit.index], live, options) }
+  }, [hit, turns, live, options])
 
   const onQueryChange = useCallback((q: string) => { setQuery(q); setPosition(0) }, [])
   const onCaseSensitiveChange = useCallback((on: boolean) => { setCaseSensitive(on); setPosition(0) }, [])

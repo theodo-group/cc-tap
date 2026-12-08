@@ -8,17 +8,18 @@ const turn = (p: Partial<ReplayTurn>): ReplayTurn => ({
 } as ReplayTurn)
 
 describe('turnSearchText', () => {
-  it('covers text, thinking, tool input and tool result', () => {
-    const results = new Map([['t1', { content: 'result body', is_error: false }]])
+  it('covers text, thinking and tool input', () => {
     const text = turnSearchText(
       turn({ text: 'hello', thinking_text: 'pondering', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'ls -la' } }] }),
-      results,
     )
     expect(text).toContain('hello')
     expect(text).toContain('pondering')
     expect(text).toContain('Bash')
     expect(text).toContain('ls -la')
-    expect(text).toContain('result body')
+  })
+
+  it('covers the tool results of a user turn', () => {
+    expect(turnSearchText(turn({ type: 'user', tool_results: [{ tool_use_id: 't1', content: 'result body', is_error: false }] }))).toContain('result body')
   })
 })
 
@@ -55,31 +56,31 @@ describe('searchIndex', () => {
 
   it('keeps the case of the query when asked, and matches on it', () => {
     expect(searchTerms('Install THE', { caseSensitive: true })).toEqual(['Install', 'THE'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'Install', { caseSensitive: true }).map(h => h.uuid)).toEqual(['a'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'install', { caseSensitive: true })).toEqual([])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'INSTALL', { caseSensitive: true })).toEqual([])
+    expect(searchIndex(buildReplayIndex(turns), 'Install', { caseSensitive: true }).map(h => h.uuid)).toEqual(['a'])
+    expect(searchIndex(buildReplayIndex(turns), 'install', { caseSensitive: true })).toEqual([])
+    expect(searchIndex(buildReplayIndex(turns), 'INSTALL', { caseSensitive: true })).toEqual([])
   })
 
   it('matches a case-sensitive phrase as that phrase', () => {
-    expect(searchIndex(buildReplayIndex(turns, undefined), '"broken build"', { caseSensitive: true }).map(h => h.uuid)).toEqual(['c'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), '"Broken Build"', { caseSensitive: true })).toEqual([])
+    expect(searchIndex(buildReplayIndex(turns), '"broken build"', { caseSensitive: true }).map(h => h.uuid)).toEqual(['c'])
+    expect(searchIndex(buildReplayIndex(turns), '"Broken Build"', { caseSensitive: true })).toEqual([])
   })
 
   it('takes the whole query as one text in exact mode', () => {
     expect(searchTerms('the broken build', { exact: true })).toEqual(['the broken build'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'the broken build', { exact: true }).map(h => h.uuid)).toEqual(['c'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'the broken build').map(h => h.uuid)).toEqual(['b', 'c'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'build broken', { exact: true })).toEqual([])
+    expect(searchIndex(buildReplayIndex(turns), 'the broken build', { exact: true }).map(h => h.uuid)).toEqual(['c'])
+    expect(searchIndex(buildReplayIndex(turns), 'the broken build').map(h => h.uuid)).toEqual(['b', 'c'])
+    expect(searchIndex(buildReplayIndex(turns), 'build broken', { exact: true })).toEqual([])
   })
 
   it('never matches loosely in exact mode', () => {
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'depncies').map(h => h.uuid)).toEqual(['a'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), 'depncies', { exact: true })).toEqual([])
+    expect(searchIndex(buildReplayIndex(turns), 'depncies').map(h => h.uuid)).toEqual(['a'])
+    expect(searchIndex(buildReplayIndex(turns), 'depncies', { exact: true })).toEqual([])
   })
 
   it('keeps the quotes typed in exact mode: they are text like any other', () => {
     expect(searchTerms('"broken build"', { exact: true })).toEqual(['"broken build"'])
-    expect(searchIndex(buildReplayIndex(turns, undefined), '"broken build"', { exact: true })).toEqual([])
+    expect(searchIndex(buildReplayIndex(turns), '"broken build"', { exact: true })).toEqual([])
   })
 
   it('returns nothing for a blank query', () => {
@@ -133,36 +134,36 @@ describe('matchTurnParts', () => {
       { id: 't2', name: 'Read', input: { file_path: 'README.md' } },
     ],
   })
-  const results = new Map([
-    ['t1', { content: 'EXIT=1\nconflict in LabRepository.php', is_error: true }],
-    ['t2', { content: 'a readme', is_error: false }],
-  ])
+  const resultTurn = turn({
+    uuid: 'r',
+    type: 'user',
+    tool_results: [{ tool_use_id: 't1', content: 'EXIT=1\nconflict in LabRepository.php', is_error: true }],
+  })
 
   it('says which parts hold the terms and leaves the others out', () => {
-    const m = matchTurnParts(withTools, 'ci-verify', results, { exact: true })
+    const m = matchTurnParts(withTools, 'ci-verify', { exact: true })
     expect(m.text).toBe(false)
     expect(m.thinking).toBe(false)
     expect([...m.inputs]).toEqual(['t1'])
     expect([...m.results]).toEqual([])
   })
 
-  it('finds a term in a tool result, in the thinking and in the text', () => {
-    expect([...matchTurnParts(withTools, 'LabRepository', results, { exact: true }).results]).toEqual(['t1'])
-    expect(matchTurnParts(withTools, 'parity', results, { exact: true }).thinking).toBe(true)
-    expect(matchTurnParts(withTools, 'Ran the check', results, { exact: true }).text).toBe(true)
+  it('finds a term in the thinking and in the text', () => {
+    expect(matchTurnParts(withTools, 'parity', { exact: true }).thinking).toBe(true)
+    expect(matchTurnParts(withTools, 'Ran the check', { exact: true }).text).toBe(true)
+  })
+
+  it('marks the tool result of a user turn by its call id, and not the call that asked for it', () => {
+    expect([...matchTurnParts(resultTurn, 'LabRepository', { exact: true }).results]).toEqual(['t1'])
+    expect([...matchTurnParts(withTools, 'LabRepository', { exact: true }).results]).toEqual([])
   })
 
   it('matches a phrase that breaks a line inside a result', () => {
-    expect([...matchTurnParts(withTools, 'EXIT=1 conflict', results, { exact: true }).results]).toEqual(['t1'])
-  })
-
-  it('marks the tool result of a user turn by its call id', () => {
-    const user = turn({ uuid: 'u1', type: 'user', text: '', tool_results: [{ tool_use_id: 't9', content: 'no such file', is_error: true }] })
-    expect([...matchTurnParts(user, 'no such file', undefined, { exact: true }).results]).toEqual(['t9'])
+    expect([...matchTurnParts(resultTurn, 'EXIT=1 conflict', { exact: true }).results]).toEqual(['t1'])
   })
 
   it('is empty for a blank query', () => {
-    const m = matchTurnParts(withTools, '  ', results)
+    const m = matchTurnParts(withTools, '  ')
     expect(m.text || m.thinking || m.inputs.size > 0 || m.results.size > 0).toBe(false)
   })
 })
@@ -197,5 +198,14 @@ describe('narrowing a search with the one before it', () => {
     const index = buildReplayIndex(many)
     expect(searchIndex(index, 'verify v', exact).map(h => h.uuid)).toEqual(['b', 'd'])
     expect(searchIndex(index, 'verify', exact).map(h => h.uuid)).toEqual(['a', 'b', 'd'])
+  })
+})
+
+describe('a tool result in the search', () => {
+  const call = turn({ uuid: 'a', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'npm test' } }] })
+  const result = turn({ uuid: 'r', type: 'user', tool_results: [{ tool_use_id: 't1', content: 'case 638: keeps the total', is_error: true }] })
+
+  it('counts once, on the user turn that carries it', () => {
+    expect(searchIndex(buildReplayIndex([call, result]), 'case 638: keeps', { exact: true }).map(h => h.uuid)).toEqual(['r'])
   })
 })
