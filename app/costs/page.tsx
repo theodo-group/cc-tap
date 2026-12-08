@@ -12,7 +12,6 @@ import { BudgetAlertBanner } from '@/components/costs/budget-alert-banner'
 import { UnpricedModelsAlert } from '@/components/costs/unpriced-models-alert'
 import { formatCost } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
-import { PRICING } from '@/lib/pricing'
 import type { CostAnalytics } from '@/types/claude'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -176,14 +175,14 @@ export default function CostsPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {Object.entries(PRICING).map(([model, p]) => (
-                      <TableRow key={model}>
-                        <TableCell className="font-mono text-sm">{model}</TableCell>
-                        <TableCell className="text-right font-mono text-blue-700 dark:text-[#60a5fa]">${(p.input * 1_000_000).toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#d97706]">${(p.output * 1_000_000).toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#a78bfa]">${(p.cacheWrite * 1_000_000).toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#a78bfa]">${(p.cacheWrite1h * 1_000_000).toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#34d399]">${(p.cacheRead * 1_000_000).toFixed(2)}</TableCell>
+                    {data.rates.map(r => (
+                      <TableRow key={r.model}>
+                        <TableCell className="font-mono text-sm">{r.model}</TableCell>
+                        <TableCell className="text-right font-mono text-blue-700 dark:text-[#60a5fa]">${r.input.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-[#d97706]">${r.output.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-[#a78bfa]">${r.cacheWrite.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-[#a78bfa]">${r.cacheWrite1h.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-[#34d399]">${r.cacheRead.toFixed(2)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -154,9 +154,15 @@ export interface UnpricedModel {
   priced_as: string
 }
 
-export interface SessionWithFacet extends SessionMeta {
-  facet?: Facet
+export interface SessionPrices {
   estimated_cost: number
+  /** The part of estimated_cost spent inside sub-agent transcripts */
+  agents_cost: number
+  cache_savings: number
+}
+
+export interface SessionWithFacet extends SessionMeta, SessionPrices {
+  facet?: Facet
   /** Models in model_usage priced at another entry's rates, so estimated_cost is an estimate */
   unpriced_models?: UnpricedModel[]
   slug?: string
@@ -412,6 +418,16 @@ export interface ProjectCost {
   output_tokens: number
 }
 
+/** One pricing table entry, in dollars per million tokens */
+export interface RateRow {
+  model: string
+  input: number
+  output: number
+  cacheWrite: number
+  cacheWrite1h: number
+  cacheRead: number
+}
+
 export interface CostAnalytics {
   total_cost: number
   total_savings: number
@@ -421,6 +437,7 @@ export interface CostAnalytics {
   models: ModelCostBreakdown[]
   daily: DailyCost[]
   by_project: ProjectCost[]
+  rates: RateRow[]
 }
 
 // ─── History ──────────────────────────────────────────────────────────────────

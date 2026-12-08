@@ -9,7 +9,6 @@ import { SessionSidebar } from '@/components/sessions/replay/session-sidebar'
 import { TurnList } from '@/components/sessions/replay/turn-list'
 import { SessionBadges } from '@/components/sessions/session-badges'
 import { formatCost, formatTokens, formatDuration, projectDisplayName } from '@/lib/decode'
-import { agentsCost as priceAgents } from '@/lib/pricing'
 import { modelLabel } from '@/lib/model-label'
 import { groupByRun, sortWorkflowAgents } from '@/lib/workflow-agents'
 import type { AgentRun, AgentTimeline, ReplayData, SessionWithFacet, WorkflowRun } from '@/types/claude'
@@ -90,7 +89,7 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
   const sessionTotalCost = meta?.estimated_cost ?? replayData?.total_cost ?? 0
   // Memoised for the React Compiler: a bare call on `meta` reads as a possible
   // mutation, and the drawer callbacks below then lose their manual memoization
-  const agentsCost = useMemo(() => (meta ? priceAgents(meta) : 0), [meta])
+  const agentsCost = meta?.agents_cost ?? 0
   // Claude Code's own figure when its cost-state line covers the whole session, else the table's
   const costSource = meta?.reported_cost ? 'Reported by Claude Code' : 'Estimated from the rate table'
   const sessionAgentCount = meta?.agent_count ?? 0

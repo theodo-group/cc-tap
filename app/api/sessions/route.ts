@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getAllSessionRecords, type ParsedSession } from '@/lib/claude-reader'
-import { sessionCost } from '@/lib/pricing'
+import { sessionPrices } from '@/lib/pricing'
 import { sliceSession, summarizeRange } from '@/lib/session-ledger'
 import { windowFromSearch } from '@/lib/time-window'
 import type { SessionSlice, SessionWithFacet, SessionsResponse } from '@/types/claude'
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 function toSessionWithFacet(p: ParsedSession): SessionWithFacet {
   return {
     ...p,
-    estimated_cost: sessionCost(p),
+    ...sessionPrices(p),
     slug: p.slug_name,
     ai_title: p.ai_title,
     version: p.cc_version,

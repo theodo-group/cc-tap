@@ -1,7 +1,7 @@
 import path from 'path'
 import { NextResponse } from 'next/server'
 import { getSessions, listProjectJSONLFiles, readJSONLLines, resolveProjectPath } from '@/lib/claude-reader'
-import { sessionCost } from '@/lib/pricing'
+import { sessionPrices } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import type { SessionWithFacet } from '@/types/claude'
 
@@ -53,7 +53,7 @@ export async function GET(
     const enrich = sessionMeta.get(s.session_id) ?? {}
     return {
       ...s,
-      estimated_cost: sessionCost(s),
+      ...sessionPrices(s),
       slug: enrich.slug,
       version: enrich.version,
       has_compaction: enrich.has_compaction,
