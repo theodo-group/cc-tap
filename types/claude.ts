@@ -153,7 +153,7 @@ export interface SessionsResponse {
 
 export interface UsageWindow {
   reset: number
-  start: number
+  inferred_start: number
   first_hit_at: number
   sessions: number
 }

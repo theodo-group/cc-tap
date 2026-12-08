@@ -59,7 +59,7 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
     return {}
   }, [draft, w])
 
-  const selectedKnown = w ? knownWindows.find(k => k.start === w.from && k.reset === w.to) : undefined
+  const selectedKnown = w ? knownWindows.find(k => k.inferred_start === w.from && k.reset === w.to) : undefined
 
   function setMode(next: RangeMode) {
     if (next === mode) return
@@ -127,7 +127,7 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
               value={selectedKnown ? String(selectedKnown.reset) : ''}
               onValueChange={v => {
                 const k = knownWindows.find(x => String(x.reset) === v)
-                if (k) onChange({ from: k.start, to: k.reset }, '5h')
+                if (k) onChange({ from: k.inferred_start, to: k.reset }, '5h')
               }}
             >
               <SelectTrigger size="sm" className="w-auto text-[13px]">
@@ -136,7 +136,7 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
               <SelectContent>
                 {knownWindows.map(k => (
                   <SelectItem key={k.reset} value={String(k.reset)} className="font-mono text-[12px]">
-                    {format(k.first_hit_at, 'd MMM')} · {format(k.start, 'HH:mm')} → {format(k.reset, 'HH:mm')} · limit reached {format(k.first_hit_at, 'HH:mm')}
+                    {format(k.first_hit_at, 'd MMM')} · {format(k.inferred_start, 'HH:mm')} → {format(k.reset, 'HH:mm')} · limit reached {format(k.first_hit_at, 'HH:mm')}
                   </SelectItem>
                 ))}
               </SelectContent>
