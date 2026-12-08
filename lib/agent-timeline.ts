@@ -14,9 +14,10 @@ import {
 } from '@/lib/subagent-files'
 import {
   journalByAgent, normalizeAgentState, outcomeForState, parseWorkflowLaunchText, progressAgents, readWorkflowJournal,
-  readWorkflowRecord, recordPhases, recordStatus, stateFromJournal, stripModelSuffix, summarizeRecord,
+  readWorkflowRecord, recordPhases, recordStatus, stateFromJournal, summarizeRecord,
   type JournalEntry, type WorkflowProgressAgent, type WorkflowRecordSummary,
 } from '@/lib/workflow-runs'
+import { transcriptModelId } from '@/lib/reported-cost'
 
 export const RUNNING_WINDOW_MS = 2 * 60_000
 
@@ -152,7 +153,7 @@ function overlayProgress(row: AgentRun, p: WorkflowProgressAgent, state: Workflo
   row.workflow_result_preview = p.resultPreview?.slice(0, 500)
   row.queued_at = iso(p.queuedAt)
   if (row.description === row.id && p.label) row.description = p.label
-  if (!row.model) row.model = stripModelSuffix(p.model)
+  if (!row.model) row.model = transcriptModelId(p.model ?? '') || undefined
   if (!row.prompt) row.prompt = p.promptPreview ?? ''
   row.outcome = outcomeForState(state, runStatus)
   const start = facts?.first ?? iso(p.startedAt ?? p.queuedAt) ?? row.start
@@ -170,7 +171,7 @@ function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowA
     depth: 1,
     description: p.label ?? `agent ${p.index}`,
     agent_type: p.agentType ?? 'workflow-subagent',
-    model: stripModelSuffix(p.model),
+    model: transcriptModelId(p.model ?? '') || undefined,
     prompt: p.promptPreview ?? '',
     start,
     end,
@@ -222,7 +223,7 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
     else status = fresh(lastActivity) ? 'running' : 'unknown'
     if (status === 'unknown' && fromRecord) status = fromRecord
 
-    const fallbackStart = launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp ?? iso(record?.startTime) ?? main.first ?? ''
+    const fallbackStart = launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp ?? iso(record?.startedOrResumedAtMs) ?? main.first ?? ''
 
     const seen = new Set<string>()
     for (const p of progressAgents(record)) {
@@ -264,11 +265,11 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
       if (r.workflow_phase_index === undefined && r.workflow_phase) r.workflow_phase_index = phaseIndex.get(r.workflow_phase)
     }
 
-    const start = minIso([launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp, iso(record?.startTime), ...rows.map(r => r.start)]) ?? main.first ?? ''
+    const start = minIso([launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp, iso(record?.startedOrResumedAtMs), ...rows.map(r => r.start)]) ?? main.first ?? ''
     const notified = notifications.filter(n => taskIds.includes(n.taskId)).map(n => n.timestamp)
     const end = status === 'running'
       ? new Date(now).toISOString()
-      : maxIso([record?.timestamp, ...notified, ...rows.map(r => r.end)]) ?? start
+      : maxIso([record?.endedAt, ...notified, ...rows.map(r => r.end)]) ?? start
 
     const states = rows.map(r => r.workflow_state)
     const count = (...xs: WorkflowAgentState[]) => states.filter(s => s && xs.includes(s)).length
