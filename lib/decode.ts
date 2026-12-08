@@ -19,11 +19,16 @@ export function projectShortPath(projectPath: string): string {
   return `.../${parts.slice(-2).join('/')}`
 }
 
-export function formatTokens(n: number): string {
+function formatTokenMagnitude(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`
   if (n >= 1_000_000)     return `${(n / 1_000_000).toFixed(1)}M`
   if (n >= 1_000)         return `${(n / 1_000).toFixed(1)}K`
   return String(n)
+}
+
+export function formatTokens(n: number, { signed = false }: { signed?: boolean } = {}): string {
+  const sign = n < 0 ? '−' : signed && n > 0 ? '+' : ''
+  return `${sign}${formatTokenMagnitude(Math.abs(n))}`
 }
 
 export function formatTokensExact(n: number): string {

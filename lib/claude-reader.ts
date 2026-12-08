@@ -32,8 +32,8 @@ function stripXmlTags(text: string): string {
 
 
 export interface RateLimitHit {
-  ts: number
-  resets_at: number
+  atMs: number
+  resetsAtMs: number
 }
 
 export interface ParsedSession extends SessionMeta {
@@ -46,11 +46,16 @@ export interface ParsedSession extends SessionMeta {
   has_thinking: boolean
 }
 
+export interface SessionCostState {
+  state: CostState | null
+  callsAfter: boolean
+}
+
 export interface SessionRecord {
   session: ParsedSession
   ledger: TurnLedger
   rate_limit_hits: RateLimitHit[]
-  cost_state?: { state: CostState | null; callsAfter: boolean }
+  cost_state?: SessionCostState
 }
 
 interface CacheEntry {
@@ -183,7 +188,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
           const quota = (obj as { quotaLimits?: { status?: string; rateLimitType?: string; resetsAt?: number } }).quotaLimits
           if (quota?.status === 'rejected' && quota.rateLimitType === 'five_hour' && typeof quota.resetsAt === 'number' && ts) {
             const at = new Date(ts).getTime()
-            if (!isNaN(at)) rateLimitHits.push({ ts: at, resets_at: quota.resetsAt * 1000 })
+            if (!isNaN(at)) rateLimitHits.push({ atMs: at, resetsAtMs: quota.resetsAt * 1000 })
           }
           if (msg?.model && !msg.model.startsWith('<')) callsAfterCostState = true
           const { isNew, delta } = responses.add(obj, msg?.usage)
@@ -238,7 +243,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   const end = lastTime ? new Date(lastTime).getTime() : start
   const durationMinutes = (end - start) / 60_000
   const turns = ledger.build()
-  const reported = reportedCost(costState, callsAfterCostState, turns.ts)
+  const reported = reportedCost(costState, callsAfterCostState, turns.timeMs)
   const m = ledgerMetrics(turns, null, durationMinutes, reported)
 
   const session: ParsedSession = {
@@ -248,7 +253,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
     last_activity: lastTime || startTime,
     duration_minutes: durationMinutes,
     user_message_count: m.user_message_count,
-    assistant_message_count: m.assistant_message_count,
+    assistant_message_count: m.orchestrator_assistant_message_count,
     tool_counts: toolCounts,
     skill_counts: skillCounts,
     languages: {},
@@ -335,7 +340,7 @@ async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise
   if (agentCount === 0) return record
 
   const folded = ledger.build()
-  const reported = reportedCost(record.cost_state?.state ?? null, record.cost_state?.callsAfter ?? false, folded.ts)
+  const reported = reportedCost(record.cost_state?.state ?? null, record.cost_state?.callsAfter ?? false, folded.timeMs)
   const m = ledgerMetrics(folded, null, session.duration_minutes, reported)
   return {
     ...record,
@@ -374,24 +379,23 @@ export async function getAllParsedSessions(): Promise<ParsedSession[]> {
   return (await getAllSessionRecords()).map(r => r.session)
 }
 
-export async function getAllSessionRecords(): Promise<SessionRecord[]> {
-  let slugs: string[]
-  try {
-    slugs = await listProjectSlugs()
-  } catch {
-    return []
-  }
+interface SessionFile {
+  slug: string
+  filePath: string
+  sessionId: string
+  mtimeMs: number
+  hasSessionDir: boolean
+}
 
-  type FileEntry = { slug: string; filePath: string; sessionId: string; mtimeMs: number; hasSessionDir: boolean }
-  const fileEntries: FileEntry[] = []
-
+async function listSessionFiles(slugs: string[]): Promise<SessionFile[]> {
+  const files: SessionFile[] = []
   await Promise.all(slugs.map(async (slug) => {
-    const { files, dirs } = await listProjectEntries(slug)
-    await Promise.all(files.map(async (filePath) => {
+    const { files: jsonlFiles, dirs } = await listProjectEntries(slug)
+    await Promise.all(jsonlFiles.map(async (filePath) => {
       try {
         const stat = await fs.stat(filePath)
         const sessionId = path.basename(filePath, '.jsonl')
-        fileEntries.push({
+        files.push({
           slug,
           filePath,
           sessionId,
@@ -401,45 +405,71 @@ export async function getAllSessionRecords(): Promise<SessionRecord[]> {
       } catch {}
     }))
   }))
+  return files
+}
 
-  const seen = new Set(fileEntries.map(f => f.filePath))
+function evictDeletedSessions(files: SessionFile[]): void {
+  const seen = new Set(files.map(f => f.filePath))
   for (const key of sessionCache.keys()) {
     if (!seen.has(key)) sessionCache.delete(key)
   }
   for (const key of foldedCache.keys()) {
     if (!seen.has(key)) foldedCache.delete(key)
   }
-  const sessionDirs = [...new Set(fileEntries.filter(f => f.hasSessionDir).map(f => f.filePath.slice(0, -'.jsonl'.length) + path.sep))]
+  const sessionDirs = [...new Set(files.filter(f => f.hasSessionDir).map(f => f.filePath.slice(0, -'.jsonl'.length) + path.sep))]
   pruneScanCache(key => sessionDirs.some(dir => key.startsWith(dir)))
-  const now = Date.now()
+}
 
-  const parsed = await mapPool(fileEntries, 16, async (f) => {
-    const cached = sessionCache.get(f.filePath)
-    if (cached && cached.mtimeMs === f.mtimeMs) {
-      const record = await cached.promise
-      return { slug: f.slug, record: record && f.hasSessionDir ? await foldAgentUsage(record, f.filePath, f.mtimeMs, now) : record }
-    }
-    const promise = parseSessionFile(f.filePath, f.sessionId).then(record => {
-      if (!record) sessionCache.delete(f.filePath)
-      return record
-    }, err => {
-      sessionCache.delete(f.filePath)
-      throw err
-    })
-    sessionCache.set(f.filePath, { mtimeMs: f.mtimeMs, promise })
-    const record = await promise
-    return { slug: f.slug, record: record && f.hasSessionDir ? await foldAgentUsage(record, f.filePath, f.mtimeMs, now) : record }
+function parseSessionFileOnce(f: SessionFile): Promise<SessionRecord | null> {
+  const cached = sessionCache.get(f.filePath)
+  if (cached && cached.mtimeMs === f.mtimeMs) return cached.promise
+  const promise = parseSessionFile(f.filePath, f.sessionId).then(record => {
+    if (!record) sessionCache.delete(f.filePath)
+    return record
+  }, err => {
+    sessionCache.delete(f.filePath)
+    throw err
   })
+  sessionCache.set(f.filePath, { mtimeMs: f.mtimeMs, promise })
+  return promise
+}
 
+async function loadSessionRecord(f: SessionFile, now: number): Promise<SessionRecord | null> {
+  const record = await parseSessionFileOnce(f)
+  return record && f.hasSessionDir ? foldAgentUsage(record, f.filePath, f.mtimeMs, now) : record
+}
+
+function firstCwdBySlug(parsed: { slug: string; record: SessionRecord | null }[]): Map<string, string> {
   const slugCwd = new Map<string, string>()
   for (const { slug, record } of parsed) {
     if (record?.session.cwd && !slugCwd.has(slug)) slugCwd.set(slug, record.session.cwd)
   }
+  return slugCwd
+}
+
+function refreshProjectCwdCache(slugs: string[], slugCwd: Map<string, string>): void {
   const knownSlugs = new Set(slugs)
   for (const slug of projectCwdCache.keys()) {
     if (!knownSlugs.has(slug) || !slugCwd.has(slug)) projectCwdCache.delete(slug)
   }
   for (const [slug, cwd] of slugCwd) projectCwdCache.set(slug, cwd)
+}
+
+export async function getAllSessionRecords(): Promise<SessionRecord[]> {
+  let slugs: string[]
+  try {
+    slugs = await listProjectSlugs()
+  } catch {
+    return []
+  }
+
+  const files = await listSessionFiles(slugs)
+  evictDeletedSessions(files)
+  const now = Date.now()
+  const parsed = await mapPool(files, 16, async f => ({ slug: f.slug, record: await loadSessionRecord(f, now) }))
+
+  const slugCwd = firstCwdBySlug(parsed)
+  refreshProjectCwdCache(slugs, slugCwd)
 
   const results: SessionRecord[] = []
   for (const { slug, record } of parsed) {
@@ -879,7 +909,22 @@ export interface UsageTurn {
   cacheWriteTokens: number
 }
 
-const fileTurnsCache = processCache<string, { mtimeMs: number; turns: UsageTurn[] }>('claude-reader:file-turns')
+interface FileTurns {
+  mtimeMs: number
+  sinceMs: number
+  turns: UsageTurn[]
+}
+
+const fileTurnsCache = processCache<string, FileTurns>('claude-reader:file-turns')
+
+async function fileTurnsSince(filePath: string, mtimeMs: number, sinceMs: number): Promise<UsageTurn[]> {
+  const cached = fileTurnsCache.get(filePath)
+  const turns = cached && cached.mtimeMs === mtimeMs && cached.sinceMs <= sinceMs
+    ? cached.turns.filter(t => t.ts >= sinceMs)
+    : await extractTurns(filePath, sinceMs)
+  fileTurnsCache.set(filePath, { mtimeMs, sinceMs, turns })
+  return turns
+}
 
 function extractTurns(filePath: string, sinceMs: number): Promise<UsageTurn[]> {
   const turns: UsageTurn[] = []
@@ -938,14 +983,7 @@ export async function getRecentTurns(sinceMs: number): Promise<UsageTurn[]> {
         fileTurnsCache.delete(filePath)
         return
       }
-      const cached = fileTurnsCache.get(filePath)
-      const fileTurns = cached && cached.mtimeMs === mtimeMs
-        ? cached.turns
-        : await extractTurns(filePath, sinceMs)
-      if (!cached || cached.mtimeMs !== mtimeMs) {
-        fileTurnsCache.set(filePath, { mtimeMs, turns: fileTurns })
-      }
-      for (const t of fileTurns) turns.push(t)
+      for (const t of await fileTurnsSince(filePath, mtimeMs, sinceMs)) turns.push(t)
     })
   }))
 
@@ -959,24 +997,23 @@ export interface ClaudeAccountInfo {
   hasExtraUsageEnabled?: boolean
 }
 
-export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
-  const candidates = process.env.CLAUDE_CONFIG_DIR
-    ? [path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), path.join(os.homedir(), '.claude.json')]
-    : [path.join(os.homedir(), '.claude.json')]
+function claudeGlobalConfigPath(): string {
+  return path.join(process.env.CLAUDE_CONFIG_DIR ?? os.homedir(), '.claude.json')
+}
 
-  for (const file of candidates) {
-    try {
-      const raw = await fs.readFile(file, 'utf-8')
-      const json = JSON.parse(raw) as { oauthAccount?: Record<string, unknown> }
-      const acct = json.oauthAccount ?? {}
-      return {
-        organizationType: typeof acct.organizationType === 'string' ? acct.organizationType : undefined,
-        rateLimitTier: typeof acct.organizationRateLimitTier === 'string' ? acct.organizationRateLimitTier : undefined,
-        hasExtraUsageEnabled: typeof acct.hasExtraUsageEnabled === 'boolean' ? acct.hasExtraUsageEnabled : undefined,
-      }
-    } catch {}
+export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
+  try {
+    const raw = await fs.readFile(claudeGlobalConfigPath(), 'utf-8')
+    const json = JSON.parse(raw) as { oauthAccount?: Record<string, unknown> }
+    const acct = json.oauthAccount ?? {}
+    return {
+      organizationType: typeof acct.organizationType === 'string' ? acct.organizationType : undefined,
+      rateLimitTier: typeof acct.organizationRateLimitTier === 'string' ? acct.organizationRateLimitTier : undefined,
+      hasExtraUsageEnabled: typeof acct.hasExtraUsageEnabled === 'boolean' ? acct.hasExtraUsageEnabled : undefined,
+    }
+  } catch {
+    return {}
   }
-  return {}
 }
 
 export async function getClaudeStorageBytes(): Promise<number> {

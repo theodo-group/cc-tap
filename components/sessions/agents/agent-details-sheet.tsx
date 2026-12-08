@@ -12,6 +12,7 @@ import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { WORKFLOW_STATE_LABEL } from '@/lib/workflow-agents'
 import { OUTCOME_COLORS, WORKFLOW_STATE_COLORS } from './agent-flame-chart'
 import { AgentTranscript } from './agent-transcript'
+import { keepSheetOpenOnSearchEscape } from '@/components/sessions/replay/replay-search'
 import { AgentContextPanel } from '@/components/sessions/context/agent-context-panel'
 import { AlertTriangle, ExternalLink, MessageSquare, Workflow as WorkflowIcon } from 'lucide-react'
 
@@ -47,7 +48,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
 
   return (
     <Sheet open={!!a} onOpenChange={open => { if (!open) onClose() }}>
-      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl">
+      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl" onEscapeKeyDown={keepSheetOpenOnSearchEscape}>
         {a && (
           <>
             <SheetHeader>
@@ -56,16 +57,16 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
                 <Badge variant="outline" style={{ borderColor: OUTCOME_COLORS[a.outcome], color: OUTCOME_COLORS[a.outcome] }}>
                   {a.outcome}
                 </Badge>
-                {a.workflow_state && (
-                  <Badge variant="outline" style={{ borderColor: WORKFLOW_STATE_COLORS[a.workflow_state], color: WORKFLOW_STATE_COLORS[a.workflow_state] }}>
-                    {WORKFLOW_STATE_LABEL[a.workflow_state]}
+                {a.workflow?.state && (
+                  <Badge variant="outline" style={{ borderColor: WORKFLOW_STATE_COLORS[a.workflow?.state], color: WORKFLOW_STATE_COLORS[a.workflow?.state] }}>
+                    {WORKFLOW_STATE_LABEL[a.workflow?.state]}
                   </Badge>
                 )}
                 <Badge variant="secondary">{a.agent_type}</Badge>
                 {a.model && <Badge variant="secondary">{a.model}</Badge>}
                 <Badge variant="secondary">depth {a.depth}</Badge>
-                {a.workflow_phase && <Badge variant="secondary">P{a.workflow_phase_index ?? '?'} · {a.workflow_phase}</Badge>}
-                {(a.workflow_attempt ?? 1) > 1 && <Badge variant="secondary">attempt {a.workflow_attempt}</Badge>}
+                {a.workflow?.phase && <Badge variant="secondary">P{a.workflow?.phase_number ?? '?'} · {a.workflow?.phase}</Badge>}
+                {(a.workflow?.attempt ?? 1) > 1 && <Badge variant="secondary">attempt {a.workflow?.attempt}</Badge>}
               </SheetDescription>
             </SheetHeader>
 
@@ -75,34 +76,34 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
               <Row label="Duration">{formatDurationMs(a.duration_ms)}</Row>
               <Row label="Turns">{a.turns}</Row>
               {parent && <Row label="Launched by">{parent.description}</Row>}
-              {a.workflow_id && (
+              {a.workflow && (
                 <Row label="Workflow">
                   {workflow && onOpenWorkflow ? (
                     <button type="button" className="inline-flex items-center gap-1 hover:underline" onClick={() => onOpenWorkflow(workflow)}>
                       <WorkflowIcon className="h-3.5 w-3.5" /> {workflow.name}
                     </button>
                   ) : (
-                    <span className="font-mono text-xs">{workflow?.name ?? a.workflow_id}</span>
+                    <span className="font-mono text-xs">{workflow?.name ?? a.workflow.id}</span>
                   )}
                 </Row>
               )}
               {a.queued_at && <Row label="Queued at">{formatDayClock(new Date(a.queued_at).getTime())}</Row>}
-              {a.workflow_tool_calls != null && <Row label="Tool calls">{a.workflow_tool_calls}</Row>}
+              {a.workflow?.tool_calls != null && <Row label="Tool calls">{a.workflow?.tool_calls}</Row>}
               {a.children_count > 0 && <Row label="Sub-agents">{a.children_count}</Row>}
-              {a.nudges.length > 0 && (
+              {a.continued_at.length > 0 && (
                 <Row label={parent ? 'Messages from parent agent' : 'Messages from orchestrator'}>
-                  {a.nudges.map(n => formatClock(new Date(n).getTime())).join(', ')}
+                  {a.continued_at.map(n => formatClock(new Date(n).getTime())).join(', ')}
                 </Row>
               )}
             </div>
 
-            {a.workflow_error && (
+            {a.workflow?.error && (
               <div className="px-4">
                 <Alert variant="destructive">
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription className="whitespace-pre-wrap break-words">
-                    {a.workflow_error}
-                    {a.workflow_attempt_reason && <span className="block text-xs opacity-80">retried: {a.workflow_attempt_reason}</span>}
+                    {a.workflow?.error}
+                    {a.workflow?.attempt_reason && <span className="block text-xs opacity-80">retried: {a.workflow?.attempt_reason}</span>}
                   </AlertDescription>
                 </Alert>
               </div>
@@ -134,11 +135,11 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
               </details>
             )}
 
-            {a.workflow_result_preview && (
+            {a.workflow?.result_preview && (
               <details className="px-4">
                 <summary className="cursor-pointer text-sm font-medium">Result preview</summary>
                 <pre className="mt-2 max-h-[40vh] overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 text-xs">
-                  {a.workflow_result_preview}
+                  {a.workflow?.result_preview}
                 </pre>
               </details>
             )}
@@ -154,7 +155,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
                 <Alert>
                   <MessageSquare className="h-4 w-4" />
                   <AlertDescription>
-                    {a.workflow_state === 'blocked' ? 'This agent was blocked before it started, so there is no transcript.' : 'This agent never started, so there is no transcript.'}
+                    {a.workflow?.state === 'blocked' ? 'This agent was blocked before it started, so there is no transcript.' : 'This agent never started, so there is no transcript.'}
                   </AlertDescription>
                 </Alert>
               ) : (

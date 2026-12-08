@@ -1,7 +1,9 @@
-const OPEN_PATH = /^\/[A-Za-z0-9/_\-.~]*(\?[A-Za-z0-9_\-.~=&%]*)?$/
+const APP_ORIGIN = 'http://cc-tap.invalid'
 
 function openPath(value) {
-  return typeof value === 'string' && OPEN_PATH.test(value) && !value.startsWith('//') && !value.includes('..') ? value : ''
+  if (typeof value !== 'string' || !value.startsWith('/')) return ''
+  const url = URL.parse(value, APP_ORIGIN)
+  return url?.origin === APP_ORIGIN ? `${url.pathname}${url.search}` : ''
 }
 
 module.exports = { openPath }

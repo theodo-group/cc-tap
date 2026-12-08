@@ -10,12 +10,37 @@ import {
   clearHighlights, paintHighlights, scrollRangeIntoView, termRanges,
   type HighlightNames,
 } from '@/lib/replay-highlight'
+import { turnSelector } from '@/lib/turn-at-time'
 import type { ReplayTurn } from '@/types/claude'
 
 const PAINT_DELAY_MS = 60
-const MOUNT_DEADLINE_MS = 2000
-const SETTLE_TRIES = 6
+const HIT_MOUNT_TIMEOUT_MS = 2000
+const SETTLE_SCROLLS = 6
 const SETTLE_DELAY_MS = 80
+
+const isOnScreen = (box: DOMRect) => box.top >= 0 && box.bottom <= window.innerHeight
+
+function scrollHitIntoViewWhileListSettles(
+  findTurn: () => HTMLElement | null,
+  markIn: (turn: HTMLElement) => Range | undefined,
+): () => void {
+  let frame = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let scrolls = 0
+  const mountDeadline = performance.now() + HIT_MOUNT_TIMEOUT_MS
+  const nextFrame = () => { frame = requestAnimationFrame(attempt) }
+  const attempt = () => {
+    const turn = findTurn()
+    if (!turn) { if (performance.now() < mountDeadline) nextFrame(); return }
+    const mark = markIn(turn)
+    if (isOnScreen((mark ?? turn).getBoundingClientRect())) return
+    if (mark) scrollRangeIntoView(mark)
+    else turn.scrollIntoView({ block: 'center' })
+    if (++scrolls < SETTLE_SCROLLS) timer = setTimeout(nextFrame, SETTLE_DELAY_MS)
+  }
+  nextFrame()
+  return () => { cancelAnimationFrame(frame); clearTimeout(timer) }
+}
 
 export interface ReplaySearchOptions {
   names: HighlightNames
@@ -80,7 +105,7 @@ export function useReplaySearch(
   const onRenderedChange = useCallback((first: number, last: number) => setRendered([first, last]), [])
 
   const find = useCallback(
-    (uuid: string) => root?.querySelector<HTMLElement>(`[data-turn="${uuid}"]`) ?? null,
+    (uuid: string) => root?.querySelector<HTMLElement>(turnSelector(uuid)) ?? null,
     [root],
   )
 
@@ -97,22 +122,10 @@ export function useReplaySearch(
   const currentUuid = hit?.uuid
   useEffect(() => {
     if (!enabled || !currentUuid) return
-    let frame = 0
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let tries = 0
-    const deadline = performance.now() + MOUNT_DEADLINE_MS
-    const settle = () => {
-      const el = find(currentUuid)
-      if (!el) { if (performance.now() < deadline) frame = requestAnimationFrame(settle); return }
-      const [mark] = termRanges(el, terms, 1, caseSensitive)
-      const box = (mark ?? el).getBoundingClientRect()
-      if (box.top >= 0 && box.bottom <= window.innerHeight) return
-      if (mark) scrollRangeIntoView(mark)
-      else el.scrollIntoView({ block: 'center' })
-      if (++tries < SETTLE_TRIES) timer = setTimeout(() => { frame = requestAnimationFrame(settle) }, SETTLE_DELAY_MS)
-    }
-    frame = requestAnimationFrame(settle)
-    return () => { cancelAnimationFrame(frame); if (timer) clearTimeout(timer) }
+    return scrollHitIntoViewWhileListSettles(
+      () => find(currentUuid),
+      turn => termRanges(turn, terms, 1, caseSensitive)[0],
+    )
   }, [currentUuid, terms, caseSensitive, enabled, find])
 
   return {

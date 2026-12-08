@@ -1,4 +1,4 @@
-import type { TurnUsage, ModelUsage, SessionMeta, UnpricedModel } from '@/types/claude'
+import type { TurnUsage, ModelUsage, SessionMeta, FallbackPricedModel } from '@/types/claude'
 import { parseModel } from '@/lib/model-label'
 
 interface ModelPricing {
@@ -146,9 +146,15 @@ export function hasKnownPricing(model: string): boolean {
   })
 }
 
-export function unpricedModels(usage: Record<string, ModelUsage> | undefined): UnpricedModel[] {
+const SYNTHETIC_MODEL = '<synthetic>'
+
+export function isSyntheticModel(model: string | undefined): boolean {
+  return model === SYNTHETIC_MODEL
+}
+
+export function fallbackPricedModels(usage: Record<string, ModelUsage> | undefined): FallbackPricedModel[] {
   return Object.keys(usage ?? {})
-    .filter(model => model !== '<synthetic>' && !hasKnownPricing(model))
+    .filter(model => !isSyntheticModel(model) && !hasKnownPricing(model))
     .map(model => ({ model, priced_as: pricedAs(model) }))
 }
 
@@ -198,6 +204,11 @@ export interface CacheEfficiencyResult {
   wouldHavePaidUSD: number
 }
 
+function uncachedBaselineUSD(p: TokenPricing, usage: ModelUsage): number {
+  const promptTokens = usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens
+  return promptTokens * p.input + usage.outputTokens * p.output
+}
+
 export function cacheEfficiency(
   model: string,
   usage: ModelUsage,
@@ -209,10 +220,7 @@ export function cacheEfficiency(
   const hitRate = totalContext > 0
     ? usage.cacheReadInputTokens / totalContext
     : 0
-  const wouldHavePaidUSD =
-    (usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens) * p.input +
-    usage.outputTokens * p.output
-  return { savedUSD, hitRate, wouldHavePaidUSD }
+  return { savedUSD, hitRate, wouldHavePaidUSD: uncachedBaselineUSD(p, usage) }
 }
 
 export function estimateTotalCostFromModel(model: string, usage: ModelUsage): number {

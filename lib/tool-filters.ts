@@ -15,6 +15,9 @@ export function filterColor(index: number): string {
   return FILTER_COLORS[index % FILTER_COLORS.length]
 }
 
+const INPUT_FILTER_PARAM = 'f'
+const ALL_FILTER_PARAM = 'fr'
+
 export function filterKey(f: ToolFilter): string {
   return `${f.scope}:${f.query.trim().toLowerCase()}`
 }
@@ -22,15 +25,15 @@ export function filterKey(f: ToolFilter): string {
 export function filtersFromSearch(search: string): ToolFilter[] {
   const p = new URLSearchParams(search)
   const out: ToolFilter[] = []
-  for (const q of p.getAll('f')) if (q.trim()) out.push({ query: q, scope: 'input' })
-  for (const q of p.getAll('fr')) if (q.trim()) out.push({ query: q, scope: 'all' })
+  for (const q of p.getAll(INPUT_FILTER_PARAM)) if (q.trim()) out.push({ query: q, scope: 'input' })
+  for (const q of p.getAll(ALL_FILTER_PARAM)) if (q.trim()) out.push({ query: q, scope: 'all' })
   return out
 }
 
 export function filtersToSearch(search: string, filters: ToolFilter[]): string {
   const p = new URLSearchParams(search)
-  p.delete('f'); p.delete('fr')
-  for (const f of filters) p.append(f.scope === 'all' ? 'fr' : 'f', f.query)
+  p.delete(INPUT_FILTER_PARAM); p.delete(ALL_FILTER_PARAM)
+  for (const f of filters) p.append(f.scope === 'all' ? ALL_FILTER_PARAM : INPUT_FILTER_PARAM, f.query)
   const s = p.toString()
   return s ? `?${s}` : ''
 }

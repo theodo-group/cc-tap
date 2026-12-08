@@ -66,7 +66,7 @@ function isAlive(pid: number): boolean {
   }
 }
 
-export function getStatus(): ProxyStatus {
+export function reconcileProxyStatus(): ProxyStatus {
   const s = readState()
   if (!s) return { running: false }
   if (!isAlive(s.pid)) {
@@ -77,7 +77,7 @@ export function getStatus(): ProxyStatus {
 }
 
 export async function startProxy(): Promise<ProxyState> {
-  const existing = getStatus()
+  const existing = reconcileProxyStatus()
   if (existing.running) {
     return { pid: existing.pid!, port: existing.port!, startedAt: existing.startedAt! }
   }

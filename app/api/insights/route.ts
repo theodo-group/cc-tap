@@ -34,12 +34,12 @@ export async function GET(req: Request) {
       .filter(s => s.start_time && s.start_time.slice(0, 10) >= monthStart)
       .reduce((sum, s) => sum + sessionCost(s), 0)
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-    const elapsed = now.getDate() / daysInMonth
+    const monthElapsedFraction = now.getDate() / daysInMonth
     budget = {
       monthly_budget_usd: config.monthly_budget_usd,
       month_to_date_cost: mtd,
-      month_elapsed: elapsed,
-      projected_month_cost: elapsed > 0 ? mtd / elapsed : mtd,
+      month_elapsed: monthElapsedFraction,
+      projected_month_cost: monthElapsedFraction > 0 ? mtd / monthElapsedFraction : mtd,
     }
   }
 

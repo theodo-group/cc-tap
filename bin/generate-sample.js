@@ -17,7 +17,7 @@ function parseArgs(argv) {
   return a
 }
 
-function rng(seed) {
+function mulberry32(seed) {
   let s = seed >>> 0
   return function () {
     s |= 0; s = (s + 0x6D2B79F5) | 0
@@ -32,6 +32,17 @@ const MODELS = [
   'claude-sonnet-4-6-20251101',
   'claude-haiku-4-5-20251001',
 ]
+const SAMPLE_PRICING_PER_MTOK = {
+  'claude-opus-4-8':   { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+  'claude-sonnet-4-6': { input: 3, output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
+  'claude-haiku-4-5':  { input: 1, output: 5,  cacheWrite: 1.25, cacheRead: 0.1 },
+}
+
+function samplePricingFor(model) {
+  const key = Object.keys(SAMPLE_PRICING_PER_MTOK).find((k) => model.startsWith(k))
+  return SAMPLE_PRICING_PER_MTOK[key ?? 'claude-opus-4-8']
+}
+
 const VERSIONS = ['2.1.62', '2.1.59', '2.1.55', '2.1.52']
 const BRANCHES = ['main', 'feat/auth', 'fix/checkout', 'feat/dashboard', 'chore/deps', 'feat/api-v2']
 
@@ -247,7 +258,7 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
 }
 
 function generate(outDir, opts) {
-  const rand = rng(opts.seed)
+  const rand = mulberry32(opts.seed)
   const days = opts.days
   const now = Date.now()
   const dayMs = 86400_000
@@ -338,18 +349,9 @@ function generate(outDir, opts) {
     void dayTotalTokens
   }
 
-  const RATES = {
-    'claude-opus-4-8': { i: 5, o: 25, cw: 6.25, cr: 0.5 },
-    'claude-sonnet-4-6': { i: 3, o: 15, cw: 3.75, cr: 0.3 },
-    'claude-haiku-4-5': { i: 1, o: 5, cw: 1.25, cr: 0.1 },
-  }
-  function rateFor(model) {
-    for (const key of Object.keys(RATES)) if (model.startsWith(key)) return RATES[key]
-    return RATES['claude-opus-4-8']
-  }
   for (const [model, mu] of Object.entries(modelUsage)) {
-    const r = rateFor(model)
-    mu.costUSD = (mu.inputTokens * r.i + mu.outputTokens * r.o + mu.cacheCreationInputTokens * r.cw + mu.cacheReadInputTokens * r.cr) / 1_000_000
+    const r = samplePricingFor(model)
+    mu.costUSD = (mu.inputTokens * r.input + mu.outputTokens * r.output + mu.cacheCreationInputTokens * r.cacheWrite + mu.cacheReadInputTokens * r.cacheRead) / 1_000_000
   }
 
   const firstSessionDate = dailyActivity[0]?.date ?? new Date(now).toISOString().slice(0, 10)
@@ -417,4 +419,4 @@ if (require.main === module) {
   console.log(`  ${res.totalSessions} sessions, ${res.totalMessages} messages, ${res.projects} projects, ${res.days} days`)
 }
 
-module.exports = { generate }
+module.exports = { generate, MODELS, samplePricingFor }

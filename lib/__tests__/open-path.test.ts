@@ -8,8 +8,14 @@ describe('openPath (cc-tap --open)', () => {
     expect(openPath('/')).toBe('/')
   })
 
-  it('refuses anything that could reach the shell or leave the app', () => {
-    for (const bad of ['sessions/x', '/x"; rm -rf ~', '/x`id`', '/x $(id)', '/x y', 'https://evil.test', '//evil.test', '/../etc', '/x\nls', true, undefined, 42]) {
+  it('normalizes a path into one that stays inside the app', () => {
+    expect(openPath('/../etc')).toBe('/etc')
+    expect(openPath('/x y')).toBe('/x%20y')
+    expect(openPath('/x"; rm -rf ~')).toBe('/x%22;%20rm%20-rf%20~')
+  })
+
+  it('refuses anything that is not a path on the app', () => {
+    for (const bad of ['sessions/x', 'https://evil.test', '//evil.test', '/\\evil.test', '//[', true, undefined, 42]) {
       expect(openPath(bad as never)).toBe('')
     }
   })

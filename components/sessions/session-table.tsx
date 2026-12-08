@@ -95,7 +95,7 @@ export function SessionTable({ sessions, range }: Props) {
         case 'start_time': return new Date(s.start_time).getTime()
         case 'duration_minutes': return m.shown.duration_minutes
         case 'total_messages': return messages(m.shown)
-        case 'tool_calls': return m.shown.tool_calls
+        case 'tool_calls': return m.shown.orchestrator_tool_calls
         case 'total_tokens': return metricTokens(m.shown)
         case 'estimated_cost': return m.shown.estimated_cost
       }
@@ -271,7 +271,7 @@ export function SessionTable({ sessions, range }: Props) {
                       <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
                     </td>
                     <td className="px-3 py-2 text-right text-muted-foreground">
-                      <SlicedValue value={m.shown.tool_calls.toLocaleString()} whole={m.whole && m.whole.tool_calls.toLocaleString()} />
+                      <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-muted-foreground">
                       <TokensCell metrics={m} />
@@ -360,7 +360,7 @@ function SlicedValue({ value, whole }: { value: string; whole?: string }) {
 }
 
 function messages(m: SessionMetrics): number {
-  return m.user_message_count + m.assistant_message_count
+  return m.user_message_count + m.orchestrator_assistant_message_count
 }
 
 function tokenBreakdown(m: SessionMetrics): string {

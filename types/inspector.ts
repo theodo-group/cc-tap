@@ -80,6 +80,5 @@ export interface AnthropicRequestBody {
 export interface CaptureDetail {
   summary: CaptureSummary
   request_body: AnthropicRequestBody | null
-  response_body: unknown
   response_text: string | null
 }

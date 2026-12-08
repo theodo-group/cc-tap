@@ -27,7 +27,7 @@ describe('scanTranscript pricing', () => {
       { ...line, message: { ...line.message, usage: { ...early, output_tokens: 5 } } },
       line,
     ])
-    expect(ledger.ts.length).toBe(1)
+    expect(ledger.timeMs.length).toBe(1)
     expect(ledger.terms[0]).toBe(TERM_FAST)
   })
 })

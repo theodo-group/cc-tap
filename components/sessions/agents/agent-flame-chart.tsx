@@ -38,6 +38,7 @@ export const TICK_COLOR = '#e0824b'
 export const NUDGE_COLOR = '#a78bfa'
 export const BASE_COLOR = 'var(--muted)'
 export const WINDOW_COLOR = 'var(--primary)'
+export const ORCHESTRATOR_KEY = '__orchestrator'
 
 export const CONTEXT_EVENT_STYLE: Record<ContextEventType, { color: string; glyph: string; label: string }> = {
   compact: { color: '#f59e0b', glyph: '⚡', label: 'Compaction' },
@@ -146,7 +147,7 @@ export function buildRows(
     })
 
   rows.push({
-    key: '__orchestrator',
+    key: ORCHESTRATOR_KEY,
     label: 'Orchestrator',
     depth: 0,
     kind: 'orchestrator',
@@ -163,7 +164,7 @@ export function buildRows(
     startMs: start,
     endMs: end,
     dim: false,
-    marks: marksFor('__orchestrator', []),
+    marks: marksFor(ORCHESTRATOR_KEY, []),
   })
 
   const push = (a: AgentRun, depth: number) => {
@@ -173,7 +174,7 @@ export function buildRows(
     const kids = children.get(a.id) ?? []
     rows.push({
       key: a.id,
-      label: workflowAgentLabel(a.workflow_id ? runById.get(a.workflow_id) : undefined, a),
+      label: workflowAgentLabel(a.workflow ? runById.get(a.workflow.id) : undefined, a),
       depth,
       kind: 'agent',
       agent: a,
@@ -181,7 +182,7 @@ export function buildRows(
       expanded: expanded.has(a.id),
       range: [scale.toX(s), scale.toX(e)],
       segments: [],
-      ticks: a.nudges.map(n => ms(n)).filter(inside).map(t => scale.toX(t)),
+      ticks: a.continued_at.map(n => ms(n)).filter(inside).map(t => scale.toX(t)),
       color: OUTCOME_COLORS[a.outcome],
       durationLabel: formatDurationMs(a.duration_ms),
       startMs: s0,
@@ -223,7 +224,7 @@ export function buildRows(
   }
 
   const top: Array<{ start: string; agent?: AgentRun; run?: WorkflowRun }> = [
-    ...timeline.agents.filter(a => !a.parent_id && !(a.workflow_id && runById.has(a.workflow_id))).map(a => ({ start: a.start, agent: a })),
+    ...timeline.agents.filter(a => !a.parent_id && !(a.workflow && runById.has(a.workflow.id))).map(a => ({ start: a.start, agent: a })),
     ...runs.map(w => ({ start: w.start, run: w })),
   ].sort((a, b) => a.start.localeCompare(b.start))
   for (const t of top) {
@@ -257,7 +258,7 @@ function makeRowShape(cb: ShapeCallbacks) {
     const tickColor = payload.kind === 'agent' ? NUDGE_COLOR : TICK_COLOR
     const running = payload.kind === 'workflow' ? payload.workflow?.status === 'running' : payload.agent?.outcome === 'running'
     const isGroup = payload.kind !== 'agent'
-    const blocked = payload.agent?.workflow_state === 'blocked'
+    const blocked = payload.agent?.workflow?.state === 'blocked'
 
     const band = background ?? { x, y, width, height }
     const enter = () => cb.onHover(payload)
@@ -411,16 +412,16 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           <span style={{ color: row.color }}>{a.outcome}</span>
           <span>{a.agent_type}{a.model ? ` · ${a.model}` : ''}</span>
           <span>{a.turns} turns</span>
-          {a.nudges.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.nudges.length} message{a.nudges.length > 1 ? 's' : ''} from launcher</span>}
+          {a.continued_at.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.continued_at.length} message{a.continued_at.length > 1 ? 's' : ''} from launcher</span>}
           {a.children_count > 0 && <span>{a.children_count} sub-agents</span>}
-          {a.workflow_phase && <span>P{a.workflow_phase_index ?? '?'} {a.workflow_phase}</span>}
-          {a.workflow_state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow_state] }}>{WORKFLOW_STATE_LABEL[a.workflow_state]}</span>}
-          {(a.workflow_attempt ?? 1) > 1 && <span>attempt {a.workflow_attempt}</span>}
-          {a.workflow_tool_calls != null && <span>{a.workflow_tool_calls} tool calls</span>}
+          {a.workflow?.phase && <span>P{a.workflow?.phase_number ?? '?'} {a.workflow?.phase}</span>}
+          {a.workflow?.state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow?.state] }}>{WORKFLOW_STATE_LABEL[a.workflow?.state]}</span>}
+          {(a.workflow?.attempt ?? 1) > 1 && <span>attempt {a.workflow?.attempt}</span>}
+          {a.workflow?.tool_calls != null && <span>{a.workflow?.tool_calls} tool calls</span>}
           {a.has_transcript === false && <span className="italic">No transcript (never started)</span>}
         </div>
       )}
-      {a?.workflow_error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(a.workflow_error)}</div>}
+      {a?.workflow?.error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(a.workflow?.error)}</div>}
       {w && (
         <div className="mt-1 flex flex-wrap gap-x-3 text-muted-foreground">
           <span style={{ color: row.color }}>{w.status}</span>
@@ -437,7 +438,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
         </div>
       )}
       {w && w.phases.length > 0 && (
-        <div className="mt-1 text-muted-foreground">{snippet(w.phases.map(p => `P${p.index} ${p.title}`).join(' · '), 160)}</div>
+        <div className="mt-1 text-muted-foreground">{snippet(w.phases.map(p => `P${p.number} ${p.title}`).join(' · '), 160)}</div>
       )}
       {w?.error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(w.error)}</div>}
       {!a && !w && (
@@ -459,12 +460,12 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
 
 export function describeContextEvent(e: ContextEvent): string {
   if (e.type === 'compact') {
-    const parts: string[] = e.trigger ? [e.trigger] : []
+    const parts: string[] = [e.trigger]
     if (e.pre_tokens != null && e.post_tokens != null) parts.push(`${formatTokens(e.pre_tokens)} → ${formatTokens(e.post_tokens)} tokens`)
     if (e.duration_ms != null) parts.push(formatDurationMs(e.duration_ms))
     return parts.filter(Boolean).join(' · ')
   }
-  if (e.type === 'rewind') return `${e.discarded_turns ?? 0} turn${e.discarded_turns === 1 ? '' : 's'} discarded`
+  if (e.type === 'rewind') return `${e.discarded_turns} turn${e.discarded_turns === 1 ? '' : 's'} discarded`
   return 'conversation cleared'
 }
 
@@ -481,7 +482,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
     if (zoomed && win) return buildCompressedScale([{ start: win.from, end: win.to }], GAP_THRESHOLD_MS, 0)
     const intervals = timelineIntervals(timeline)
     const probe = buildCompressedScale(intervals, GAP_THRESHOLD_MS, 0)
-    const active = probe.total
+    const active = probe.compressedWidth
     const n = Math.max(1, probe.breaks.length)
     const gapWidth = Math.max(30_000, Math.min(active * 0.04, (active * 0.15) / n))
     return buildCompressedScale(intervals, GAP_THRESHOLD_MS, gapWidth)
@@ -512,7 +513,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   const pxToTime = useCallback((px: number, rect: DOMRect) => {
     const plotWidth = rect.width - PLOT_LEFT - PLOT_RIGHT
     const frac = Math.min(1, Math.max(0, (px - PLOT_LEFT) / plotWidth))
-    return scale.toTime(frac * scale.total)
+    return scale.toTime(frac * scale.compressedWidth)
   }, [scale, PLOT_RIGHT])
 
   const onRowClick = useCallback((row: ChartRow, px: number, rect: DOMRect) => {
@@ -582,7 +583,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
       ref={wrapperRef}
       data-flame-chart
       className="relative w-full select-none [&_.recharts-wrapper]:outline-none [&_.recharts-wrapper_*]:outline-none"
-      style={{ height }}
+      style={{ height, minWidth: MIN_WIDTH }}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onClickCapture={onClickCapture}
@@ -630,7 +631,7 @@ const ChartBody = memo(function ChartBody({ rows, scale, ticks, tickLabel, win, 
         <ComposedChart layout="vertical" data={rows} margin={MARGIN} barCategoryGap={0} accessibilityLayer={false}>
           <XAxis
             type="number"
-            domain={[0, scale.total]}
+            domain={[0, scale.compressedWidth]}
             ticks={ticks.map(t => t.x)}
             tickFormatter={(v: number) => tickLabel.get(v) ?? ''}
             tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}

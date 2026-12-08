@@ -26,7 +26,7 @@ interface TurnListProps {
   window?: TimeWindow | null
   hitUuids?: ReadonlySet<string>
   current?: { uuid: string; match: TurnMatch }
-  focus?: { index: number; token: number } | null
+  focus?: { index: number; nonce: number } | null
   onRenderedChange?: (first: number, last: number) => void
 }
 
@@ -99,13 +99,12 @@ function Rows<TScrollElement extends Element | Window>({
     return numbers
   }, [turns])
 
-  const token = focus?.token
+  const nonce = focus?.nonce
   const index = focus?.index
   useEffect(() => {
     if (index === undefined || index < 0) return
-    const frame = requestAnimationFrame(() => virtualizer.scrollToIndex(index, { align: 'center' }))
-    return () => cancelAnimationFrame(frame)
-  }, [token, index, virtualizer])
+    virtualizer.scrollToIndex(index, { align: 'center' })
+  }, [nonce, index, virtualizer])
 
   const items = virtualizer.getVirtualItems()
   const first = items[0]?.index ?? 0
@@ -135,7 +134,7 @@ function Rows<TScrollElement extends Element | Window>({
             className="absolute inset-x-0 top-0"
             style={{ transform: `translateY(${item.start - offset}px)` }}
           >
-            <div id={`turn-${turn.uuid}`} data-turn={turn.uuid} className={wrapClass}>
+            <div data-turn={turn.uuid} className={wrapClass}>
               {startsDiscarded && (
                 <div className="my-3 flex items-center gap-2 rounded-lg border border-purple-400/40 bg-purple-500/10 px-4 py-2 text-sm text-purple-300">
                   <Undo2 className="h-4 w-4" />

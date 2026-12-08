@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useSearchDisclosure } from './use-search-disclosure'
 import { cn } from '@/lib/utils'
 import { AlertCircle, CheckCircle2, FileEdit, FileText, Info } from 'lucide-react'
 
@@ -66,8 +66,7 @@ interface Props {
 
 export function UserToolResult({ content, isError, matched = false }: Props) {
   const parsed = parseToolResultMessage(content)
-  const [expanded, setExpanded] = useState<boolean | null>(null)
-  const isExpanded = expanded ?? matched
+  const { open: isExpanded, toggle } = useSearchDisclosure(matched)
 
   if (isError) {
     const longErr = content.length > 600
@@ -80,7 +79,7 @@ export function UserToolResult({ content, isError, matched = false }: Props) {
             {longErr && (
               <button
                 type="button"
-                onClick={() => setExpanded(!isExpanded)}
+                onClick={toggle}
                 className="text-[11px] text-red-300/70 hover:text-red-200 transition-colors"
               >
                 {isExpanded ? 'Show less' : `Show full (${content.length.toLocaleString()} chars)`}
@@ -172,7 +171,7 @@ export function UserToolResult({ content, isError, matched = false }: Props) {
         {long && (
           <button
             type="button"
-            onClick={() => setExpanded(!isExpanded)}
+            onClick={toggle}
             className="text-[11px] text-muted-foreground/70 hover:text-foreground transition-colors"
           >
             {isExpanded ? 'Show less' : `Show full (${text.length.toLocaleString()} chars)`}

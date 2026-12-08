@@ -16,6 +16,8 @@ const DB_PATH = path.join(ROOT, 'inspector.db')
 const PAYLOADS_DIR = path.join(ROOT, 'payloads')
 const RETENTION_BYTES = Number(process.env.CC_LENS_RETENTION_BYTES || 1024 * 1024 * 1024)
 const RETENTION_DAYS = Number(process.env.CC_LENS_RETENTION_DAYS || 30)
+const RETENTION_CHECK_INTERVAL_MS = 60_000
+const DAY_MS = 86_400_000
 
 const HOP_BY_HOP = new Set([
   'host', 'connection', 'keep-alive', 'transfer-encoding',
@@ -170,24 +172,42 @@ function bodyPathsFor(sessionId, requestId) {
   }
 }
 
-let lastRetentionAt = 0
-function enforceRetention() {
-  const now = Date.now()
-  if (now - lastRetentionAt < 60_000) return
-  lastRetentionAt = now
+const NO_USAGE = { input_tokens: null, output_tokens: null, cache_read_tokens: null, cache_creation_tokens: null }
 
-  const cutoff = now - RETENTION_DAYS * 86_400_000
+function persistCapture({ requestId, startedAt, req, reqBody, summary, isStreaming, statusCode, error = null, usage = NO_USAGE, resBody }) {
+  const paths = bodyPathsFor(summary.session_id, requestId)
+  const reqGzBytes = reqBody.length > 0 ? gzipWrite(paths.reqAbs, reqBody) : 0
+  const resGzBytes = resBody === undefined ? null : resBody.length > 0 ? gzipWrite(paths.resAbs, resBody) : 0
+  insertStmt.run({
+    request_id: requestId,
+    session_id: summary.session_id, account_uuid: summary.account_uuid, device_id: summary.device_id,
+    cc_version: summary.cc_version, cc_entrypoint: summary.cc_entrypoint, cc_config_hash: summary.cc_config_hash,
+    timestamp: startedAt, duration_ms: Date.now() - startedAt,
+    method: req.method, path: req.url,
+    model: summary.model, is_streaming: isStreaming,
+    status_code: statusCode, error,
+    input_tokens: usage.input_tokens, output_tokens: usage.output_tokens,
+    cache_read_tokens: usage.cache_read_tokens, cache_creation_tokens: usage.cache_creation_tokens,
+    system_blocks: summary.system_blocks, message_count: summary.message_count, tool_count: summary.tool_count,
+    request_body_path: paths.reqRel,
+    response_body_path: resBody?.length > 0 ? paths.resRel : null,
+    request_body_bytes: reqGzBytes, response_body_bytes: resGzBytes,
+  })
+}
+
+function dropExpiredCaptures(cutoff) {
   const oldRows = oldByDateStmt.all(cutoff)
-  if (oldRows.length > 0) {
-    for (const row of oldRows) {
-      try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.request_body_path)) } catch {}
-      if (row.response_body_path) {
-        try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.response_body_path)) } catch {}
-      }
+  if (oldRows.length === 0) return
+  for (const row of oldRows) {
+    try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.request_body_path)) } catch {}
+    if (row.response_body_path) {
+      try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.response_body_path)) } catch {}
     }
-    deleteOldStmt.run(cutoff)
   }
+  deleteOldStmt.run(cutoff)
+}
 
+function dropOldestSessionsOverBudget() {
   let total = totalBytesStmt.get().bytes
   if (total <= RETENTION_BYTES) return
   const sessions = oldestSessionsStmt.all()
@@ -199,6 +219,15 @@ function enforceRetention() {
     deleteSessionStmt.run(s.session_id)
     total -= s.bytes
   }
+}
+
+let lastRetentionAt = 0
+function enforceRetention() {
+  const now = Date.now()
+  if (now - lastRetentionAt < RETENTION_CHECK_INTERVAL_MS) return
+  lastRetentionAt = now
+  dropExpiredCaptures(now - RETENTION_DAYS * DAY_MS)
+  dropOldestSessionsOverBudget()
 }
 
 const server = http.createServer(async (req, res) => {
@@ -231,21 +260,10 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ error: 'cc-lens-proxy upstream fetch failed', detail: String(err?.message || err) }))
       const summary = parseRequestSummary(reqBody)
-      const paths = bodyPathsFor(summary.session_id, requestId)
-      const reqGzBytes = reqBody.length > 0 ? gzipWrite(paths.reqAbs, reqBody) : 0
       try {
-        insertStmt.run({
-          request_id: requestId,
-          session_id: summary.session_id, account_uuid: summary.account_uuid, device_id: summary.device_id,
-          cc_version: summary.cc_version, cc_entrypoint: summary.cc_entrypoint, cc_config_hash: summary.cc_config_hash,
-          timestamp: startedAt, duration_ms: Date.now() - startedAt,
-          method: req.method, path: req.url,
-          model: summary.model, is_streaming: summary.is_streaming,
-          status_code: 0, error: String(err?.message || err),
-          input_tokens: null, output_tokens: null, cache_read_tokens: null, cache_creation_tokens: null,
-          system_blocks: summary.system_blocks, message_count: summary.message_count, tool_count: summary.tool_count,
-          request_body_path: paths.reqRel, response_body_path: null,
-          request_body_bytes: reqGzBytes, response_body_bytes: null,
+        persistCapture({
+          requestId, startedAt, req, reqBody, summary,
+          isStreaming: summary.is_streaming, statusCode: 0, error: String(err?.message || err),
         })
       } catch {}
       return
@@ -263,20 +281,9 @@ const server = http.createServer(async (req, res) => {
     if (!upstream.body) {
       res.end()
       const summary = parseRequestSummary(reqBody)
-      const paths = bodyPathsFor(summary.session_id, requestId)
-      const reqGzBytes = reqBody.length > 0 ? gzipWrite(paths.reqAbs, reqBody) : 0
-      insertStmt.run({
-        request_id: requestId,
-        session_id: summary.session_id, account_uuid: summary.account_uuid, device_id: summary.device_id,
-        cc_version: summary.cc_version, cc_entrypoint: summary.cc_entrypoint, cc_config_hash: summary.cc_config_hash,
-        timestamp: startedAt, duration_ms: Date.now() - startedAt,
-        method: req.method, path: req.url,
-        model: summary.model, is_streaming: summary.is_streaming,
-        status_code: upstream.status, error: null,
-        input_tokens: null, output_tokens: null, cache_read_tokens: null, cache_creation_tokens: null,
-        system_blocks: summary.system_blocks, message_count: summary.message_count, tool_count: summary.tool_count,
-        request_body_path: paths.reqRel, response_body_path: null,
-        request_body_bytes: reqGzBytes, response_body_bytes: 0,
+      persistCapture({
+        requestId, startedAt, req, reqBody, summary,
+        isStreaming: summary.is_streaming, statusCode: upstream.status, resBody: Buffer.alloc(0),
       })
       enforceRetention()
       return
@@ -299,24 +306,10 @@ const server = http.createServer(async (req, res) => {
       const isStream = summary.is_streaming === 1 ||
         (upstream.headers.get('content-type') || '').includes('text/event-stream')
       const usage = isStream ? parseSseUsage(resBody) : parseNonStreamUsage(resBody)
-      const paths = bodyPathsFor(summary.session_id, requestId)
-      const reqGzBytes = reqBody.length > 0 ? gzipWrite(paths.reqAbs, reqBody) : 0
-      const resGzBytes = resBody.length > 0 ? gzipWrite(paths.resAbs, resBody) : 0
       try {
-        insertStmt.run({
-          request_id: requestId,
-          session_id: summary.session_id, account_uuid: summary.account_uuid, device_id: summary.device_id,
-          cc_version: summary.cc_version, cc_entrypoint: summary.cc_entrypoint, cc_config_hash: summary.cc_config_hash,
-          timestamp: startedAt, duration_ms: Date.now() - startedAt,
-          method: req.method, path: req.url,
-          model: summary.model, is_streaming: isStream ? 1 : 0,
-          status_code: upstream.status, error: null,
-          input_tokens: usage.input_tokens, output_tokens: usage.output_tokens,
-          cache_read_tokens: usage.cache_read_tokens, cache_creation_tokens: usage.cache_creation_tokens,
-          system_blocks: summary.system_blocks, message_count: summary.message_count, tool_count: summary.tool_count,
-          request_body_path: paths.reqRel,
-          response_body_path: resBody.length > 0 ? paths.resRel : null,
-          request_body_bytes: reqGzBytes, response_body_bytes: resGzBytes,
+        persistCapture({
+          requestId, startedAt, req, reqBody, summary,
+          isStreaming: isStream ? 1 : 0, statusCode: upstream.status, usage, resBody,
         })
         process.stderr.write(`[cc-lens-proxy] ${req.method} ${req.url} → ${upstream.status} (${Date.now() - startedAt}ms, session=${summary.session_id?.slice(0,8) ?? '—'})\n`)
       } catch (err) {

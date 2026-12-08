@@ -109,8 +109,8 @@ export async function searchToolCalls(
     for (const c of calls) {
       const inInput = matchesAll(c.text, words)
       const res = results.get(c.id)
-      const inResult = !inInput && withResults && !!res && matchesAll(res.text, words)
-      if (!inInput && !inResult) continue
+      const onlyInResult = !inInput && withResults && !!res && matchesAll(res.text, words)
+      if (!inInput && !onlyInResult) continue
       total++
       if (matches.length >= MAX_MATCHES) continue
       matches.push({
@@ -122,9 +122,9 @@ export async function searchToolCalls(
         tool: c.name,
         tool_use_id: c.id,
         turn_uuid: c.turn_uuid,
-        snippet: makeSnippet(inResult ? res!.text : c.text.slice(c.name.length + 1), words),
+        snippet: makeSnippet(onlyInResult ? res!.text : c.text.slice(c.name.length + 1), words),
         is_error: res?.is_error || undefined,
-        in_result: inResult || undefined,
+        in_result: onlyInResult || undefined,
       })
     }
   }

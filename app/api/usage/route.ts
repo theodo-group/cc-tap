@@ -6,16 +6,18 @@ import {
   computeWeeklyWindow,
   computePace,
   planFromOrgType,
-  PLAN_PRESETS,
+  ESTIMATED_PLAN_CAPS,
   SEVEN_DAYS_MS,
 } from '@/lib/usage-windows'
 
 export const dynamic = 'force-dynamic'
 
+const PINNED_WEEK_LOOKBACK_SLACK_MS = 36 * 60 * 60 * 1000
+
 export async function GET() {
   const now = Date.now()
   const [turns, config, account] = await Promise.all([
-    getRecentTurns(now - SEVEN_DAYS_MS - 36 * 60 * 60 * 1000),
+    getRecentTurns(now - SEVEN_DAYS_MS - PINNED_WEEK_LOOKBACK_SLACK_MS),
     readConfig(),
     readAccountInfo(),
   ])
@@ -24,7 +26,7 @@ export async function GET() {
   const plan = config.usage_plan ?? detectedPlan
   const planAutoDetected = !config.usage_plan
 
-  const preset = plan === 'custom' ? PLAN_PRESETS[detectedPlan] : PLAN_PRESETS[plan]
+  const preset = plan === 'custom' ? ESTIMATED_PLAN_CAPS[detectedPlan] : ESTIMATED_PLAN_CAPS[plan]
   const cap5h = config.usage_cap_5h_usd ?? preset.cap5hUSD
   const cap7d = config.usage_cap_7d_usd ?? preset.cap7dUSD
 
