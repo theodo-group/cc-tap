@@ -41,4 +41,12 @@ describe('parseSessionReplay compactions', () => {
     const replay = await parseSessionReplay(file, SESSION_ID)
     expect(replay.turns.map(t => t.uuid)).toEqual(['u1', 'u2'])
   })
+
+  it('keeps a compaction that ends the transcript, placed after the last turn', async () => {
+    const trailing = path.join(path.dirname(file), 'trailing.jsonl')
+    await fs.writeFile(trailing, lines.slice(0, 4).map(l => JSON.stringify(l)).join('\n'))
+    const replay = await parseSessionReplay(trailing, SESSION_ID)
+    expect(replay.turns).toHaveLength(1)
+    expect(replay.compactions).toEqual([expect.objectContaining({ turn_index: 1, summary: 'This session is being continued. Login fixed.' })])
+  })
 })

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useVirtualizer, useWindowVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
 import { UserTurnCard, AssistantTurnCard } from './turn-cards'
+import { CompactionCard } from './compaction-card'
 import { inWindow, type TimeWindow } from '@/lib/time-window'
 import type { CompactionEvent, ReplayTurn } from '@/types/claude'
 import type { TurnMatch } from '@/lib/replay-search'
@@ -92,6 +93,7 @@ function Rows<TScrollElement extends Element | Window>({
   useEffect(() => adjustScrollForItemsAbove(virtualizer), [virtualizer])
 
   const compactionByIndex = useMemo(() => new Map(compactions.map(c => [c.turn_index, c])), [compactions])
+  const trailingCompactions = useMemo(() => compactions.filter(c => c.turn_index >= turns.length), [compactions, turns.length])
   const assistantNumbers = useMemo(() => {
     const numbers = new Array<number>(turns.length)
     let n = 0
@@ -112,57 +114,60 @@ function Rows<TScrollElement extends Element | Window>({
   useEffect(() => { onRenderedChange?.(first, last) }, [first, last, onRenderedChange])
 
   return (
-    <div ref={takeList} className="relative" style={{ height: virtualizer.getTotalSize() }}>
-      {items.map(item => {
-        const i = item.index
-        const turn = turns[i]
-        const startsDiscarded = turn.discarded && !turns[i - 1]?.discarded
-        const isHit = hitUuids?.has(turn.uuid) ?? false
-        const isCurrent = turn.uuid === current?.uuid
-        const wrapClass = [
-          turn.discarded && 'opacity-50 saturate-50',
-          !inWindow(turn.timestamp, win ?? null) && 'opacity-40',
-          isHit && 'rounded-xl ring-1 ring-primary/40',
-          isHit && isCurrent && 'ring-2 ring-primary',
-        ].filter(Boolean).join(' ') || undefined
+    <>
+      <div ref={takeList} className="relative" style={{ height: virtualizer.getTotalSize() }}>
+        {items.map(item => {
+          const i = item.index
+          const turn = turns[i]
+          const startsDiscarded = turn.discarded && !turns[i - 1]?.discarded
+          const isHit = hitUuids?.has(turn.uuid) ?? false
+          const isCurrent = turn.uuid === current?.uuid
+          const wrapClass = [
+            turn.discarded && 'opacity-50 saturate-50',
+            !inWindow(turn.timestamp, win ?? null) && 'opacity-40',
+            isHit && 'rounded-xl ring-1 ring-primary/40',
+            isHit && isCurrent && 'ring-2 ring-primary',
+          ].filter(Boolean).join(' ') || undefined
 
-        return (
-          <div
-            key={item.key}
-            data-index={i}
-            ref={virtualizer.measureElement}
-            className="absolute inset-x-0 top-0"
-            style={{ transform: `translateY(${item.start - offset}px)` }}
-          >
-            <div data-turn={turn.uuid} className={wrapClass}>
-              {startsDiscarded && (
-                <div className="my-3 flex items-center gap-2 rounded-lg border border-purple-400/40 bg-purple-500/10 px-4 py-2 text-sm text-purple-300">
-                  <Undo2 className="h-4 w-4" />
-                  <span className="font-semibold">REWIND</span>
-                  <span className="text-purple-300/80">the turns below were discarded. Their tokens still count.</span>
-                </div>
-              )}
-              {turn.type === 'user' ? (
-                <UserTurnCard
-                  turn={turn}
-                  turnNumber={i + 1}
-                  compactionBefore={compactionByIndex.get(i)}
-                  toolResults={toolResults}
-                  match={isCurrent ? current?.match : undefined}
-                />
-              ) : (
-                <AssistantTurnCard
-                  turn={turn}
-                  turnNumber={assistantNumbers[i]}
-                  compactionBefore={compactionByIndex.get(i)}
-                  toolResults={toolResults}
-                  match={isCurrent ? current?.match : undefined}
-                />
-              )}
+          return (
+            <div
+              key={item.key}
+              data-index={i}
+              ref={virtualizer.measureElement}
+              className="absolute inset-x-0 top-0"
+              style={{ transform: `translateY(${item.start - offset}px)` }}
+            >
+              <div data-turn={turn.uuid} className={wrapClass}>
+                {startsDiscarded && (
+                  <div className="my-3 flex items-center gap-2 rounded-lg border border-purple-400/40 bg-purple-500/10 px-4 py-2 text-sm text-purple-300">
+                    <Undo2 className="h-4 w-4" />
+                    <span className="font-semibold">REWIND</span>
+                    <span className="text-purple-300/80">the turns below were discarded. Their tokens still count.</span>
+                  </div>
+                )}
+                {turn.type === 'user' ? (
+                  <UserTurnCard
+                    turn={turn}
+                    turnNumber={i + 1}
+                    compactionBefore={compactionByIndex.get(i)}
+                    toolResults={toolResults}
+                    match={isCurrent ? current?.match : undefined}
+                  />
+                ) : (
+                  <AssistantTurnCard
+                    turn={turn}
+                    turnNumber={assistantNumbers[i]}
+                    compactionBefore={compactionByIndex.get(i)}
+                    toolResults={toolResults}
+                    match={isCurrent ? current?.match : undefined}
+                  />
+                )}
+              </div>
             </div>
-          </div>
-        )
-      })}
-    </div>
+          )
+        })}
+      </div>
+      {trailingCompactions.map(c => <CompactionCard key={c.uuid} event={c} />)}
+    </>
   )
 }
