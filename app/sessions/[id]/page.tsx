@@ -118,7 +118,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
     return map
   }, [sessionReplay])
   const [listRoot, setListRoot] = useState<HTMLDivElement | null>(null)
-  const search = useReplaySearch(sessionReplay?.turns, toolResults, {
+  const search = useReplaySearch(sessionReplay?.turns, {
     names: REPLAY_HIGHLIGHTS,
     root: listRoot,
     enabled: tab === 'replay',

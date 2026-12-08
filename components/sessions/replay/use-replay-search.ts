@@ -68,7 +68,6 @@ export interface ReplaySearchState {
 
 export function useReplaySearch(
   turns: readonly ReplayTurn[] | undefined,
-  toolResults: Map<string, { content: string; is_error: boolean }>,
   { names, root, enabled = true }: ReplaySearchOptions,
 ): ReplaySearchState {
   const [open, setOpen] = useState(false)
