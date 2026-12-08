@@ -13,9 +13,9 @@ import { FILTER_COLORS } from '@/lib/tool-filters'
 import { formatTokens } from '@/lib/decode'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ORCHESTRATOR_KEY } from '@/components/sessions/agents/agent-flame-chart'
 import { Bot, Check, ChevronDown, ExternalLink, X } from 'lucide-react'
 
-const ORCHESTRATOR = '__orchestrator'
 const ORCHESTRATOR_COLOR = 'var(--viz-sky)'
 
 const fetcher = (url: string) =>
@@ -91,7 +91,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
 
   const series = useMemo(() => {
     const out: ContextSeries[] = [{
-      key: ORCHESTRATOR,
+      key: ORCHESTRATOR_KEY,
       label: 'Orchestrator',
       color: ORCHESTRATOR_COLOR,
       points: pointsInWindow(orchestratorPoints, win?.from, win?.to),
@@ -132,7 +132,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
   }, [series])
 
   const onPointClick = useCallback((seriesKey: string, point: { time: number }) => {
-    if (seriesKey === ORCHESTRATOR) onOpenOrchestratorAt(point.time)
+    if (seriesKey === ORCHESTRATOR_KEY) onOpenOrchestratorAt(point.time)
     else {
       const a = agentById.get(seriesKey)
       if (a) onOpenAgentAt(a, point.time)

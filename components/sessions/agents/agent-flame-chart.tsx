@@ -38,6 +38,7 @@ export const TICK_COLOR = '#e0824b'
 export const NUDGE_COLOR = '#a78bfa'
 export const BASE_COLOR = 'var(--muted)'
 export const WINDOW_COLOR = 'var(--primary)'
+export const ORCHESTRATOR_KEY = '__orchestrator'
 
 export const CONTEXT_EVENT_STYLE: Record<ContextEventType, { color: string; glyph: string; label: string }> = {
   compact: { color: '#f59e0b', glyph: '⚡', label: 'Compaction' },
@@ -146,7 +147,7 @@ export function buildRows(
     })
 
   rows.push({
-    key: '__orchestrator',
+    key: ORCHESTRATOR_KEY,
     label: 'Orchestrator',
     depth: 0,
     kind: 'orchestrator',
@@ -163,7 +164,7 @@ export function buildRows(
     startMs: start,
     endMs: end,
     dim: false,
-    marks: marksFor('__orchestrator', []),
+    marks: marksFor(ORCHESTRATOR_KEY, []),
   })
 
   const push = (a: AgentRun, depth: number) => {
@@ -582,7 +583,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
       ref={wrapperRef}
       data-flame-chart
       className="relative w-full select-none [&_.recharts-wrapper]:outline-none [&_.recharts-wrapper_*]:outline-none"
-      style={{ height }}
+      style={{ height, minWidth: MIN_WIDTH }}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onClickCapture={onClickCapture}
