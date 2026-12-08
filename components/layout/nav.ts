@@ -6,6 +6,8 @@ import {
 
 type NavEntry = { href: string; label: string; icon: React.ElementType }
 
+export const OVERVIEW: NavEntry = { href: '/', label: 'Overview', icon: LayoutDashboard }
+
 export const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
   {
     label: 'Sessions',
@@ -19,7 +21,6 @@ export const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
   {
     label: 'Stats',
     items: [
-      { href: '/',         label: 'Overview',  icon: LayoutDashboard },
       { href: '/costs',    label: 'Costs',     icon: DollarSign      },
       { href: '/usage',    label: 'Usage',     icon: Gauge           },
       { href: '/activity', label: 'Activity',  icon: Activity        },
@@ -47,4 +48,4 @@ export const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
   },
 ]
 
-export const NAV: NavEntry[] = NAV_GROUPS.flatMap(group => group.items)
+export const NAV: NavEntry[] = [OVERVIEW, ...NAV_GROUPS.flatMap(group => group.items)]
