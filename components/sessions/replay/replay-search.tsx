@@ -5,7 +5,6 @@ import { Search, ChevronUp, ChevronDown, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { ReplayHit } from '@/lib/replay-search'
-import { pluralize } from '@/lib/decode'
 
 interface Props {
   open: boolean
@@ -128,7 +127,7 @@ export function ReplaySearch({ open, onOpenChange, query, onQueryChange, caseSen
           ? ''
           : hits.length === 0
             ? 'No hits'
-            : `${current >= 0 ? current + 1 : 1}/${hits.length} ${pluralize(hits.length, 'turn')}`}
+            : `${current >= 0 ? current + 1 : 1}/${hits.length}`}
       </span>
       <Button
         variant="ghost" size="icon-sm"
