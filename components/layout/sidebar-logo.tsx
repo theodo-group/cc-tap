@@ -40,7 +40,7 @@ export function SidebarLogo() {
       onAnimationEnd={() => setWrapping(false)}
       className={cn(
         'relative inline-block rounded-md px-2.5 py-1.5 text-[12px] leading-snug tracking-[0.06em]',
-        'whitespace-nowrap select-none cursor-default',
+        'whitespace-nowrap select-none cursor-pointer',
         'text-[#9a3412]',
         'bg-linear-to-b from-[#f97316]/14 to-[#f97316]/6',
         'ring-1 ring-inset ring-[#f97316]/28',

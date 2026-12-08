@@ -51,10 +51,6 @@ Show what changed between two consecutive captured requests. The first use is fi
 
 Put two sessions side by side with cost, turns, context growth and tool mix. Use it to judge a model change, a `CLAUDE.md` edit or a new skill on the same task.
 
-### Group the navigation
-
-Sort the 18 sidebar entries into about four groups and put the session tools first.
-
 ### Guard against format changes
 
 Claude Code changes its transcript format without notice. Keep one fixture session per Claude Code version and parse them all in CI. Add a smoke test for each API route.

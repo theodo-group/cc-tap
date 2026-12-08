@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Moon, Sun, PanelLeftClose, PanelLeft } from 'lucide-react'
-import { NAV } from '@/components/layout/nav'
+import { NAV_GROUPS, OVERVIEW } from '@/components/layout/nav'
 import { useTheme } from '@/components/theme-provider'
 import { useSidebar } from '@/components/layout/sidebar-context'
 import { SidebarLogo } from '@/components/layout/sidebar-logo'
@@ -82,7 +82,17 @@ function SidebarContents({
         'flex h-16 shrink-0 items-center border-b border-sidebar-border',
         collapsed ? 'justify-center px-2' : 'justify-between px-4',
       )}>
-        {!collapsed && <SidebarLogo />}
+        {!collapsed && (
+          <Link
+            href="/"
+            aria-label="Overview"
+            aria-current={pathname === '/' ? 'page' : undefined}
+            onClick={onNavigate}
+            className="rounded-md"
+          >
+            <SidebarLogo />
+          </Link>
+        )}
         <button
           onClick={toggleCollapsed}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -94,18 +104,43 @@ function SidebarContents({
         </button>
       </div>
 
-      <nav className={cn('flex-1 py-4 space-y-0.5 overflow-y-auto', collapsed ? 'px-1' : 'px-3')}>
+      <nav className={cn('flex-1 overflow-y-auto py-3', collapsed ? 'px-1' : 'px-3')}>
         <TooltipProvider delayDuration={100}>
-          {NAV.map(({ href, label, icon }) => (
-            <div key={href} onClick={onNavigate}>
-              <NavItem
-                href={href}
-                label={label}
-                icon={icon}
-                active={pathname === href}
-                collapsed={collapsed}
-                fresh={href === '/wrapped' && wrappedUnseen}
-              />
+          {collapsed && (
+            <div className="mb-2 border-b border-sidebar-border pb-2">
+              <NavItem {...OVERVIEW} active={pathname === OVERVIEW.href} collapsed />
+            </div>
+          )}
+          {NAV_GROUPS.map((group, i) => (
+            <div
+              key={group.label}
+              role="group"
+              aria-label={group.label}
+              className={cn(
+                'space-y-0.5',
+                i > 0 && (collapsed ? 'mt-2 border-t border-sidebar-border pt-2' : 'mt-4'),
+              )}
+            >
+              {!collapsed && (
+                <div
+                  aria-hidden
+                  className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-sidebar-foreground/40"
+                >
+                  {group.label}
+                </div>
+              )}
+              {group.items.map(({ href, label, icon }) => (
+                <div key={href} onClick={onNavigate}>
+                  <NavItem
+                    href={href}
+                    label={label}
+                    icon={icon}
+                    active={pathname === href}
+                    collapsed={collapsed}
+                    fresh={href === '/wrapped' && wrappedUnseen}
+                  />
+                </div>
+              ))}
             </div>
           ))}
         </TooltipProvider>
@@ -128,7 +163,7 @@ function SidebarContents({
         <button
           onClick={e => toggleTheme({ x: e.clientX, y: e.clientY })}
           aria-label="Toggle theme"
-          className="p-1.5 rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
+          className="flex size-7 items-center justify-center rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
         >
           {!mounted ? (
             <span className="block w-4 h-4" aria-hidden />
