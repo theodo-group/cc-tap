@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { LayoutDashboard, FileText, FolderOpen, Layers, Brain } from 'lucide-react'
+import { FileText, FolderOpen, Layers, Brain } from 'lucide-react'
 import {
   CommandDialog,
   CommandEmpty,
@@ -13,25 +13,11 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '@/components/ui/command'
+import { NAV } from '@/components/layout/nav'
 import { apiFetch } from '@/lib/base-path'
 import { projectDisplayName, pluralize } from '@/lib/decode'
 import type { PlanFile, MemoryEntry } from '@/lib/claude-reader'
 import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
-
-const PAGES = [
-  { label: 'Overview',  href: '/'         },
-  { label: 'Projects',  href: '/projects'  },
-  { label: 'Sessions',  href: '/sessions'  },
-  { label: 'Costs',     href: '/costs'     },
-  { label: 'Tools',     href: '/tools'     },
-  { label: 'Activity',  href: '/activity'  },
-  { label: 'History',   href: '/history'   },
-  { label: 'Workspace', href: '/workspace' },
-  { label: 'Plans',     href: '/plans'     },
-  { label: 'Memory',    href: '/memory'    },
-  { label: 'Settings',  href: '/settings'  },
-  { label: 'Export',    href: '/export'    },
-]
 
 export function GlobalSearch() {
   const [open, setOpen] = useState(false)
@@ -87,10 +73,10 @@ export function GlobalSearch() {
         <CommandEmpty>No results found.</CommandEmpty>
 
         <CommandGroup heading="Pages">
-          {PAGES.map(p => (
-            <CommandItem key={p.href} value={p.label} onSelect={() => navigate(p.href)}>
-              <LayoutDashboard className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-              {p.label}
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <CommandItem key={href} value={label} onSelect={() => navigate(href)}>
+              <Icon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              {label}
               <CommandShortcut>page</CommandShortcut>
             </CommandItem>
           ))}
@@ -178,7 +164,7 @@ export function GlobalSearch() {
         )}
       </CommandList>
 
-      <div className="border-t border-border px-3 py-2 flex items-center gap-4 text-[10px] text-muted-foreground/40 font-mono">
+      <div className="border-t border-border px-3 py-2 flex items-center gap-4 text-[10px] text-muted-foreground font-mono">
         <span>↑↓ navigate</span>
         <span>↵ open</span>
         <span>esc close</span>

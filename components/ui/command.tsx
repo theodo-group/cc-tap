@@ -121,8 +121,7 @@ function CommandItem({
       className={cn(
         "relative flex cursor-pointer gap-2 select-none items-center rounded-sm px-2 py-2 text-sm outline-none font-mono",
         "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
-        "data-[selected=true]:bg-muted data-[selected=true]:text-foreground",
-        "hover:bg-muted/60",
+        "data-[selected=true]:bg-primary/15 data-[selected=true]:text-foreground data-[selected=true]:shadow-[inset_2px_0_0_var(--primary)]",
         className
       )}
       {...props}
@@ -137,7 +136,7 @@ function CommandShortcut({
   return (
     <span
       className={cn(
-        "ml-auto text-[10px] tracking-widest text-muted-foreground/40 font-mono uppercase",
+        "ml-auto text-[10px] tracking-widest text-muted-foreground font-mono uppercase",
         className
       )}
       {...props}
