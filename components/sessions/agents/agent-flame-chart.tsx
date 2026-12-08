@@ -173,7 +173,7 @@ export function buildRows(
     const kids = children.get(a.id) ?? []
     rows.push({
       key: a.id,
-      label: workflowAgentLabel(a.workflow_id ? runById.get(a.workflow_id) : undefined, a),
+      label: workflowAgentLabel(a.workflow ? runById.get(a.workflow.id) : undefined, a),
       depth,
       kind: 'agent',
       agent: a,
@@ -223,7 +223,7 @@ export function buildRows(
   }
 
   const top: Array<{ start: string; agent?: AgentRun; run?: WorkflowRun }> = [
-    ...timeline.agents.filter(a => !a.parent_id && !(a.workflow_id && runById.has(a.workflow_id))).map(a => ({ start: a.start, agent: a })),
+    ...timeline.agents.filter(a => !a.parent_id && !(a.workflow && runById.has(a.workflow.id))).map(a => ({ start: a.start, agent: a })),
     ...runs.map(w => ({ start: w.start, run: w })),
   ].sort((a, b) => a.start.localeCompare(b.start))
   for (const t of top) {
@@ -257,7 +257,7 @@ function makeRowShape(cb: ShapeCallbacks) {
     const tickColor = payload.kind === 'agent' ? NUDGE_COLOR : TICK_COLOR
     const running = payload.kind === 'workflow' ? payload.workflow?.status === 'running' : payload.agent?.outcome === 'running'
     const isGroup = payload.kind !== 'agent'
-    const blocked = payload.agent?.workflow_state === 'blocked'
+    const blocked = payload.agent?.workflow?.state === 'blocked'
 
     const band = background ?? { x, y, width, height }
     const enter = () => cb.onHover(payload)
@@ -413,14 +413,14 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           <span>{a.turns} turns</span>
           {a.continued_at.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.continued_at.length} message{a.continued_at.length > 1 ? 's' : ''} from launcher</span>}
           {a.children_count > 0 && <span>{a.children_count} sub-agents</span>}
-          {a.workflow_phase && <span>P{a.workflow_phase_index ?? '?'} {a.workflow_phase}</span>}
-          {a.workflow_state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow_state] }}>{WORKFLOW_STATE_LABEL[a.workflow_state]}</span>}
-          {(a.workflow_attempt ?? 1) > 1 && <span>attempt {a.workflow_attempt}</span>}
-          {a.workflow_tool_calls != null && <span>{a.workflow_tool_calls} tool calls</span>}
+          {a.workflow?.phase && <span>P{a.workflow?.phase_number ?? '?'} {a.workflow?.phase}</span>}
+          {a.workflow?.state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow?.state] }}>{WORKFLOW_STATE_LABEL[a.workflow?.state]}</span>}
+          {(a.workflow?.attempt ?? 1) > 1 && <span>attempt {a.workflow?.attempt}</span>}
+          {a.workflow?.tool_calls != null && <span>{a.workflow?.tool_calls} tool calls</span>}
           {a.has_transcript === false && <span className="italic">No transcript (never started)</span>}
         </div>
       )}
-      {a?.workflow_error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(a.workflow_error)}</div>}
+      {a?.workflow?.error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(a.workflow?.error)}</div>}
       {w && (
         <div className="mt-1 flex flex-wrap gap-x-3 text-muted-foreground">
           <span style={{ color: row.color }}>{w.status}</span>
@@ -437,7 +437,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
         </div>
       )}
       {w && w.phases.length > 0 && (
-        <div className="mt-1 text-muted-foreground">{snippet(w.phases.map(p => `P${p.index} ${p.title}`).join(' · '), 160)}</div>
+        <div className="mt-1 text-muted-foreground">{snippet(w.phases.map(p => `P${p.number} ${p.title}`).join(' · '), 160)}</div>
       )}
       {w?.error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(w.error)}</div>}
       {!a && !w && (

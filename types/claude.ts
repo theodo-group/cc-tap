@@ -505,24 +505,28 @@ export interface AgentRun {
   launch_tool_use_id?: string
   launch_turn_uuid?: string
   children_count: number
-  workflow_id?: string
-  workflow_index?: number
-  workflow_phase?: string
-  workflow_phase_index?: number
-  workflow_state?: WorkflowAgentState
-  workflow_error?: string
-  workflow_attempt?: number
-  workflow_attempt_reason?: string
-  workflow_tool_calls?: number
-  workflow_result_preview?: string
+  workflow?: AgentWorkflowMembership
   queued_at?: string
   has_transcript?: boolean
+}
+
+export interface AgentWorkflowMembership {
+  id: string
+  index?: number
+  phase?: string
+  phase_number?: number
+  state?: WorkflowAgentState
+  error?: string
+  attempt?: number
+  attempt_reason?: string
+  tool_calls?: number
+  result_preview?: string
 }
 
 export type WorkflowAgentState = 'done' | 'error' | 'blocked' | 'cached' | 'running' | 'queued'
 
 export interface WorkflowPhase {
-  index: number
+  number: number
   title: string
   detail?: string
 }

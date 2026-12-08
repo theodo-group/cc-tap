@@ -60,8 +60,8 @@ describe('workflow run helpers', () => {
     expect(recordPhases({
       phases: [{ title: 'B', detail: 'second' }, { title: 'A', detail: 'first' }],
       workflowProgress: [{ type: 'workflow_phase', index: 2, title: 'B' }, { type: 'workflow_phase', index: 1, title: 'A' }],
-    })).toEqual([{ index: 1, title: 'A', detail: 'first' }, { index: 2, title: 'B', detail: 'second' }])
-    expect(recordPhases({ phases: [{ title: 'Only' }] })).toEqual([{ index: 1, title: 'Only' }])
+    })).toEqual([{ number: 1, title: 'A', detail: 'first' }, { number: 2, title: 'B', detail: 'second' }])
+    expect(recordPhases({ phases: [{ title: 'Only' }] })).toEqual([{ number: 1, title: 'Only' }])
     expect(recordPhases(undefined)).toEqual([])
   })
 

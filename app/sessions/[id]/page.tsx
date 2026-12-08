@@ -60,7 +60,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
   }, [])
 
   const agentCount = timeline
-    ? timeline.agents.filter(a => !a.parent_id && !a.workflow_id && intersectsWindow(a.start, a.end, win)).length
+    ? timeline.agents.filter(a => !a.parent_id && !a.workflow && intersectsWindow(a.start, a.end, win)).length
       + (timeline.workflows ?? []).filter(w => intersectsWindow(w.start, w.end, win)).length
     : 0
 
@@ -450,7 +450,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
         agent={selectedAgent}
         scrollToMs={selectedAt}
         parent={selectedAgent?.parent_id ? agentsById.get(selectedAgent.parent_id) : undefined}
-        workflow={selectedAgent?.workflow_id ? runById.get(selectedAgent.workflow_id) : undefined}
+        workflow={selectedAgent?.workflow ? runById.get(selectedAgent.workflow.id) : undefined}
         onClose={() => setSelectedAgent(null)}
         onJumpToTurn={uuid => { setSelectedAgent(null); jumpToTurn(uuid) }}
         onOpenWorkflow={onSelectWorkflow}

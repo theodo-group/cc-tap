@@ -140,9 +140,9 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
   }, [filters, searches, win])
 
   const stats = useMemo(() => {
-    const plain = visibleAgents.filter(a => !a.workflow_id)
+    const plain = visibleAgents.filter(a => !a.workflow)
     const top = plain.filter(a => !a.parent_id)
-    const wfAgents = visibleAgents.filter(a => a.workflow_id)
+    const wfAgents = visibleAgents.filter(a => a.workflow)
     const visibleRuns = runs.filter(w => intersectsWindow(w.start, w.end, win))
     const cost = visibleAgents.reduce((s, a) => s + a.estimated_cost, 0)
     const blocked = wfAgents.filter(isBlocked).length
