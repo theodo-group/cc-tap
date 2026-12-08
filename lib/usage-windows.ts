@@ -27,16 +27,18 @@ export interface PlanPreset {
   cap7dUSD: number
 }
 
-export const PLAN_PRESETS: Record<Exclude<UsagePlan, 'custom'>, PlanPreset> = {
+export const ESTIMATED_PLAN_CAPS: Record<Exclude<UsagePlan, 'custom'>, PlanPreset> = {
   pro:    { id: 'pro',    label: 'Pro',     cap5hUSD: 70,   cap7dUSD: 1500 },
   max5x:  { id: 'max5x',  label: 'Max 5×',  cap5hUSD: 350,  cap7dUSD: 7500 },
   max20x: { id: 'max20x', label: 'Max 20×', cap5hUSD: 1400, cap7dUSD: 30000 },
 }
 
+const MAX_TIER_WHEN_UNKNOWN = 'max5x'
+
 export function planFromOrgType(orgType?: string): Exclude<UsagePlan, 'custom'> {
   if (!orgType) return 'pro'
   const t = orgType.toLowerCase()
-  if (t.includes('max')) return 'max5x'
+  if (t.includes('max')) return MAX_TIER_WHEN_UNKNOWN
   return 'pro'
 }
 
@@ -72,6 +74,12 @@ export function computeFiveHourBlock(turns: UsageTurn[], nowMs: number, capUSD: 
   return { costUSD, totalTokens, turnCount, startMs: blockStart, resetMs, capUSD, fraction: fraction(costUSD, capUSD) }
 }
 
+function nextWeeklyReset(anchorMs: number, nowMs: number): number {
+  const periods = Math.ceil((nowMs - anchorMs) / SEVEN_DAYS_MS)
+  const resetMs = anchorMs + Math.max(periods, 0) * SEVEN_DAYS_MS
+  return resetMs <= nowMs ? resetMs + SEVEN_DAYS_MS : resetMs
+}
+
 export function computeWeeklyWindow(
   turns: UsageTurn[],
   nowMs: number,
@@ -83,9 +91,7 @@ export function computeWeeklyWindow(
 
   const anchor = weeklyResetIso ? Date.parse(weeklyResetIso) : NaN
   if (!isNaN(anchor)) {
-    const periods = Math.ceil((nowMs - anchor) / SEVEN_DAYS_MS)
-    resetMs = anchor + Math.max(periods, 0) * SEVEN_DAYS_MS
-    if (resetMs <= nowMs) resetMs += SEVEN_DAYS_MS
+    resetMs = nextWeeklyReset(anchor, nowMs)
     periodStart = resetMs - SEVEN_DAYS_MS
   } else {
     periodStart = nowMs - SEVEN_DAYS_MS

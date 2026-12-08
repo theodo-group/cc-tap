@@ -13,7 +13,7 @@ import {
   getPricing,
   hasKnownPricing,
   pricedAs,
-  unpricedModels,
+  fallbackPricedModels,
   FALLBACK_MODEL,
   estimateCostFromUsage,
   estimateTotalCostFromModel,
@@ -85,14 +85,14 @@ describe('hasKnownPricing', () => {
   })
 })
 
-describe('unpricedModels', () => {
+describe('fallbackPricedModels', () => {
   it('lists only the models charged at another entry, skipping <synthetic>', () => {
     const u = { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 }
-    expect(unpricedModels({ 'claude-opus-5-5': u, 'claude-opus-5-9': u, 'claude-sonnet-6': u, '<synthetic>': u })).toEqual([
+    expect(fallbackPricedModels({ 'claude-opus-5-5': u, 'claude-opus-5-9': u, 'claude-sonnet-6': u, '<synthetic>': u })).toEqual([
       { model: 'claude-opus-5-9', priced_as: 'claude-opus-5' },
       { model: 'claude-sonnet-6', priced_as: FALLBACK_MODEL },
     ])
-    expect(unpricedModels(undefined)).toEqual([])
+    expect(fallbackPricedModels(undefined)).toEqual([])
   })
 })
 

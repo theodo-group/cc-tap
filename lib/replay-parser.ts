@@ -9,8 +9,12 @@ import type {
 import { requestCost } from '@/lib/pricing'
 import { readJSONLLines } from '@/lib/jsonl'
 import { findRewinds } from '@/lib/agent-timeline'
-import { responseKey, responsesOf } from '@/lib/response-usage'
+import { responseUsageByLastLine } from '@/lib/response-usage'
 import type { TranscriptLine } from '@/lib/transcript-line'
+
+function latestAiTitle(lines: TranscriptLine[]): string | undefined {
+  return lines.findLast(l => l.type === 'ai-title' && l.aiTitle)?.aiTitle
+}
 
 export async function parseSessionReplay(
   jsonlPath: string,
@@ -24,11 +28,10 @@ export async function parseSessionReplay(
   const summaries: SummaryEvent[] = []
 
   let slug: string | undefined
-  let aiTitle: string | undefined
   let version: string | undefined
   let gitBranch: string | undefined
   let totalCost = 0
-  const responses = responsesOf(lines)
+  const usageByLine = responseUsageByLastLine(lines)
 
   const turnDurations: Map<string, number> = new Map()
   for (const l of lines) {
@@ -36,7 +39,6 @@ export async function parseSessionReplay(
       turnDurations.set(l.parentUuid, l.durationMs ?? 0)
     }
     if (!slug && l.slug)       slug = l.slug
-    if (l.type === 'ai-title' && l.aiTitle) aiTitle = l.aiTitle
     if (!version && l.version) version = l.version
     if (!gitBranch && l.gitBranch && l.gitBranch !== 'HEAD') gitBranch = l.gitBranch
   }
@@ -106,10 +108,7 @@ export async function parseSessionReplay(
 
     if (l.type === 'assistant') {
       const msg = l.message ?? {}
-      const key = responseKey(l)
-      const usage = (key === null
-        ? msg.usage
-        : responses.last.get(key) === lineIndex ? responses.usage.get(key) : undefined) as TurnUsage | undefined
+      const usage = usageByLine.get(lineIndex) as TurnUsage | undefined
       const model = msg.model as string | undefined
       const content = msg.content ?? []
 
@@ -167,5 +166,5 @@ export async function parseSessionReplay(
     for (const t of turns) if (discarded.has(t.uuid)) t.discarded = true
   }
 
-  return { session_id: sessionId, slug, ai_title: aiTitle, version, git_branch: gitBranch, turns, compactions, summaries, total_cost: totalCost }
+  return { session_id: sessionId, slug, ai_title: latestAiTitle(lines), version, git_branch: gitBranch, turns, compactions, summaries, total_cost: totalCost }
 }

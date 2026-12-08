@@ -1,10 +1,11 @@
 'use client'
 
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { ToolCallBadge } from './tool-call-badge'
 import { CompactionCard } from './compaction-card'
 import { AssistantMarkdown } from './assistant-markdown'
 import { UserToolResult } from './user-tool-result'
+import { useSearchDisclosure } from './use-search-disclosure'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import type { ReplayTurn, CompactionEvent } from '@/types/claude'
@@ -100,11 +101,9 @@ function UserTurnCardView({ turn, compactionBefore, match }: TurnCardProps) {
 }
 
 function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCardProps) {
-  const [thinkingOpen, setThinkingOpen] = useState<boolean | null>(null)
-  const [expanded, setExpanded] = useState<boolean | null>(null)
   const inThinking = match?.thinking ?? false
-  const isThinkingOpen = thinkingOpen ?? inThinking
-  const isExpanded = expanded ?? (match?.text ?? false)
+  const { open: isThinkingOpen, toggle: toggleThinking } = useSearchDisclosure(inThinking)
+  const { open: isExpanded, toggle: toggleExpanded } = useSearchDisclosure(match?.text ?? false)
 
   const modelShort = (turn.model && modelLabel(turn.model)) ?? turn.model ?? 'Claude'
 
@@ -140,7 +139,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             variant="ghost"
             size="sm"
             className="h-auto gap-1.5 px-2 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-500/10 hover:text-indigo-900 dark:text-indigo-400/90 dark:hover:text-indigo-300"
-            onClick={() => setThinkingOpen(!isThinkingOpen)}
+            onClick={toggleThinking}
           >
             <Brain className="h-3.5 w-3.5 shrink-0" />
             Extended thinking
@@ -198,7 +197,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
                 variant="ghost"
                 size="sm"
                 className="mt-2 h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => setExpanded(!isExpanded)}
+                onClick={toggleExpanded}
               >
                 {isExpanded ? (
                   <>

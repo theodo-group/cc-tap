@@ -15,12 +15,12 @@ const PORT = Number(process.env.SMOKE_PORT) || 4319
 const TIMEOUT_MS = 60_000
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tap-smoke-'))
 const home = path.join(work, 'home')
-const stubs = path.join(work, 'stubs')
+const browserOpenerStubs = path.join(work, 'stubs')
 fs.mkdirSync(home)
-fs.mkdirSync(stubs)
+fs.mkdirSync(browserOpenerStubs)
 
 for (const name of ['open', 'xdg-open']) {
-  fs.writeFileSync(path.join(stubs, name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+  fs.writeFileSync(path.join(browserOpenerStubs, name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
 }
 
 const install = spawnSync('npm', ['install', '--no-audit', '--no-fund', '--silent', tarball], {
@@ -33,7 +33,7 @@ const env = {
   ...process.env,
   HOME: home,
   USERPROFILE: home,
-  PATH: `${stubs}${path.delimiter}${process.env.PATH}`,
+  PATH: `${browserOpenerStubs}${path.delimiter}${process.env.PATH}`,
 }
 delete env.CLAUDE_CONFIG_DIR
 delete env.CC_TAP_BASE_PATH

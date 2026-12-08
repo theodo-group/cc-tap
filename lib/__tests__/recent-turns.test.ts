@@ -68,4 +68,14 @@ describe('getRecentTurns', () => {
       Date.parse('2026-06-01T10:05:00.000Z'),
     ])
   })
+
+  it('applies each call\'s window even when the file is cached from a wider one', async () => {
+    const since = Date.parse('2026-06-01T10:04:00.000Z')
+    await reader.getRecentTurns(0)
+    expect((await reader.getRecentTurns(since)).map(t => t.ts)).toEqual([
+      Date.parse('2026-06-01T10:04:59.000Z'),
+      Date.parse('2026-06-01T10:05:00.000Z'),
+    ])
+    expect(await reader.getRecentTurns(0)).toHaveLength(4)
+  })
 })

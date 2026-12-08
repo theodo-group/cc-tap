@@ -194,7 +194,6 @@ class WrappedSound {
   private echoBus: GainNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private mutedValue: boolean | null = null
-  private lastPlayed = new Map<string, number>()
 
   private wantMusic = false
   private musicTimer: ReturnType<typeof setInterval> | null = null
@@ -377,10 +376,6 @@ class WrappedSound {
     const ctx = this.ctx
     const bus = this.sfxBus
     if (!ctx || !bus || ctx.state !== 'running') return
-    const key = `${name}:${n}`
-    const last = this.lastPlayed.get(key) ?? -1
-    if (ctx.currentTime - last < 0.03) return
-    this.lastPlayed.set(key, ctx.currentTime)
 
     switch (name) {
       case 'whoosh':

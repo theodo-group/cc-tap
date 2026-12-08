@@ -8,7 +8,18 @@ function coarsenTimestamp(ts: string | undefined): string | undefined {
   return `${ts.slice(0, 13)}:00:00.000Z`
 }
 
-export function redactSession(session: SessionMeta, level: RedactionLevel): SessionMeta {
+export type RedactedSession = Pick<SessionMeta,
+  | 'session_id' | 'project_path' | 'start_time' | 'last_activity' | 'duration_minutes'
+  | 'user_message_count' | 'assistant_message_count' | 'tool_counts' | 'languages'
+  | 'git_commits' | 'git_pushes' | 'input_tokens' | 'output_tokens'
+  | 'cache_creation_input_tokens' | 'cache_read_input_tokens' | 'first_prompt'
+  | 'user_interruptions' | 'user_response_times' | 'tool_errors' | 'tool_error_categories'
+  | 'uses_task_agent' | 'uses_mcp' | 'uses_web_search' | 'uses_web_fetch'
+  | 'lines_added' | 'lines_removed' | 'files_modified' | 'message_hours'
+  | 'user_message_timestamps' | 'model_usage'
+>
+
+export function redactSession(session: SessionMeta, level: RedactionLevel): RedactedSession {
   return {
     session_id: session.session_id,
     project_path: projectDisplayName(session.project_path),
@@ -43,6 +54,6 @@ export function redactSession(session: SessionMeta, level: RedactionLevel): Sess
   }
 }
 
-export function redactSessions(sessions: SessionMeta[], level: RedactionLevel): SessionMeta[] {
+export function redactSessions(sessions: SessionMeta[], level: RedactionLevel): RedactedSession[] {
   return sessions.map(s => redactSession(s, level))
 }

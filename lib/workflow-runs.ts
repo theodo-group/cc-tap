@@ -18,7 +18,7 @@ export interface WorkflowProgressAgent {
   agentId?: string
   agentType?: string
   model?: string
-  state?: string
+  state?: 'start' | 'progress' | 'done' | 'error'
   startedAt?: number
   queuedAt?: number
   lastProgressAt?: number
@@ -39,7 +39,7 @@ export interface WorkflowProgressAgent {
 
 export type WorkflowProgressEntry = WorkflowProgressAgent | WorkflowProgressPhase | { type: string }
 
-export interface WorkflowRecord {
+interface WorkflowRecordFile {
   runId?: string
   timestamp?: string
   taskId?: string
@@ -53,13 +53,22 @@ export interface WorkflowRecord {
   error?: string
   summary?: string
   workflowName?: string
-  status?: string
+  status?: 'completed' | 'failed' | 'killed'
   startTime?: number
   phases?: Array<{ title: string; detail?: string }>
   defaultModel?: string
   workflowProgress?: WorkflowProgressEntry[]
   totalTokens?: number
   totalToolCalls?: number
+}
+
+export type WorkflowRecord = Omit<WorkflowRecordFile, 'timestamp' | 'startTime'> & {
+  endedAt?: string
+  startedOrResumedAtMs?: number
+}
+
+function fromRecordFile({ timestamp, startTime, ...rest }: WorkflowRecordFile): WorkflowRecord {
+  return { ...rest, endedAt: timestamp, startedOrResumedAtMs: startTime }
 }
 
 export type WorkflowRecordSummary = Omit<WorkflowRecord, 'script' | 'result' | 'args' | 'logs'>
@@ -84,7 +93,7 @@ export interface JournalFacts {
 export async function readWorkflowRecord(recordPath: string): Promise<WorkflowRecord | null> {
   try {
     const parsed = JSON.parse(await readFile(recordPath, 'utf-8'))
-    return parsed && typeof parsed === 'object' ? parsed as WorkflowRecord : null
+    return parsed && typeof parsed === 'object' ? fromRecordFile(parsed as WorkflowRecordFile) : null
   } catch { return null }
 }
 
@@ -124,11 +133,11 @@ export function recordPhases(r?: WorkflowRecordSummary): WorkflowPhase[] {
   const fromProgress = (r.workflowProgress ?? [])
     .filter((e): e is WorkflowProgressPhase => e.type === 'workflow_phase' && typeof (e as WorkflowProgressPhase).index === 'number')
   const out: WorkflowPhase[] = fromProgress.length > 0
-    ? fromProgress.map(p => ({ index: p.index, title: p.title, detail: declared.find(d => d.title === p.title)?.detail }))
-    : declared.map((d, i) => ({ index: i + 1, title: d.title, detail: d.detail }))
+    ? fromProgress.map(p => ({ number: p.index, title: p.title, detail: declared.find(d => d.title === p.title)?.detail }))
+    : declared.map((d, i) => ({ number: i + 1, title: d.title, detail: d.detail }))
   return out
-    .map(p => (p.detail === undefined ? { index: p.index, title: p.title } : p))
-    .sort((a, b) => a.index - b.index)
+    .map(p => (p.detail === undefined ? { number: p.number, title: p.title } : p))
+    .sort((a, b) => a.number - b.number)
 }
 
 export function normalizeAgentState(p: WorkflowProgressAgent): WorkflowAgentState {
@@ -182,8 +191,4 @@ export function capJson(value: unknown, maxChars: number): CappedText | undefine
   if (value === undefined) return undefined
   const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2) ?? String(value)
   return capText(text, maxChars)
-}
-
-export function stripModelSuffix(model?: string): string | undefined {
-  return model?.replace(/\[[^\]]*\]$/, '') || undefined
 }

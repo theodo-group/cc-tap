@@ -51,9 +51,9 @@ export interface TranscriptScan {
   ledger: TurnLedger
   model?: string
   launches: Map<string, LaunchInfo>
-  nudges: Map<string, string[]>
+  sendMessageTimesByTarget: Map<string, string[]>
   notifications: Notification[]
-  stops: Set<string>
+  stoppedTaskIds: Set<string>
   busy: TimeSegment[]
   prompts: PromptTick[]
   workflowLaunches: Map<string, WorkflowLaunchInfo>
@@ -87,6 +87,12 @@ const AssistantPricing = z.object({
   }).passthrough().optional(),
 })
 
+const INLINE_SCRIPT_NAME_RE = /\bname\s*:\s*(['"`])([^'"`\n]+)\1/
+
+function inlineScriptName(script: string): string | undefined {
+  return INLINE_SCRIPT_NAME_RE.exec(script)?.[2]
+}
+
 const NOTIFICATION_RE = /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>/g
 
 export function parseNotifications(text: string, timestamp: string): Notification[] {
@@ -97,7 +103,7 @@ export function parseNotifications(text: string, timestamp: string): Notificatio
   return out
 }
 
-export function isHumanPrompt(l: TranscriptLine): string | null {
+export function humanPromptText(l: TranscriptLine): string | null {
   if (l.type !== 'user') return null
   if (l.isMeta === true) return null
   if (l.origin?.kind === 'task-notification') return null
@@ -139,9 +145,9 @@ export function scanTranscript(lines: TranscriptLine[]): TranscriptScan {
     unattributedUsage: emptyUsage(),
     ledger: new LedgerBuilder().build(),
     launches: new Map(),
-    nudges: new Map(),
+    sendMessageTimesByTarget: new Map(),
     notifications: [],
-    stops: new Set(),
+    stoppedTaskIds: new Set(),
     busy: [],
     prompts: [],
     workflowLaunches: new Map(),
@@ -172,7 +178,7 @@ export function scanTranscript(lines: TranscriptLine[]): TranscriptScan {
       if (text.includes('<task-notification>') && ts) {
         scan.notifications.push(...parseNotifications(text, ts))
       }
-      const human = isHumanPrompt(l)
+      const human = humanPromptText(l)
       if (human && ts) scan.prompts.push({ timestamp: ts, text: human.slice(0, 160) })
       if (Array.isArray(content)) {
         const results = content.filter((c): c is ContentBlock & { tool_use_id: string } => c?.type === 'tool_result' && typeof c.tool_use_id === 'string')
@@ -222,13 +228,13 @@ export function scanTranscript(lines: TranscriptLine[]): TranscriptScan {
             prompt: input.prompt,
           })
         } else if (c.name === 'SendMessage' && typeof input.to === 'string' && ts) {
-          const list = scan.nudges.get(input.to) ?? []
+          const list = scan.sendMessageTimesByTarget.get(input.to) ?? []
           list.push(ts)
-          scan.nudges.set(input.to, list)
+          scan.sendMessageTimesByTarget.set(input.to, list)
         } else if (c.name === 'TaskStop' && typeof input.task_id === 'string') {
-          scan.stops.add(input.task_id)
+          scan.stoppedTaskIds.add(input.task_id)
         } else if (c.name === 'Workflow') {
-          const metaName = typeof input.script === 'string' ? /\bname\s*:\s*(['"`])([^'"`\n]+)\1/.exec(input.script)?.[2] : undefined
+          const metaName = typeof input.script === 'string' ? inlineScriptName(input.script) : undefined
           scan.workflowLaunches.set(c.id, {
             timestamp: ts ?? '',
             assistant_uuid: l.uuid ?? '',

@@ -10,6 +10,8 @@ import { ChevronDown, ClipboardList } from 'lucide-react'
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
+const PREVIEW_LINES = 12
+
 interface PlanFile {
   name: string
   content: string
@@ -155,8 +157,8 @@ function PlanCard({ plan }: { plan: PlanFile }) {
   const title = extractTitle(plan.content)
   const words = wordCount(plan.content)
 
-  const previewContent = plan.content.split('\n').slice(0, 12).join('\n')
-  const hasMore = plan.content.split('\n').length > 12
+  const previewContent = plan.content.split('\n').slice(0, PREVIEW_LINES).join('\n')
+  const hasMore = plan.content.split('\n').length > PREVIEW_LINES
 
   return (
     <div

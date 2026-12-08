@@ -38,7 +38,7 @@ describe('buildContextSeries', () => {
   })
 
   it('numbers a point by its place among the assistant turns, as the Replay does', () => {
-    expect(buildContextSeries(turns, T).map(p => p.turn)).toEqual([1, 2])
+    expect(buildContextSeries(turns, T).map(p => p.assistantOrdinal)).toEqual([1, 2])
   })
 
   it('counts an assistant turn it does not plot, so the numbers stay in step', () => {
@@ -48,7 +48,7 @@ describe('buildContextSeries', () => {
       turn({ timestamp: '2026-09-10T10:00:10.000Z', type: 'user' }),
       turn({ timestamp: '2026-09-10T10:00:20.000Z', model: 'claude-opus-5', usage: usage(0, 20) }),
     ], T)
-    expect(withGap.map(p => p.turn)).toEqual([1, 3])
+    expect(withGap.map(p => p.assistantOrdinal)).toEqual([1, 3])
   })
 
   it('measures the percentage against the model of that turn', () => {
@@ -116,7 +116,7 @@ describe('buildContextMarks', () => {
       turn({ timestamp: '2026-09-10T10:00:02.000Z', type: 'user' }),
       turn({ timestamp: '2026-09-10T10:00:03.000Z', model: 'claude-opus-5', usage: usage(0, 2) }),
     ]
-    expect(buildContextMarks([compactionAt(3)], list)[0].turn).toBe(1.5)
+    expect(buildContextMarks([compactionAt(3)], list)[0].assistantOrdinal).toBe(1.5)
   })
 })
 
@@ -133,7 +133,7 @@ describe('pointsInWindow', () => {
 
   it('keeps the points inside, ends included', () => {
     const kept = pointsInWindow(points, Date.parse('2026-09-10T10:00:00.000Z'), Date.parse('2026-09-10T11:00:00.000Z'))
-    expect(kept.map(p => p.turn)).toEqual([1, 2])
+    expect(kept.map(p => p.assistantOrdinal)).toEqual([1, 2])
   })
 })
 
@@ -151,7 +151,7 @@ describe('deltaPoints', () => {
   it('leaves out the first point, which has nothing to compare against', () => {
     const d = deltaPoints(points)
     expect(d).toHaveLength(points.length - 1)
-    expect(d[0].turn).toBe(points[1].turn)
+    expect(d[0].assistantOrdinal).toBe(points[1].assistantOrdinal)
   })
 
   it('keeps the rest of the point untouched', () => {
@@ -176,7 +176,7 @@ describe('synthetic turns', () => {
   })
 
   it('keeps the real turns numbered as the Replay numbers them', () => {
-    expect(buildContextSeries(turns, T).map(p => p.turn)).toEqual([1, 3])
+    expect(buildContextSeries(turns, T).map(p => p.assistantOrdinal)).toEqual([1, 3])
   })
 
   it('bridges the gap in a diff, so no false drop and rise appear', () => {

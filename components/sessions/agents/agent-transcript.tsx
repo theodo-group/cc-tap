@@ -106,9 +106,9 @@ export function AgentTranscript({ sessionId, agentId, scrollToMs }: Props) {
         current={search.current}
         focus={
           search.current
-            ? { index: search.current.index, token: search.current.index }
+            ? { index: search.current.index, nonce: search.current.index }
             : target
-              ? { index: target.index, token: target.index }
+              ? { index: target.index, nonce: target.index }
               : null
         }
         onRenderedChange={search.onRenderedChange}

@@ -1,5 +1,5 @@
 import type { SessionMeta, ModelUsage } from '@/types/claude'
-import { getPricing, estimateTotalCostFromModel, cacheEfficiency, sessionCost } from '@/lib/pricing'
+import { getPricing, estimateTotalCostFromModel, cacheEfficiency, isSyntheticModel, sessionCost } from '@/lib/pricing'
 
 export type InsightSeverity = 'high' | 'medium' | 'info'
 
@@ -34,7 +34,7 @@ type SessionLike = SessionMeta & { has_compaction?: boolean }
 function mergeUsage(target: Record<string, ModelUsage>, source?: Record<string, ModelUsage>) {
   if (!source) return
   for (const [model, u] of Object.entries(source)) {
-    if (model === '<synthetic>') continue
+    if (isSyntheticModel(model)) continue
     const t = target[model] ?? {
       inputTokens: 0,
       outputTokens: 0,
@@ -55,7 +55,7 @@ function inputPricePerMTok(model: string): number {
   return getPricing(model).input * 1_000_000
 }
 
-const PREMIUM_INPUT_THRESHOLD = 4
+const PREMIUM_INPUT_USD_PER_MTOK = 4
 const ECONOMY_MODEL = 'claude-sonnet-5-5'
 const TARGET_CACHE_HIT_RATE = 0.9
 
@@ -97,8 +97,8 @@ function detectPremiumModelOnLightSessions(sessions: SessionLike[], monthlyFacto
     let premiumCost = 0
     let economyCost = 0
     for (const [model, usage] of Object.entries(s.model_usage)) {
-      if (model === '<synthetic>') continue
-      if (inputPricePerMTok(model) < PREMIUM_INPUT_THRESHOLD) continue
+      if (isSyntheticModel(model)) continue
+      if (inputPricePerMTok(model) < PREMIUM_INPUT_USD_PER_MTOK) continue
       premiumCost += estimateTotalCostFromModel(model, usage)
       economyCost += estimateTotalCostFromModel(ECONOMY_MODEL, usage)
     }
@@ -162,19 +162,25 @@ function detectPlanOptimizer(monthlyRunRate: number): Insight | null {
   }
 }
 
+const ANOMALY_LOOKBACK_DAYS = 14
+const BASELINE_DAYS = 7
+const MIN_BASELINE_DAYS = 3
+const ANOMALY_MEDIAN_MULTIPLE = 3
+const MIN_ANOMALY_USD = 5
+
 export function detectSpendAnomalies(dailyCosts: Array<{ date: string; cost: number }>, today = new Date()): SpendAnomaly[] {
   const sorted = [...dailyCosts].sort((a, b) => a.date.localeCompare(b.date))
   const recentCutoff = new Date(today)
-  recentCutoff.setDate(recentCutoff.getDate() - 14)
+  recentCutoff.setDate(recentCutoff.getDate() - ANOMALY_LOOKBACK_DAYS)
   const cutoffStr = recentCutoff.toISOString().slice(0, 10)
 
   const anomalies: SpendAnomaly[] = []
   for (let i = 0; i < sorted.length; i++) {
     if (sorted[i].date < cutoffStr) continue
-    const trailing = sorted.slice(Math.max(0, i - 7), i).map(d => d.cost).sort((a, b) => a - b)
-    if (trailing.length < 3) continue
+    const trailing = sorted.slice(Math.max(0, i - BASELINE_DAYS), i).map(d => d.cost).sort((a, b) => a - b)
+    if (trailing.length < MIN_BASELINE_DAYS) continue
     const median = trailing[Math.floor(trailing.length / 2)]
-    if (sorted[i].cost > Math.max(median * 3, 5)) {
+    if (sorted[i].cost > Math.max(median * ANOMALY_MEDIAN_MULTIPLE, MIN_ANOMALY_USD)) {
       anomalies.push({ date: sorted[i].date, cost: sorted[i].cost, baseline: median })
     }
   }

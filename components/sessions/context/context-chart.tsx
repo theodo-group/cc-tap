@@ -81,18 +81,16 @@ function makeDiffBars(width: number, series: ReadonlyArray<{ key: string; color:
   }
 }
 
-const formatDelta = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatTokens(Math.abs(n))}`
-
 type Row = ContextPoint & { x: number; y: number; delta?: number }
 
 const toRows = (points: ContextPoint[], mode: ContextMode, xAxis: ContextAxis): Row[] => {
-  const at = (p: ContextPoint) => (xAxis === 'turn' ? p.turn : p.time)
+  const at = (p: ContextPoint) => (xAxis === 'turn' ? p.assistantOrdinal : p.time)
   if (mode === 'diff') return deltaPoints(points).map(p => ({ ...p, x: at(p), y: p.delta }))
   return points.map(p => ({ ...p, x: at(p), y: mode === 'pct' ? p.pct : p.tokens }))
 }
 
 const rowValue = (row: Row, mode: ContextMode): string =>
-  mode === 'pct' ? `${row.pct.toFixed(1)}%` : mode === 'diff' ? formatDelta(row.delta ?? 0) : formatTokens(row.tokens)
+  mode === 'pct' ? `${row.pct.toFixed(1)}%` : mode === 'diff' ? formatTokens(row.delta ?? 0, { signed: true }) : formatTokens(row.tokens)
 
 function HoverCard({ rows, mode, xAxis, leadKey }: { rows: Array<{ key: string; row: Row; label: string; color: string; emphasis?: boolean }>; mode: ContextMode; xAxis: ContextAxis; leadKey?: string }) {
   if (rows.length === 0) return null
@@ -101,7 +99,7 @@ function HoverCard({ rows, mode, xAxis, leadKey }: { rows: Array<{ key: string; 
   return (
     <div className="rounded border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md">
       <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
-        {xAxis === 'turn' ? `Turn ${first.turn}` : formatDayClock(first.time)}
+        {xAxis === 'turn' ? `Turn ${first.assistantOrdinal}` : formatDayClock(first.time)}
       </div>
       {ordered.map(({ key, row, label, color, emphasis }) => {
         const lead = key === leadKey
@@ -327,7 +325,7 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
       rowsBySeries,
       px,
       width: rect.width,
-      label: xAxis === 'turn' ? (lead ? `Turn ${lead.row.turn}` : '') : formatClock(lead ? lead.row.time : pxToX(px, rect)),
+      label: xAxis === 'turn' ? (lead ? `Turn ${lead.row.assistantOrdinal}` : '') : formatClock(lead ? lead.row.time : pxToX(px, rect)),
       leadKey: lead?.key ?? '',
       dot: lead ? { px: xToPx(lead.row.x, rect), py: yToPy(lead.row.y, rect), color: lead.color } : null,
       rows,
@@ -373,7 +371,6 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
             dataKey="x"
             domain={domain}
             allowDataOverflow
-            tick={{ fontSize: 9, fill: 'var(--muted-foreground)' }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(v: number) => (xAxis === 'turn' ? String(Math.round(v)) : formatClock(v))}
@@ -383,10 +380,9 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
             type="number"
             width={Y_WIDTH}
             domain={yDomain}
-            tick={{ fontSize: 9, fill: 'var(--muted-foreground)' }}
             tickLine={false}
             axisLine={false}
-            tickFormatter={(v: number) => (mode === 'pct' ? `${Math.round(v)}%` : mode === 'diff' ? formatDelta(v) : formatTokens(v))}
+            tickFormatter={(v: number) => (mode === 'pct' ? `${Math.round(v)}%` : mode === 'diff' ? formatTokens(v, { signed: true }) : formatTokens(v))}
           />
 
           {band && mode === 'pct' && (
@@ -400,8 +396,8 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
 
           {marks.map(m => (
             <ReferenceLine
-              key={m.uuid || `${m.turn}`}
-              x={xAxis === 'turn' ? m.turn : m.time}
+              key={m.uuid || `${m.assistantOrdinal}`}
+              x={xAxis === 'turn' ? m.assistantOrdinal : m.time}
               stroke="#f59e0b"
               strokeDasharray="4 2"
               label={{ value: '⚡', position: 'top', fontSize: 12 }}
