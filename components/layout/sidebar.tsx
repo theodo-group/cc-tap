@@ -163,7 +163,7 @@ function SidebarContents({
         <button
           onClick={e => toggleTheme({ x: e.clientX, y: e.clientY })}
           aria-label="Toggle theme"
-          className="p-1.5 rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
+          className="flex size-7 items-center justify-center rounded-md text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-colors cursor-pointer"
         >
           {!mounted ? (
             <span className="block w-4 h-4" aria-hidden />
