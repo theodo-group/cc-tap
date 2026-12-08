@@ -32,19 +32,23 @@ export function maxGap(term: string): number {
   return Math.min(6, Math.max(2, Math.ceil(term.length / 2)))
 }
 
+function subsequenceEnd(text: string, term: string, start: number): number | null {
+  let end = start + 1
+  for (let k = 1; k < term.length; k++) {
+    const at = text.indexOf(term[k], end)
+    if (at < 0) return null
+    end = at + 1
+  }
+  return end
+}
+
 export function fuzzyFind(text: string, term: string): { start: number; cost: number } | null {
   const gap = maxGap(term)
   let best: { start: number; cost: number } | null = null
   for (let s = text.indexOf(term[0]); s >= 0; s = text.indexOf(term[0], s + 1)) {
-    let i = s + 1
-    let ok = true
-    for (let k = 1; k < term.length; k++) {
-      const at = text.indexOf(term[k], i)
-      if (at < 0) { ok = false; break }
-      i = at + 1
-    }
-    if (!ok) break
-    const cost = (i - s) - term.length
+    const end = subsequenceEnd(text, term, s)
+    if (end === null) break
+    const cost = (end - s) - term.length
     if (cost <= gap && (!best || cost < best.cost)) best = { start: s, cost }
     if (cost === 0) break
   }
@@ -54,7 +58,8 @@ export function fuzzyFind(text: string, term: string): { start: number; cost: nu
 export function findTerm(text: string, term: string, exact = false): { start: number; cost: number } | null {
   const at = text.indexOf(term)
   if (at >= 0) return { start: at, cost: 0 }
-  if (exact || term.includes(' ') || text.length > FUZZY_MAX_TEXT) return null
+  const isPhrase = term.includes(' ')
+  if (exact || isPhrase || text.length > FUZZY_MAX_TEXT) return null
   return fuzzyFind(text, term)
 }
 

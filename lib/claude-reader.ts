@@ -241,7 +241,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   const end = lastTime ? new Date(lastTime).getTime() : start
   const durationMinutes = (end - start) / 60_000
   const turns = ledger.build()
-  const reported = reportedCost(costState, callsAfterCostState, turns.ts)
+  const reported = reportedCost(costState, callsAfterCostState, turns.timeMs)
   const m = ledgerMetrics(turns, null, durationMinutes, reported)
 
   const session: ParsedSession = {
@@ -338,7 +338,7 @@ async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise
   if (agentCount === 0) return record
 
   const folded = ledger.build()
-  const reported = reportedCost(record.cost_state?.state ?? null, record.cost_state?.callsAfter ?? false, folded.ts)
+  const reported = reportedCost(record.cost_state?.state ?? null, record.cost_state?.callsAfter ?? false, folded.timeMs)
   const m = ledgerMetrics(folded, null, session.duration_minutes, reported)
   return {
     ...record,

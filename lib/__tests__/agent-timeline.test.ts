@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import path from 'path'
 import { parseAgentTimeline, resolveOutcome } from '@/lib/agent-timeline'
-import { isHumanPrompt, parseNotifications } from '@/lib/transcript-scan'
+import { humanPromptText, parseNotifications } from '@/lib/transcript-scan'
 import type { ContentBlock, TranscriptLine } from '@/lib/transcript-line'
 
 const SESSION = 'sess-1'
@@ -116,13 +116,13 @@ describe('parseAgentTimeline', () => {
 })
 
 describe('helpers', () => {
-  it('isHumanPrompt filters system-injected content', () => {
-    expect(isHumanPrompt({ type: 'user', message: { content: 'hello' } })).toBe('hello')
-    expect(isHumanPrompt({ type: 'user', message: { content: [{ type: 'text', text: ' hi ' }] } })).toBe('hi')
-    expect(isHumanPrompt({ type: 'user', message: { content: '<command-name>/clear</command-name>' } })).toBeNull()
-    expect(isHumanPrompt({ type: 'user', isMeta: true, message: { content: 'x' } })).toBeNull()
-    expect(isHumanPrompt({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a' }] } })).toBeNull()
-    expect(isHumanPrompt({ type: 'assistant', message: { content: 'x' } })).toBeNull()
+  it('humanPromptText filters system-injected content', () => {
+    expect(humanPromptText({ type: 'user', message: { content: 'hello' } })).toBe('hello')
+    expect(humanPromptText({ type: 'user', message: { content: [{ type: 'text', text: ' hi ' }] } })).toBe('hi')
+    expect(humanPromptText({ type: 'user', message: { content: '<command-name>/clear</command-name>' } })).toBeNull()
+    expect(humanPromptText({ type: 'user', isMeta: true, message: { content: 'x' } })).toBeNull()
+    expect(humanPromptText({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a' }] } })).toBeNull()
+    expect(humanPromptText({ type: 'assistant', message: { content: 'x' } })).toBeNull()
   })
 
   it('parseNotifications reads every notification in a message', () => {

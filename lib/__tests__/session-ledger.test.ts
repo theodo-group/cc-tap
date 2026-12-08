@@ -163,8 +163,8 @@ describe('LedgerBuilder', () => {
     const a = regular(T0, T0 + 10 * MIN).ledger
     const b = LedgerBuilder.from(a)
     b.addTurn({ ts: T0 + 20 * MIN, model: MODEL, input: 1, output: 0, cacheRead: 0, cacheWrite: 0, toolCalls: 0 })
-    expect(b.build().ts.length).toBe(a.ts.length + 1)
-    expect(b.build().userTs.length).toBe(a.userTs.length)
+    expect(b.build().timeMs.length).toBe(a.timeMs.length + 1)
+    expect(b.build().userTimeMs.length).toBe(a.userTimeMs.length)
   })
 
   it('from() can rename models while copying', () => {

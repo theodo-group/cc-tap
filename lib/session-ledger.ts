@@ -5,8 +5,8 @@ import { intersectsWindow, type TimeWindow } from '@/lib/time-window'
 export const NO_MODEL = ''
 
 export interface TurnLedger {
-  ts: Float64Array
-  model: Uint8Array
+  timeMs: Float64Array
+  modelIndex: Uint8Array
   input: Float64Array
   output: Float64Array
   cacheRead: Float64Array
@@ -16,7 +16,7 @@ export interface TurnLedger {
   isAgent: Uint8Array
   terms: Uint8Array
   models: string[]
-  userTs: Float64Array
+  userTimeMs: Float64Array
 }
 
 export const TERM_FAST = 1
@@ -31,8 +31,8 @@ export function flagsTerms(flags: number): RequestTerms {
 }
 
 export class LedgerBuilder {
-  private ts: number[] = []
-  private model: number[] = []
+  private timeMs: number[] = []
+  private modelIndex: number[] = []
   private input: number[] = []
   private output: number[] = []
   private cacheRead: number[] = []
@@ -41,16 +41,16 @@ export class LedgerBuilder {
   private toolCalls: number[] = []
   private isAgent: number[] = []
   private terms: number[] = []
-  private userTs: number[] = []
+  private userTimeMs: number[] = []
   private models: string[] = []
-  private modelIndex = new Map<string, number>()
+  private indexByModel = new Map<string, number>()
 
   private indexOf(model: string): number {
-    let i = this.modelIndex.get(model)
+    let i = this.indexByModel.get(model)
     if (i === undefined) {
       i = this.models.length
       this.models.push(model)
-      this.modelIndex.set(model, i)
+      this.indexByModel.set(model, i)
     }
     return i
   }
@@ -61,8 +61,8 @@ export class LedgerBuilder {
     terms?: number
   }): number {
     if (!Number.isFinite(t.ts)) return -1
-    this.ts.push(t.ts)
-    this.model.push(this.indexOf(t.model))
+    this.timeMs.push(t.ts)
+    this.modelIndex.push(this.indexOf(t.model))
     this.input.push(t.input)
     this.output.push(t.output)
     this.cacheRead.push(t.cacheRead)
@@ -71,11 +71,11 @@ export class LedgerBuilder {
     this.toolCalls.push(Math.min(t.toolCalls, 0xffff))
     this.isAgent.push(t.isAgent ? 1 : 0)
     this.terms.push(t.terms ?? 0)
-    return this.ts.length - 1
+    return this.timeMs.length - 1
   }
 
   growTurn(i: number, d: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number; toolCalls: number; terms?: number }): void {
-    if (i < 0 || i >= this.ts.length) return
+    if (i < 0 || i >= this.timeMs.length) return
     this.input[i] += d.input
     this.output[i] += d.output
     this.cacheRead[i] += d.cacheRead
@@ -86,7 +86,7 @@ export class LedgerBuilder {
   }
 
   addUser(ts: number): void {
-    if (Number.isFinite(ts)) this.userTs.push(ts)
+    if (Number.isFinite(ts)) this.userTimeMs.push(ts)
   }
 
   appendAgent(l: TurnLedger, unknownModel: string): void {
@@ -95,9 +95,9 @@ export class LedgerBuilder {
 
   private append(l: TurnLedger, rename: (model: string) => string, asAgent: boolean): void {
     const remap = l.models.map(m => this.indexOf(rename(m)))
-    for (let i = 0; i < l.ts.length; i++) {
-      this.ts.push(l.ts[i])
-      this.model.push(remap[l.model[i]])
+    for (let i = 0; i < l.timeMs.length; i++) {
+      this.timeMs.push(l.timeMs[i])
+      this.modelIndex.push(remap[l.modelIndex[i]])
       this.input.push(l.input[i])
       this.output.push(l.output[i])
       this.cacheRead.push(l.cacheRead[i])
@@ -111,8 +111,8 @@ export class LedgerBuilder {
 
   build(): TurnLedger {
     return {
-      ts: Float64Array.from(this.ts),
-      model: Uint8Array.from(this.model),
+      timeMs: Float64Array.from(this.timeMs),
+      modelIndex: Uint8Array.from(this.modelIndex),
       input: Float64Array.from(this.input),
       output: Float64Array.from(this.output),
       cacheRead: Float64Array.from(this.cacheRead),
@@ -122,21 +122,21 @@ export class LedgerBuilder {
       isAgent: Uint8Array.from(this.isAgent),
       terms: Uint8Array.from(this.terms),
       models: [...this.models],
-      userTs: Float64Array.from(this.userTs),
+      userTimeMs: Float64Array.from(this.userTimeMs),
     }
   }
 
   static from(l: TurnLedger, rename: (model: string) => string = m => m): LedgerBuilder {
     const b = new LedgerBuilder()
     b.append(l, rename, false)
-    b.userTs = Array.from(l.userTs)
+    b.userTimeMs = Array.from(l.userTimeMs)
     return b
   }
 }
 
 export function hasModeledTurns(l: TurnLedger): boolean {
-  for (let i = 0; i < l.ts.length; i++) {
-    if (l.isAgent[i] === 0 && l.models[l.model[i]] !== NO_MODEL) return true
+  for (let i = 0; i < l.timeMs.length; i++) {
+    if (l.isAgent[i] === 0 && l.models[l.modelIndex[i]] !== NO_MODEL) return true
   }
   return false
 }
@@ -157,16 +157,25 @@ function addUsage(target: Record<string, ModelUsage>, model: string, input: numb
   u.cacheCreation1hInputTokens = (u.cacheCreation1hInputTokens ?? 0) + cacheWrite1h
 }
 
-function calibration(whole: Record<string, number>, reported: ReportedCost): ((model: string) => number) | null {
+function perModelFactors(whole: Record<string, number>, reported: ReportedCost): Record<string, number> {
   const factor: Record<string, number> = {}
-  let calibrated = 0
   for (const [model, estimate] of Object.entries(whole)) {
     const own = reported.by_model[model]
     factor[model] = own !== undefined && own > 0 && estimate > 0 ? own / estimate : 1
-    calibrated += estimate * factor[model]
   }
-  if (calibrated <= 0) return null
-  const scale = reported.total / calibrated
+  return factor
+}
+
+function sessionScale(whole: Record<string, number>, factor: Record<string, number>, reportedTotal: number): number | null {
+  let calibrated = 0
+  for (const [model, estimate] of Object.entries(whole)) calibrated += estimate * factor[model]
+  return calibrated <= 0 ? null : reportedTotal / calibrated
+}
+
+function calibration(whole: Record<string, number>, reported: ReportedCost): ((model: string) => number) | null {
+  const factor = perModelFactors(whole, reported)
+  const scale = sessionScale(whole, factor, reported.total)
+  if (scale === null) return null
   return model => (factor[model] ?? 1) * scale
 }
 
@@ -189,8 +198,8 @@ function turnPremium(l: TurnLedger, i: number, model: string): number {
 
 export function ledgerCost(l: TurnLedger, unknownModel: string): number {
   let total = 0
-  for (let i = 0; i < l.ts.length; i++) {
-    const model = l.models[l.model[i]] || unknownModel
+  for (let i = 0; i < l.timeMs.length; i++) {
+    const model = l.models[l.modelIndex[i]] || unknownModel
     total += turnEstimate(l, i, model) * turnMultiplier(l, i, model)
   }
   return total
@@ -220,8 +229,8 @@ export function ledgerMetrics(l: TurnLedger, w: TimeWindow | null, durationMinut
   const premium: Record<string, number> = {}
   const agentPremium: Record<string, number> = {}
 
-  for (let i = 0; i < l.ts.length; i++) {
-    const t = l.ts[i]
+  for (let i = 0; i < l.timeMs.length; i++) {
+    const t = l.timeMs[i]
     if (w && (t < w.from || t > w.to)) continue
     const agent = l.isAgent[i] === 1
     const ti = l.input[i], to = l.output[i], tr = l.cacheRead[i], tw = l.cacheWrite[i], tw1h = l.cacheWrite1h[i]
@@ -232,7 +241,7 @@ export function ledgerMetrics(l: TurnLedger, w: TimeWindow | null, durationMinut
       assistantCount++
       toolCalls += l.toolCalls[i]
     }
-    const model = l.models[l.model[i]]
+    const model = l.models[l.modelIndex[i]]
     if (model !== NO_MODEL) {
       addUsage(modelUsage, model, ti, to, tr, tw, tw1h)
       if (agent) addUsage(agentUsage, model, ti, to, tr, tw, tw1h)
@@ -245,8 +254,8 @@ export function ledgerMetrics(l: TurnLedger, w: TimeWindow | null, durationMinut
   }
 
   let userCount = 0
-  for (let i = 0; i < l.userTs.length; i++) {
-    const t = l.userTs[i]
+  for (let i = 0; i < l.userTimeMs.length; i++) {
+    const t = l.userTimeMs[i]
     if (!w || (t >= w.from && t <= w.to)) userCount++
   }
 
@@ -255,7 +264,8 @@ export function ledgerMetrics(l: TurnLedger, w: TimeWindow | null, durationMinut
   const calibrated = reported && calibration(wholeEstimate, reported)
   price(modelUsage, estimate, calibrated || (() => 1))
   price(agentUsage, estimates(agentUsage, agentPremium), calibrated || (() => 1))
-  if (reported && !calibrated && !w) {
+  const fallBackToReportedCosts = reported && !calibrated && !w
+  if (fallBackToReportedCosts) {
     for (const [model, cost] of Object.entries(reported.by_model)) (modelUsage[model] ??= emptyUsage()).costUSD = cost
   }
 

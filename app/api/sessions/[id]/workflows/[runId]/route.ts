@@ -43,7 +43,7 @@ export async function GET(
   }
 
   const script = record?.script ?? await readPersistedScript(jsonlPath, id, record?.scriptPath)
-  const startMs = typeof record?.startTime === 'number' ? record.startTime : undefined
+  const startMs = typeof record?.startedOrResumedAtMs === 'number' ? record.startedOrResumedAtMs : undefined
   const detail: WorkflowRunDetail = {
     id: runId,
     has_record: !!record,
@@ -62,7 +62,7 @@ export async function GET(
     total_tokens: record?.totalTokens,
     total_tool_calls: record?.totalToolCalls,
     start: startMs !== undefined ? new Date(startMs).toISOString() : undefined,
-    end: record?.timestamp,
+    end: record?.endedAt,
     duration_ms: record?.durationMs,
     journal: journal.map(e => ({
       type: e.type,

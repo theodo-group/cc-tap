@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   capJson, capText, journalByAgent, normalizeAgentState, outcomeForState, parseWorkflowLaunchText, recordPhases, recordStatus,
-  stateFromJournal, stripModelSuffix, summarizeRecord, type WorkflowProgressAgent,
+  stateFromJournal, summarizeRecord, type WorkflowProgressAgent,
 } from '@/lib/workflow-runs'
 
 const agent = (over: Partial<WorkflowProgressAgent>): WorkflowProgressAgent => ({ type: 'workflow_agent', index: 1, ...over })
@@ -14,7 +14,7 @@ describe('workflow run helpers', () => {
     expect(normalizeAgentState(agent({ state: 'error' }))).toBe('error')
     expect(normalizeAgentState(agent({ state: 'progress' }))).toBe('running')
     expect(normalizeAgentState(agent({ state: 'start' }))).toBe('queued')
-    expect(normalizeAgentState(agent({ state: 'weird', startedAt: 1 }))).toBe('running')
+    expect(normalizeAgentState(agent({ startedAt: 1 }))).toBe('running')
     expect(normalizeAgentState(agent({}))).toBe('queued')
   })
 
@@ -79,10 +79,7 @@ describe('workflow run helpers', () => {
     expect(capJson(null, 100)).toEqual({ text: 'null', truncated: false, total_chars: 4 })
   })
 
-  it('strips the model suffix and the large record fields', () => {
-    expect(stripModelSuffix('claude-opus-5[1m]')).toBe('claude-opus-5')
-    expect(stripModelSuffix('claude-opus-5')).toBe('claude-opus-5')
-    expect(stripModelSuffix(undefined)).toBeUndefined()
+  it('strips the large record fields', () => {
     const s = summarizeRecord({ runId: 'wf_x', script: 'export default 1', result: { big: true }, args: [1], logs: ['l'], status: 'completed' })
     expect(s).toEqual({ runId: 'wf_x', status: 'completed' })
   })

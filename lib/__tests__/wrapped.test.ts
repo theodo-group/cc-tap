@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildWrapped, longestStreak, rankForScore, shareCaption, wrappedSeason, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
+import { RANKS, buildWrapped, longestStreak, rankForScore, rankTitle, shareCaption, wrappedSeason, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
 
 function session(overrides: Partial<WrappedSession> = {}): WrappedSession {
   return {
@@ -172,6 +172,13 @@ describe('mastery', () => {
   it('puts SS and SSS above S, and G only at a perfect score', () => {
     expect([0, 14, 15, 30, 84, 85, 91, 92, 96, 97, 99, 100].map(rankForScore))
       .toEqual(['E', 'E', 'E', 'D', 'A', 'S', 'S', 'SS', 'SS', 'SSS', 'SSS', 'G'])
+  })
+
+  it('starts the reveal at F, a rank no score is awarded', () => {
+    expect(RANKS).toEqual(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'G'])
+    expect(rankTitle('F')).toBe('Hello, World')
+    expect(rankTitle('E')).toBe('Tourist')
+    expect([-5, 0].map(rankForScore)).toEqual(['E', 'E'])
   })
 
   it('keeps every axis within 0..1', () => {

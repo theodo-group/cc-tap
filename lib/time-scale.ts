@@ -3,14 +3,14 @@ export interface Interval { start: number; end: number }
 export interface ScaleBreak {
   x: number
   width: number
-  from: number
-  to: number
+  startTime: number
+  endTime: number
 }
 
 export interface ScaleTick { x: number; time: number }
 
 export interface CompressedScale {
-  total: number
+  compressedWidth: number
   breaks: ScaleBreak[]
   blocks: Array<Interval & { x: number }>
   toX(time: number): number
@@ -50,13 +50,13 @@ export function buildCompressedScale(
   for (let idx = 0; idx < groups.length; idx++) {
     const g = groups[idx]
     if (idx > 0) {
-      breaks.push({ x, width: gapWidthMs, from: groups[idx - 1].end, to: g.start })
+      breaks.push({ x, width: gapWidthMs, startTime: groups[idx - 1].end, endTime: g.start })
       x += gapWidthMs
     }
     blocks.push({ ...g, x })
     x += g.end - g.start
   }
-  const total = x
+  const compressedWidth = x
 
   const toX = (time: number): number => {
     if (blocks.length === 0) return 0
@@ -71,7 +71,7 @@ export function buildCompressedScale(
         return b.x + (b.end - b.start) + frac * (next.x - (b.x + (b.end - b.start)))
       }
     }
-    return total
+    return compressedWidth
   }
 
   const toTime = (xx: number): number => {
@@ -90,13 +90,18 @@ export function buildCompressedScale(
     return blocks[blocks.length - 1].end
   }
 
-  return { total, breaks, blocks, toX, toTime }
+  return { compressedWidth, breaks, blocks, toX, toTime }
 }
 
 const STEPS_MS = [
   60_000, 2 * 60_000, 5 * 60_000, 10 * 60_000, 15 * 60_000, 30 * 60_000,
   60 * 60_000, 2 * 3_600_000, 3 * 3_600_000, 6 * 3_600_000, 12 * 3_600_000, 24 * 3_600_000,
 ]
+
+function ceilToLocalStep(time: number, stepMs: number): number {
+  const offset = new Date(time).getTimezoneOffset() * 60_000
+  return Math.ceil((time - offset) / stepMs) * stepMs + offset
+}
 
 export function clockTicks(scale: CompressedScale, target = 8): ScaleTick[] {
   const active = scale.blocks.reduce((s, b) => s + (b.end - b.start), 0)
@@ -105,9 +110,7 @@ export function clockTicks(scale: CompressedScale, target = 8): ScaleTick[] {
   const step = STEPS_MS.find(s => s >= ideal) ?? STEPS_MS[STEPS_MS.length - 1]
   const ticks: ScaleTick[] = []
   for (const b of scale.blocks) {
-    const offset = new Date(b.start).getTimezoneOffset() * 60_000
-    let t = Math.ceil((b.start - offset) / step) * step + offset
-    for (; t <= b.end; t += step) ticks.push({ x: scale.toX(t), time: t })
+    for (let t = ceilToLocalStep(b.start, step); t <= b.end; t += step) ticks.push({ x: scale.toX(t), time: t })
   }
   return ticks
 }

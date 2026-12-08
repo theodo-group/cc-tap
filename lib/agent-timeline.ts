@@ -14,9 +14,10 @@ import {
 } from '@/lib/subagent-files'
 import {
   journalByAgent, normalizeAgentState, outcomeForState, parseWorkflowLaunchText, progressAgents, readWorkflowJournal,
-  readWorkflowRecord, recordPhases, recordStatus, stateFromJournal, stripModelSuffix, summarizeRecord,
+  readWorkflowRecord, recordPhases, recordStatus, stateFromJournal, summarizeRecord,
   type JournalEntry, type JournalFacts, type WorkflowProgressAgent, type WorkflowRecordSummary,
 } from '@/lib/workflow-runs'
+import { transcriptModelId } from '@/lib/reported-cost'
 
 export const RUNNING_WINDOW_MS = 2 * 60_000
 
@@ -155,7 +156,7 @@ function overlayProgress(row: Readonly<AgentRun>, p: WorkflowProgressAgent, stat
     workflow_result_preview: p.resultPreview?.slice(0, 500),
     queued_at: iso(p.queuedAt),
     description: row.description === row.id && p.label ? p.label : row.description,
-    model: row.model || stripModelSuffix(p.model),
+    model: row.model || transcriptModelId(p.model ?? '') || undefined,
     prompt: row.prompt || (p.promptPreview ?? ''),
     outcome,
     ...span(start, end),
@@ -172,7 +173,7 @@ function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowA
     depth: 1,
     description: p.label ?? `agent ${p.index}`,
     agent_type: p.agentType ?? 'workflow-subagent',
-    model: stripModelSuffix(p.model),
+    model: transcriptModelId(p.model ?? '') || undefined,
     prompt: p.promptPreview ?? '',
     ...span(start, end),
     turns: 0,
@@ -315,11 +316,11 @@ function runSpan(
   notifications: Notification[],
   now: number,
 ): Pick<WorkflowRun, 'start' | 'end' | 'duration_ms'> {
-  const start = minIso([launchTimestamp(launches[0]), iso(run.record?.startTime), ...rows.map(r => r.start)]) ?? main.first ?? ''
+  const start = minIso([launchTimestamp(launches[0]), iso(run.record?.startedOrResumedAtMs), ...rows.map(r => r.start)]) ?? main.first ?? ''
   const notified = notifications.filter(n => taskIds.includes(n.taskId)).map(n => n.timestamp)
   const end = status === 'running'
     ? new Date(now).toISOString()
-    : maxIso([run.record?.timestamp, ...notified, ...rows.map(r => r.end)]) ?? start
+    : maxIso([run.record?.endedAt, ...notified, ...rows.map(r => r.end)]) ?? start
   return span(start, end)
 }
 
@@ -353,7 +354,7 @@ function buildWorkflowRun(
   const taskIds = taskIdsForRun(launches, record)
   const lastActivity = maxIso([...transcriptRows.map(r => facts.get(r.id)?.lastActivity), run.journalMtime])
   const status = resolveRunStatus(record, taskIds, lastActivity, notifications, stops, now)
-  const fallbackStart = launchTimestamp(launches[0]) ?? iso(record?.startTime) ?? main.first ?? ''
+  const fallbackStart = launchTimestamp(launches[0]) ?? iso(record?.startedOrResumedAtMs) ?? main.first ?? ''
 
   const reconciled = reconcileRunAgents(run, transcriptRows, status, facts, fallbackStart, now)
   const phases = runPhases(record, [...reconciled.rows, ...reconciled.extras])
@@ -440,13 +441,13 @@ export async function parseAgentTimeline(
   })
 
   const notifications = [...main.notifications, ...raws.flatMap(r => r.scan.notifications)]
-  const stops = new Set<string>(main.stops)
-  const nudges = new Map<string, string[]>(main.nudges)
+  const stops = new Set<string>(main.stoppedTaskIds)
+  const nudges = new Map<string, string[]>(main.sendMessageTimesByTarget)
   const launchesByToolUse = new Map<string, { info: LaunchInfo; parentId: string | null }>()
   for (const [id, info] of main.launches) launchesByToolUse.set(id, { info, parentId: null })
   for (const r of raws) {
-    for (const s of r.scan.stops) stops.add(s)
-    for (const [to, list] of r.scan.nudges) nudges.set(to, [...(nudges.get(to) ?? []), ...list])
+    for (const s of r.scan.stoppedTaskIds) stops.add(s)
+    for (const [to, list] of r.scan.sendMessageTimesByTarget) nudges.set(to, [...(nudges.get(to) ?? []), ...list])
     for (const [id, info] of r.scan.launches) launchesByToolUse.set(id, { info, parentId: r.id })
   }
 
