@@ -9,6 +9,7 @@ const fs   = require('fs')
 const { openPath } = require('./open-path')
 const { resolveBindHost, LOOPBACK } = require('./bind-host')
 const { readBasePath } = require('./read-base-path')
+const { demoDirs } = require('./demo-dirs')
 
 const PKG_DIR    = path.join(__dirname, '..')
 const STANDALONE = path.join(PKG_DIR, '.next', 'standalone')
@@ -118,15 +119,15 @@ function printHelp() {
 }
 
 function prepareDemoData() {
-  const demoDir = path.join(os.homedir(), '.cc-lens', 'demo', '.claude')
+  const dirs = demoDirs(process.env)
   try {
     const { generate } = require('./generate-sample.js')
-    generate(demoDir, { days: 90, seed: 42 })
+    generate(dirs.CLAUDE_CONFIG_DIR, { days: 90, seed: 42 })
   } catch (err) {
     console.error(`  ${O}✗${R}  Could not build the demo dataset: ${err?.message ?? err}`)
     process.exit(1)
   }
-  return demoDir
+  return dirs
 }
 
 function browserOpenerCommand(url) {
@@ -322,7 +323,7 @@ async function main() {
   }
 
   const serverEnv = args.demo
-    ? { ...process.env, CLAUDE_CONFIG_DIR: prepareDemoData(), CC_LENS_DEMO: '1' }
+    ? { ...process.env, ...prepareDemoData(), CC_LENS_DEMO: '1' }
     : process.env
 
   printBanner(serverEnv)

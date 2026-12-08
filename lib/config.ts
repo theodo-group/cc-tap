@@ -1,6 +1,6 @@
 import fs from 'fs/promises'
 import path from 'path'
-import os from 'os'
+import { stateDir } from './state-dir'
 
 export type UsagePlan = 'pro' | 'max5x' | 'max20x' | 'custom'
 
@@ -24,7 +24,7 @@ export function isCanonicalUtcIso(value: unknown): value is string {
 }
 
 export function configDir(): string {
-  return process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens')
+  return stateDir()
 }
 
 function configFile(): string {

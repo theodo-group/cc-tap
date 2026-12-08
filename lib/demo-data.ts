@@ -1,18 +1,19 @@
 import path from 'path'
-import os from 'os'
-import fs from 'fs'
-import { generate } from '../bin/generate-sample.js'
+import { generate, isCurrentDemo } from '../bin/generate-sample.js'
+import { devDemoRoot } from './state-dir'
 
-export function setupDemoData(): void {
-  if (!process.env.CC_LENS_DEMO || process.env.CLAUDE_CONFIG_DIR) return
+export function setupDemoData(env: NodeJS.ProcessEnv = process.env): void {
+  if (!env.CC_LENS_DEMO || env.CLAUDE_CONFIG_DIR) return
 
-  const demoDir = path.join(os.tmpdir(), 'cc-lens-demo', '.claude')
+  const root = devDemoRoot()
+  const claudeDir = path.join(root, '.claude')
   try {
-    if (!fs.existsSync(path.join(demoDir, 'stats-cache.json'))) {
-      generate(demoDir, { days: 90, seed: 42 })
+    if (!isCurrentDemo(claudeDir)) {
+      generate(claudeDir, { days: 90, seed: 42 })
     }
-    process.env.CLAUDE_CONFIG_DIR = demoDir
   } catch (err) {
     console.error('[cc-lens] failed to set up demo data:', err)
   }
+  env.CLAUDE_CONFIG_DIR = claudeDir
+  env.CC_LENS_CONFIG_DIR = root
 }
