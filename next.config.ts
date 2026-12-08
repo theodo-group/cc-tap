@@ -25,9 +25,6 @@ const nextConfig: NextConfig = {
       '**/*.jpg',
     ],
   },
-  outputFileTracingIncludes: {
-    '*': ['./bin/generate-sample.js'],
-  },
   turbopack: {
     root: packageRoot,
   },
