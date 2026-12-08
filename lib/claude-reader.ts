@@ -13,6 +13,7 @@ import type {
   LiveSession,
 } from '@/types/claude'
 import { slugToPath } from '@/lib/decode'
+import { AGENT_LAUNCH_TOOLS } from '@/lib/tool-categories'
 import { listSubagentFiles, readAgentMeta, type SubagentFile } from '@/lib/subagent-files'
 import { pruneScanCache, scanFile } from '@/lib/transcript-scan'
 import { mapPool, readJSONLLines } from '@/lib/jsonl'
@@ -205,7 +206,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
               if (item.type === 'tool_use' && item.name) {
                 turnToolCalls++
                 toolCounts[item.name] = (toolCounts[item.name] ?? 0) + 1
-                if (item.name.startsWith('Task') || item.name === 'TodoWrite' || item.name === 'Agent' || item.name === 'Workflow') hasTaskAgent = true
+                if (AGENT_LAUNCH_TOOLS.has(item.name)) hasTaskAgent = true
                 if (item.name.startsWith('mcp__')) hasMcp = true
                 if (item.name === 'WebSearch') hasWebSearch = true
                 if (item.name === 'WebFetch') hasWebFetch = true
