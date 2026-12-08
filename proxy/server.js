@@ -16,6 +16,7 @@ const zlib = require('node:zlib')
 const crypto = require('node:crypto')
 const { Readable } = require('node:stream')
 const { DatabaseSync } = require('node:sqlite')
+const { migrate } = require('./migrate')
 
 // ─── config ──────────────────────────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ fs.mkdirSync(PAYLOADS_DIR, { recursive: true })
 const db = new DatabaseSync(DB_PATH)
 db.exec('PRAGMA journal_mode = WAL')
 db.exec('PRAGMA synchronous = NORMAL')
-db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'))
+migrate(db)
 
 const insertStmt = db.prepare(`
   INSERT OR REPLACE INTO captures (
