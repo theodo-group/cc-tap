@@ -593,19 +593,17 @@ export interface WorkflowRunDetail {
   journal: WorkflowJournalEntry[]
 }
 
-export type ContextEventType = 'compact' | 'clear' | 'rewind'
-
-export interface ContextEvent {
-  type: ContextEventType
+interface ContextEventBase {
   timestamp: string
   uuid: string
-  trigger?: 'auto' | 'manual'
-  pre_tokens?: number
-  post_tokens?: number
-  duration_ms?: number
-  rewound_to_uuid?: string
-  discarded_turns?: number
 }
+
+export type ContextEvent =
+  | (ContextEventBase & { type: 'compact'; trigger: 'auto' | 'manual'; pre_tokens?: number; post_tokens?: number; duration_ms?: number })
+  | (ContextEventBase & { type: 'clear' })
+  | (ContextEventBase & { type: 'rewind'; rewound_to_uuid: string; discarded_turns: number })
+
+export type ContextEventType = ContextEvent['type']
 
 export interface AgentTimeline {
   session_id: string

@@ -459,12 +459,12 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
 
 export function describeContextEvent(e: ContextEvent): string {
   if (e.type === 'compact') {
-    const parts: string[] = e.trigger ? [e.trigger] : []
+    const parts: string[] = [e.trigger]
     if (e.pre_tokens != null && e.post_tokens != null) parts.push(`${formatTokens(e.pre_tokens)} → ${formatTokens(e.post_tokens)} tokens`)
     if (e.duration_ms != null) parts.push(formatDurationMs(e.duration_ms))
     return parts.filter(Boolean).join(' · ')
   }
-  if (e.type === 'rewind') return `${e.discarded_turns ?? 0} turn${e.discarded_turns === 1 ? '' : 's'} discarded`
+  if (e.type === 'rewind') return `${e.discarded_turns} turn${e.discarded_turns === 1 ? '' : 's'} discarded`
   return 'conversation cleared'
 }
 
