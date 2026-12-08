@@ -6,6 +6,7 @@ import { LedgerBuilder, NO_MODEL, termsFlags, type TurnLedger } from '@/lib/sess
 import { ResponseTracker, oneHourWrite, responseKey, type UsageFields } from '@/lib/response-usage'
 import { resultText } from '@/lib/tool-search'
 import { parseWorkflowLaunchText } from '@/lib/workflow-runs'
+import { processCache } from '@/lib/process-cache'
 import { isToolUse, type ContentBlock, type TranscriptLine } from '@/lib/transcript-line'
 
 export interface LaunchInfo {
@@ -272,7 +273,7 @@ export async function readLines(filePath: string): Promise<TranscriptLine[]> {
   return lines
 }
 
-const scanCache = new Map<string, { mtimeMs: number; size: number; mtime: string; scan: TranscriptScan }>()
+const scanCache = processCache<string, { mtimeMs: number; size: number; mtime: string; scan: TranscriptScan }>('transcript-scan')
 
 export async function scanFile(filePath: string): Promise<{ scan: TranscriptScan; mtime?: string }> {
   let st: { mtimeMs: number; size: number; mtime: Date } | undefined
