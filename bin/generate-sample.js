@@ -131,7 +131,7 @@ function sampleRng(rand) {
 function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
 const DEMO_MARKER = '.cc-tap-demo'
-const DEMO_VERSION = '3'
+const DEMO_VERSION = '4'
 
 function isDemoDir(dir) {
   return fs.existsSync(path.join(dir, DEMO_MARKER))
