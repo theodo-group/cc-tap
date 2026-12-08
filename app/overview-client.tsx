@@ -13,7 +13,7 @@ import { PeakHoursChart } from '@/components/overview/peak-hours-chart'
 import { OverviewConversationTable } from '@/components/overview/conversation-table'
 import { LiveSessionsPanel } from '@/components/overview/live-sessions-panel'
 import { StatCard } from '@/components/overview/stat-card'
-import { formatTokens, formatBytes, formatCost } from '@/lib/decode'
+import { formatTokens, formatBytes, formatCost, pathToSlug } from '@/lib/decode'
 import { FALLBACK_MODEL, getPricing } from '@/lib/pricing'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -224,7 +224,7 @@ export function OverviewClient() {
       rangeSessions.reduce((acc, session) => {
         const projectPath = session.project_path || 'Unknown'
         const existing = acc.get(projectPath) ?? {
-          slug: projectPath.replace(/\//g, '-'),
+          slug: pathToSlug(projectPath),
           project_path: projectPath,
           display_name: projectPath.split(/[\\/]/).filter(Boolean).pop() || 'Unknown',
           session_count: 0,
