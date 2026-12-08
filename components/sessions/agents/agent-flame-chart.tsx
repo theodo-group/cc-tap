@@ -16,7 +16,7 @@ import type { AgentRun, AgentOutcome, AgentTimeline, ContextEvent, ContextEventT
 import { buildCompressedScale, clockTicks, formatClock, formatDayClock, type CompressedScale } from '@/lib/time-scale'
 import { intersectsWindow, normalizeWindow, timelineIntervals, type TimeWindow } from '@/lib/time-window'
 import { formatCost, formatDurationMs, formatTokens, pluralize } from '@/lib/decode'
-import { WORKFLOW_STATE_LABEL, groupByRun, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
+import { WORKFLOW_STATE_LABEL, attemptLabel, groupByRun, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
 
 export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
   completed: '#5fb89a',
@@ -436,7 +436,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           {a.children_count > 0 && <span>{a.children_count} sub-agents</span>}
           {a.workflow?.phase && <span>P{a.workflow?.phase_number ?? '?'} {a.workflow?.phase}</span>}
           {a.workflow?.state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow?.state] }}>{WORKFLOW_STATE_LABEL[a.workflow?.state]}</span>}
-          {(a.workflow?.attempt ?? 1) > 1 && <span>attempt {a.workflow?.attempt}</span>}
+          {attemptLabel(a.workflow?.attempt, a.workflow?.attempt_reason) && <span>{attemptLabel(a.workflow?.attempt, a.workflow?.attempt_reason)}</span>}
           {a.workflow?.tool_calls != null && <span>{a.workflow?.tool_calls} tool calls</span>}
           {a.has_transcript === false && <span className="italic">No transcript (never started)</span>}
         </div>
@@ -452,6 +452,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           {w.error_count - w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}>{w.error_count - w.blocked_count} failed</span>}
           {w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}>{w.blocked_count} blocked</span>}
           {w.running_count > 0 && <span style={{ color: OUTCOME_COLORS.running }}>{w.running_count} running</span>}
+          {w.queued_count > 0 && <span style={{ color: WORKFLOW_STATE_COLORS.queued }}>{w.queued_count} queued</span>}
           {w.total_tool_calls != null && <span>{w.total_tool_calls} tool calls</span>}
           {w.total_tokens != null && <span>{formatTokens(w.total_tokens)} tokens</span>}
           <span>{formatCost(w.estimated_cost)}</span>
