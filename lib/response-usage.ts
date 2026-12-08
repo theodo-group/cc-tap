@@ -1,20 +1,9 @@
-// One API response, one usage.
-//
 // Claude Code writes one transcript line per content block of an API response
 // (thinking, text, each tool_use), and every one of those lines repeats the
 // response's `message.usage`. Early lines can even carry an intermediate
-// snapshot, with a lower `output_tokens` than the final one. Summed line by
-// line, a response counts once per block: over 40 recent transcripts, 2 130
-// responses were written as 5 213 assistant lines, 2.45 on average, each
-// repeating its response's usage.
-//
-// A response is keyed by `message.id`, plus `requestId` when the line has one.
-// Its usage is the per-field max over its lines, as ccusage, claude-devtools and
-// tokscale count it. A line without `message.id` (older transcripts, hand-written
-// fixtures) is a response of its own.
+// snapshot, with a lower `output_tokens` than the final one.
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyLine = Record<string, any>
+import type { TranscriptLine } from '@/lib/transcript-line'
 
 export type UsageFields = {
   input_tokens?: number
@@ -30,14 +19,12 @@ const SPLIT = ['ephemeral_5m_input_tokens', 'ephemeral_1h_input_tokens'] as cons
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
-/** The response a line belongs to, or null when it cannot tell. */
-export function responseKey(line: AnyLine): string | null {
+export function responseKey(line: TranscriptLine): string | null {
   const id = line?.message?.id
   if (typeof id !== 'string' || id === '') return null
   return typeof line.requestId === 'string' && line.requestId ? `${id}:${line.requestId}` : id
 }
 
-/** Per-field max of two usages of one response; `b`'s other fields win. */
 export function maxUsage<T extends UsageFields>(a: T, b: T): T {
   const out: UsageFields = { ...a, ...b }
   for (const f of FIELDS) {
@@ -51,7 +38,6 @@ export function maxUsage<T extends UsageFields>(a: T, b: T): T {
   return out as T
 }
 
-/** What `b` adds over `a`, field by field (never negative), the cache write's TTL split included. */
 function growth(a: UsageFields, b: UsageFields): UsageFields {
   const out: UsageFields = {}
   for (const f of FIELDS) out[f] = Math.max(0, num(b[f]) - num(a[f]))
@@ -63,21 +49,14 @@ function growth(a: UsageFields, b: UsageFields): UsageFields {
   return out
 }
 
-/** The part of a usage's cache write that went to the 1-hour cache (0 when the usage has no TTL split). */
 export function oneHourWrite(u: UsageFields | undefined): number {
   return num(u?.cache_creation?.ephemeral_1h_input_tokens)
 }
 
-/**
- * Running totals over a transcript read line by line. `add` says whether a line
- * starts a response, and what it adds to the totals: its whole usage when it
- * does, the growth over what its response already counted when it does not.
- * Adding every `delta` gives each response once, at its per-field max.
- */
 export class ResponseTracker {
   private seen = new Map<string, UsageFields>()
 
-  add(line: AnyLine, usage: UsageFields | undefined): { isNew: boolean; delta: UsageFields } {
+  add(line: TranscriptLine, usage: UsageFields | undefined): { isNew: boolean; delta: UsageFields } {
     const current = usage ?? {}
     const key = responseKey(line)
     if (key === null) return { isNew: true, delta: current }
@@ -92,11 +71,7 @@ export class ResponseTracker {
   }
 }
 
-/**
- * For a transcript held in memory: each response's usage, merged over its
- * lines, and the index of its last line — the one that carries it in a replay.
- */
-export function responsesOf(lines: AnyLine[]): { usage: Map<string, UsageFields>; last: Map<string, number> } {
+export function responsesOf(lines: TranscriptLine[]): { usage: Map<string, UsageFields>; last: Map<string, number> } {
   const usage = new Map<string, UsageFields>()
   const last = new Map<string, number>()
   lines.forEach((l, i) => {

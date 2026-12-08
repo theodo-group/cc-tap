@@ -22,8 +22,6 @@ function meta(start: number, end: number, extra: Partial<SessionMeta> = {}): Ses
   }
 }
 
-/** A session with one user message and one assistant turn every 10 minutes
- *  from start to end, each turn 100 in / 10 out / 1000 cache read, 2 tools. */
 function regular(start: number, end: number, agentTurnsAt: number[] = []): LedgeredSession {
   const b = new LedgerBuilder()
   for (let t = start; t <= end; t += 10 * MIN) {
@@ -74,8 +72,8 @@ describe('sliceSession', () => {
   })
 
   it('sums only the turns inside the window and prices them per model', () => {
-    const s = regular(T0, T0 + 60 * MIN) // 7 turns: 0,10,...,60
-    const slice = sliceSession(s, { from: T0 + 25 * MIN, to: T0 + 45 * MIN })! // turns at 30, 40
+    const s = regular(T0, T0 + 60 * MIN)
+    const slice = sliceSession(s, { from: T0 + 25 * MIN, to: T0 + 45 * MIN })!
     expect(slice.input_tokens).toBe(200)
     expect(slice.output_tokens).toBe(20)
     expect(slice.cache_read_input_tokens).toBe(2000)
@@ -95,7 +93,6 @@ describe('sliceSession', () => {
     expect(slice.agents_tokens).toBe(2 * (50 + 5 + 500))
     expect(slice.assistant_message_count).toBe(2)
     expect(slice.tool_calls).toBe(4)
-    // model-less agent turns were attributed to the resolved model
     expect(slice.model_usage['claude-haiku-4-5'].inputTokens).toBe(100)
     expect(slice.agents_cost).toBeCloseTo(estimateTotalCostFromModel('claude-haiku-4-5', slice.model_usage['claude-haiku-4-5']), 10)
     expect(slice.estimated_cost).toBeGreaterThan(slice.agents_cost)

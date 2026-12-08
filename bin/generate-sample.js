@@ -1,24 +1,9 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
-
-// Synthesize a fully fictional ~/.claude-shaped dataset for cc-lens demo mode.
-//
-// Nothing here is read from a real machine. It writes the same files the live
-// dashboard parses — stats-cache.json, projects/<slug>/*.jsonl, history.jsonl,
-// settings.json, plans/, tasks/, and project memory — so every page renders
-// with believable data and zero private exposure.
-//
-// Usage:
-//   node bin/generate-sample.js [--out <dir>] [--days <n>] [--seed <n>]
-//
-// Default --out is <package>/sample-data/.claude. The CLI's `--demo` flag
-// regenerates into a cache dir on each launch so dates always end "today".
 
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
 
-// ─── args ──────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const a = { _: [] }
   for (let i = 0; i < argv.length; i++) {
@@ -32,7 +17,6 @@ function parseArgs(argv) {
   return a
 }
 
-// ─── seeded RNG (mulberry32) so the demo is reproducible per seed ────────────
 function rng(seed) {
   let s = seed >>> 0
   return function () {
@@ -43,7 +27,6 @@ function rng(seed) {
   }
 }
 
-// ─── fictional content ───────────────────────────────────────────────────────
 const MODELS = [
   'claude-opus-4-8-20260115',
   'claude-sonnet-4-6-20251101',
@@ -52,7 +35,6 @@ const MODELS = [
 const VERSIONS = ['2.1.62', '2.1.59', '2.1.55', '2.1.52']
 const BRANCHES = ['main', 'feat/auth', 'fix/checkout', 'feat/dashboard', 'chore/deps', 'feat/api-v2']
 
-// slug dirs decode to /Users/<name>/<path> — all fictional
 const PROJECTS = [
   { slug: '-Users-devon-code-acme-web',        path: '/Users/devon/code/acme-web',        name: 'acme-web',        langs: ['TypeScript', 'CSS'] },
   { slug: '-Users-devon-code-payments-api',    path: '/Users/devon/code/payments-api',    name: 'payments-api',    langs: ['Go', 'SQL'] },
@@ -108,7 +90,6 @@ const ASSISTANT_TEXT = [
   "That recreate is triggered by a changed default. Pinning it keeps the DB in place.",
 ]
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
 function pick(rand, arr) { return arr[Math.floor(rand() * arr.length)] }
 function intBetween(rand, lo, hi) { return Math.floor(lo + rand() * (hi - lo + 1)) }
 function uuid(rand) {
@@ -122,9 +103,6 @@ function uuid(rand) {
 }
 function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
-// Guard against a typo'd/misconfigured --out wiping a real directory: the demo
-// dataset always lives in a dir whose final segment is `.claude`, so refuse to
-// recursively delete anything else (root, $HOME, an arbitrary project, etc.).
 function assertSafeOutDir(dir) {
   const resolved = path.resolve(dir)
   const unsafe =
@@ -142,7 +120,6 @@ function writeJSON(file, obj) {
   fs.writeFileSync(file, JSON.stringify(obj, null, 2) + '\n')
 }
 
-// Build one session JSONL as an array of line objects.
 function buildSession(rand, { project, dayStart, sessionId, slug, version, branch, title }) {
   const lines = []
   const model = rand() < 0.55 ? MODELS[0] : rand() < 0.7 ? MODELS[1] : MODELS[2]
@@ -160,12 +137,10 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
   })
   const advance = () => { t += intBetween(rand, 20, 240) * 1000 }
 
-  // first user prompt
   const firstPrompt = pick(rand, PROMPTS)
   const u0 = { ...common(), type: 'user', message: { role: 'user', content: firstPrompt }, uuid: uuid(rand), timestamp: new Date(t).toISOString() }
   lines.push(u0); parent = u0.uuid; advance()
 
-  // ai-title (refined name shown in the UI)
   lines.push({ ...common(), type: 'ai-title', aiTitle: title, uuid: uuid(rand), timestamp: new Date(t).toISOString() })
 
   const useThinking = rand() < 0.4
@@ -176,7 +151,6 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
 
   for (let i = 0; i < turns; i++) {
     advance()
-    // assistant turn
     const content = []
     if (useThinking && i === 0) content.push({ type: 'thinking', thinking: 'Let me reason about the failure mode before editing.', signature: 'demo' })
     content.push({ type: 'text', text: pick(rand, ASSISTANT_TEXT) })
@@ -199,7 +173,6 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
       toolCalls.push(tu)
     }
 
-    // token usage scaled by model + growth over the conversation
     const base = model.startsWith('claude-opus') ? 1.0 : model.startsWith('claude-sonnet') ? 0.6 : 0.3
     const inputTokens = intBetween(rand, 200, 1200)
     const outputTokens = Math.round(intBetween(rand, 150, 900) * base)
@@ -227,11 +200,9 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
     }
     lines.push(a); parent = a.uuid
 
-    // turn_duration system line
     advance()
     lines.push({ ...common(), type: 'system', subtype: 'turn_duration', durationMs: intBetween(rand, 4000, 90000), uuid: uuid(rand), timestamp: new Date(t).toISOString() })
 
-    // tool results come back as a user turn
     if (toolCalls.length) {
       advance()
       const tr = {
@@ -252,14 +223,12 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
       lines.push(tr); parent = tr.uuid
     }
 
-    // a follow-up user message mid-session
     if (i > 0 && i < turns - 1 && rand() < 0.35) {
       advance()
       const uf = { ...common(), type: 'user', message: { role: 'user', content: pick(rand, ['looks good, now add a test for the empty case', 'ship it', 'can you also handle the timeout path?', 'why did that change break the build?']) }, uuid: uuid(rand), timestamp: new Date(t).toISOString() }
       lines.push(uf); parent = uf.uuid
     }
 
-    // compaction midway through long sessions
     if (willCompact && i === Math.floor(turns / 2)) {
       advance()
       lines.push({
@@ -273,7 +242,6 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
     }
   }
 
-  // trailing summary line
   lines.push({ type: 'summary', summary: title, leafUuid: parent })
   return lines
 }
@@ -288,7 +256,6 @@ function generate(outDir, opts) {
   rmrf(outDir)
   fs.mkdirSync(outDir, { recursive: true })
 
-  // ── aggregate accumulators for stats-cache.json ──
   const dailyActivity = []
   const tokensByDate = []
   const dailyModelTokens = []
@@ -303,7 +270,6 @@ function generate(outDir, opts) {
   for (let d = days - 1; d >= 0; d--) {
     const dayStart = now - d * dayMs
     const date = new Date(dayStart).toISOString().slice(0, 10)
-    // weekends quieter, ~30% of days idle
     const dow = new Date(dayStart).getDay()
     const idle = rand() < (dow === 0 || dow === 6 ? 0.6 : 0.2)
     let dayMessages = 0
@@ -327,7 +293,6 @@ function generate(outDir, opts) {
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, jsonl)
 
-      // accumulate aggregates from generated lines
       let sessMsgs = 0
       let firstTs = null
       let lastTs = null
@@ -373,7 +338,6 @@ function generate(outDir, opts) {
     void dayTotalTokens
   }
 
-  // cost per model (mirror lib/pricing default rates / MTok)
   const RATES = {
     'claude-opus-4-8': { i: 5, o: 25, cw: 6.25, cr: 0.5 },
     'claude-sonnet-4-6': { i: 3, o: 15, cw: 3.75, cr: 0.3 },
@@ -405,11 +369,9 @@ function generate(outDir, opts) {
   }
   writeJSON(path.join(outDir, 'stats-cache.json'), statsCache)
 
-  // history.jsonl (most recent last)
   historyEntries.sort((a, b) => a.timestamp - b.timestamp)
   fs.writeFileSync(path.join(outDir, 'history.jsonl'), historyEntries.map((e) => JSON.stringify(e)).join('\n') + '\n')
 
-  // settings.json
   writeJSON(path.join(outDir, 'settings.json'), {
     model: 'claude-opus-4-8',
     includeCoAuthoredBy: false,
@@ -417,13 +379,11 @@ function generate(outDir, opts) {
     permissions: { allow: ['Bash(npm test)', 'Bash(go build:*)', 'Read(*)'], deny: [] },
   })
 
-  // a couple of plans
   const plansDir = path.join(outDir, 'plans')
   fs.mkdirSync(plansDir, { recursive: true })
   fs.writeFileSync(path.join(plansDir, 'payments-refactor.md'), '# Payments webhook hardening\n\n- [x] Reproduce the 500 on empty carts\n- [x] Add guard + unit test\n- [ ] Backfill idempotency keys\n- [ ] Roll out behind a flag\n')
   fs.writeFileSync(path.join(plansDir, 'dashboard-perf.md'), '# Dashboard performance\n\n- [x] Profile the project list query\n- [x] Batch the N+1\n- [ ] Add a covering index\n')
 
-  // tasks (TodoWrite-style, per session)
   const taskSession = uuid(rand)
   const tasksDir = path.join(outDir, 'tasks', taskSession)
   fs.mkdirSync(tasksDir, { recursive: true })
@@ -435,21 +395,15 @@ function generate(outDir, opts) {
   ]
   sampleTasks.forEach((t, i) => writeJSON(path.join(tasksDir, `task-${i + 1}.json`), { id: `task-${i + 1}`, ...t, activeForm: t.content }))
 
-  // project memory (workspace page)
   const memDir = path.join(outDir, 'projects', PROJECTS[0].slug, 'memory')
   fs.mkdirSync(memDir, { recursive: true })
   fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '# acme-web notes\n\n- Cart state lives in a Zustand store, not React context.\n- The checkout 500 was an empty-array assumption in the webhook handler.\n')
 
-  // ~/.claude.json equivalent for plan detection lives in $HOME, but we drop a
-  // copy beside the demo config dir so plan-aware UI has something to read. The
-  // reader prefers CLAUDE_CONFIG_DIR/.claude.json in demo mode and parses the
-  // real file's shape (oauthAccount.organizationType), so match it here.
   writeJSON(path.join(outDir, '.claude.json'), { oauthAccount: { organizationType: 'max20x' } })
 
   return { totalSessions, totalMessages, days, projects: PROJECTS.length }
 }
 
-// ─── main ────────────────────────────────────────────────────────────────────
 if (require.main === module) {
   const args = parseArgs(process.argv.slice(2))
   const outDir = args.out

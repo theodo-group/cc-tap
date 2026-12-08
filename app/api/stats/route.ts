@@ -5,7 +5,6 @@ import type { DailyActivity, ModelUsage, SessionMeta } from '@/types/claude'
 
 export const dynamic = 'force-dynamic'
 
-/** Compute daily activity from session JSONL — fresher than stats-cache */
 function computeDailyActivityFromSessions(sessions: SessionMeta[]): DailyActivity[] {
   const byDate = new Map<string, { messages: number; sessions: number; tools: number }>()
   for (const s of sessions) {
@@ -27,7 +26,6 @@ function computeDailyActivityFromSessions(sessions: SessionMeta[]): DailyActivit
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/** Merge stats dailyActivity with session-derived data; session data overrides for same dates */
 function mergeDailyActivity(
   fromStats: DailyActivity[],
   fromSessions: DailyActivity[]
@@ -88,7 +86,6 @@ export async function GET() {
   const sessionModelUsage = computeModelUsageFromSessions(sessions)
   const modelUsage = mergeModelUsage(stats?.modelUsage ?? {}, sessionModelUsage)
 
-  // Compute estimated total cost from modelUsage
   let totalCost = 0
   let totalCacheSavings = 0
   for (const [model, usage] of Object.entries(modelUsage)) {
@@ -98,7 +95,6 @@ export async function GET() {
     totalCacheSavings += (usage.cacheReadInputTokens ?? 0) * (p.input - p.cacheRead)
   }
 
-  // Compute total tokens
   let totalInputTokens = 0
   let totalOutputTokens = 0
   let totalCacheReadTokens = 0
@@ -111,7 +107,6 @@ export async function GET() {
   }
   const totalTokens = totalInputTokens + totalOutputTokens + totalCacheReadTokens + totalCacheWriteTokens
 
-  // Aggregate tool calls total
   let totalToolCalls = 0
   for (const s of sessions) {
     for (const count of Object.values(s.tool_counts ?? {})) {
@@ -119,16 +114,13 @@ export async function GET() {
     }
   }
 
-  // Active days (days with at least 1 session)
   const activeDays = dailyActivity.filter(d => d.sessionCount > 0).length
 
-  // Average session length
   const avgSessionMinutes =
     sessions.length > 0
       ? sessions.reduce((sum, s) => sum + (s.duration_minutes ?? 0), 0) / sessions.length
       : 0
 
-  // Sessions this month & week
   const now = new Date()
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
   const weekStart = new Date(now)

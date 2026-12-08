@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/* cc-lens inspector proxy
- * Forwards every request to api.anthropic.com and captures request+response
- * bodies to ~/.cc-lens/payloads/<sessionId>/<requestId>.{req,res}.gz, with
- * a SQLite index at ~/.cc-lens/inspector.db.
- *
- * Auth model: blind passthrough. The user must set ANTHROPIC_API_KEY (and
- * point CC at this proxy via ANTHROPIC_BASE_URL) so CC sends a valid
- * x-api-key / Authorization header — the proxy forwards it untouched.
- */
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -17,23 +8,19 @@ const crypto = require('node:crypto')
 const { Readable } = require('node:stream')
 const { DatabaseSync } = require('node:sqlite')
 
-// ─── config ──────────────────────────────────────────────────────────────────
-
 const PORT = Number(process.env.CC_LENS_PROXY_PORT || 8089)
 const UPSTREAM = process.env.CC_LENS_UPSTREAM || 'https://api.anthropic.com'
 const HOME = os.homedir()
 const ROOT = path.join(HOME, '.cc-lens')
 const DB_PATH = path.join(ROOT, 'inspector.db')
 const PAYLOADS_DIR = path.join(ROOT, 'payloads')
-const RETENTION_BYTES = Number(process.env.CC_LENS_RETENTION_BYTES || 1024 * 1024 * 1024) // 1 GB
+const RETENTION_BYTES = Number(process.env.CC_LENS_RETENTION_BYTES || 1024 * 1024 * 1024)
 const RETENTION_DAYS = Number(process.env.CC_LENS_RETENTION_DAYS || 30)
 
 const HOP_BY_HOP = new Set([
   'host', 'connection', 'keep-alive', 'transfer-encoding',
   'te', 'trailer', 'upgrade', 'proxy-authorization', 'proxy-authenticate',
 ])
-
-// ─── setup ───────────────────────────────────────────────────────────────────
 
 fs.mkdirSync(ROOT, { recursive: true })
 fs.mkdirSync(PAYLOADS_DIR, { recursive: true })
@@ -77,10 +64,7 @@ const totalBytesStmt = db.prepare(`SELECT COALESCE(SUM(request_body_bytes + COAL
 const oldByDateStmt = db.prepare(`SELECT request_id, session_id, request_body_path, response_body_path FROM captures WHERE timestamp < ?`)
 const deleteOldStmt = db.prepare(`DELETE FROM captures WHERE timestamp < ?`)
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
-
 function parseBilling(text) {
-  // First system block carries: x-anthropic-billing-header: cc_version=...; cc_entrypoint=...; cch=...;
   const out = { cc_version: null, cc_entrypoint: null, cc_config_hash: null }
   if (!text || typeof text !== 'string') return out
   const m = text.match(/x-anthropic-billing-header:\s*([^\n]+)/i)
@@ -96,8 +80,6 @@ function parseBilling(text) {
 }
 
 function parseRequestSummary(buf) {
-  // Best-effort: extract identifying fields from a JSON request body.
-  // Errors swallowed — capture must succeed even if parse fails.
   const out = {
     session_id: null, account_uuid: null, device_id: null,
     cc_version: null, cc_entrypoint: null, cc_config_hash: null,
@@ -118,9 +100,8 @@ function parseRequestSummary(buf) {
         out.session_id   = meta.session_id ?? null
         out.account_uuid = meta.account_uuid ?? null
         out.device_id    = meta.device_id ?? null
-      } catch { /* ignore */ }
+      } catch {}
     }
-    // Pull billing header from the first system block if present.
     if (Array.isArray(json.system)) {
       for (const block of json.system) {
         const text = typeof block === 'string' ? block : block?.text
@@ -131,13 +112,11 @@ function parseRequestSummary(buf) {
         }
       }
     }
-  } catch { /* malformed JSON — that's fine, we still captured the bytes */ }
+  } catch {}
   return out
 }
 
 function parseSseUsage(buf) {
-  // Walk SSE bytes looking for `event: message_start` and `event: message_delta`
-  // payloads. Aggregate the usage object.
   const out = { input_tokens: null, output_tokens: null, cache_read_tokens: null, cache_creation_tokens: null }
   if (!buf || buf.length === 0) return out
   const text = buf.toString('utf8')
@@ -152,7 +131,7 @@ function parseSseUsage(buf) {
       if (typeof usage.output_tokens === 'number')             out.output_tokens         = usage.output_tokens
       if (typeof usage.cache_read_input_tokens === 'number')   out.cache_read_tokens     = usage.cache_read_input_tokens
       if (typeof usage.cache_creation_input_tokens === 'number') out.cache_creation_tokens = usage.cache_creation_input_tokens
-    } catch { /* skip */ }
+    } catch {}
   }
   return out
 }
@@ -191,28 +170,24 @@ function bodyPathsFor(sessionId, requestId) {
   }
 }
 
-// ─── retention ───────────────────────────────────────────────────────────────
-
 let lastRetentionAt = 0
 function enforceRetention() {
   const now = Date.now()
-  if (now - lastRetentionAt < 60_000) return // throttle: at most once a minute
+  if (now - lastRetentionAt < 60_000) return
   lastRetentionAt = now
 
-  // 1. Drop captures older than RETENTION_DAYS.
   const cutoff = now - RETENTION_DAYS * 86_400_000
   const oldRows = oldByDateStmt.all(cutoff)
   if (oldRows.length > 0) {
     for (const row of oldRows) {
-      try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.request_body_path)) } catch { /* */ }
+      try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.request_body_path)) } catch {}
       if (row.response_body_path) {
-        try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.response_body_path)) } catch { /* */ }
+        try { fs.unlinkSync(path.join(PAYLOADS_DIR, row.response_body_path)) } catch {}
       }
     }
     deleteOldStmt.run(cutoff)
   }
 
-  // 2. Drop oldest sessions until total bytes ≤ RETENTION_BYTES.
   let total = totalBytesStmt.get().bytes
   if (total <= RETENTION_BYTES) return
   const sessions = oldestSessionsStmt.all()
@@ -220,25 +195,21 @@ function enforceRetention() {
     if (total <= RETENTION_BYTES) break
     try {
       fs.rmSync(path.join(PAYLOADS_DIR, s.session_id || 'unknown'), { recursive: true, force: true })
-    } catch { /* */ }
+    } catch {}
     deleteSessionStmt.run(s.session_id)
     total -= s.bytes
   }
 }
 
-// ─── server ──────────────────────────────────────────────────────────────────
-
 const server = http.createServer(async (req, res) => {
   const requestId = crypto.randomUUID()
   const startedAt = Date.now()
 
-  // Buffer request body (Anthropic /v1/messages bodies are reasonable in size — up to a few MB)
   const reqChunks = []
   req.on('data', c => reqChunks.push(c))
   req.on('end', async () => {
     const reqBody = Buffer.concat(reqChunks)
 
-    // Forward headers untouched, drop hop-by-hop and host
     const headers = {}
     for (const [k, v] of Object.entries(req.headers)) {
       if (HOP_BY_HOP.has(k.toLowerCase())) continue
@@ -259,7 +230,6 @@ const server = http.createServer(async (req, res) => {
       res.statusCode = 502
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ error: 'cc-lens-proxy upstream fetch failed', detail: String(err?.message || err) }))
-      // Persist what we have
       const summary = parseRequestSummary(reqBody)
       const paths = bodyPathsFor(summary.session_id, requestId)
       const reqGzBytes = reqBody.length > 0 ? gzipWrite(paths.reqAbs, reqBody) : 0
@@ -277,12 +247,12 @@ const server = http.createServer(async (req, res) => {
           request_body_path: paths.reqRel, response_body_path: null,
           request_body_bytes: reqGzBytes, response_body_bytes: null,
         })
-      } catch { /* */ }
+      } catch {}
       return
     }
 
-    // Mirror status + headers back to client. fetch() decodes content-encoding
-    // automatically, so we strip that header and content-length / transfer-encoding.
+    // fetch() decodes content-encoding automatically, so we strip that header
+    // and content-length / transfer-encoding.
     res.statusCode = upstream.status
     upstream.headers.forEach((v, k) => {
       const lk = k.toLowerCase()
@@ -292,7 +262,6 @@ const server = http.createServer(async (req, res) => {
 
     if (!upstream.body) {
       res.end()
-      // Persist
       const summary = parseRequestSummary(reqBody)
       const paths = bodyPathsFor(summary.session_id, requestId)
       const reqGzBytes = reqBody.length > 0 ? gzipWrite(paths.reqAbs, reqBody) : 0
@@ -313,14 +282,10 @@ const server = http.createServer(async (req, res) => {
       return
     }
 
-    // Tee the response body: forward to client + accumulate to buffer.
-    // ReadableStream.tee() gives us two independent readers over the same data.
     const [forwardStream, captureStream] = upstream.body.tee()
 
-    // Forward branch — pipe straight to the client response.
     Readable.fromWeb(forwardStream).pipe(res)
 
-    // Capture branch — accumulate, then persist on completion.
     ;(async () => {
       const resChunks = []
       const reader = captureStream.getReader()
@@ -376,8 +341,8 @@ server.listen(PORT, '127.0.0.1', () => {
 })
 
 function shutdown() {
-  try { server.close() } catch { /* */ }
-  try { db.close() } catch { /* */ }
+  try { server.close() } catch {}
+  try { db.close() } catch {}
   process.exit(0)
 }
 process.on('SIGINT', shutdown)

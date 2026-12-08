@@ -61,7 +61,6 @@ export function SessionSidebar({ replay, meta }: Props) {
 
   return (
     <div className="text-sm">
-      {/* Token breakdown */}
       <section>
         <SectionTitle>
           <span className="inline-flex items-center gap-1.5">

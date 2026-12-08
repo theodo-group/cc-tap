@@ -5,10 +5,6 @@ import path from 'path'
 import { ResponseTracker, maxUsage, oneHourWrite, responseKey } from '@/lib/response-usage'
 import { estimateCostFromUsage } from '@/lib/pricing'
 
-// Claude Code writes one line per content block of an API response, each
-// repeating the response's usage; an early line can hold an intermediate
-// snapshot. A response must count once, at its per-field max.
-
 const MODEL = 'claude-opus-4-8'
 const U1 = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 10_000, cache_creation_input_tokens: 500 }
 const U2_EARLY = { input_tokens: 40, output_tokens: 5, cache_read_input_tokens: 20_000, cache_creation_input_tokens: 0 }
@@ -21,12 +17,10 @@ const line = (id: string, requestId: string, ts: string, usage: object, block: o
 const SESSION_ID = 'aaaa1111-0000-0000-0000-000000000000'
 const sessionLines = [
   JSON.stringify({ type: 'user', uuid: 'u1', timestamp: '2026-09-25T08:00:00.000Z', cwd: '/Users/test/proj', message: { content: 'go' } }),
-  // msg_1: thinking, text and a tool call — three lines, one response
   line('msg_1', 'req_1', '2026-09-25T08:00:05.000Z', U1, { type: 'thinking', thinking: '…' }),
   line('msg_1', 'req_1', '2026-09-25T08:00:06.000Z', U1, { type: 'text', text: 'Running it.' }),
   line('msg_1', 'req_1', '2026-09-25T08:00:07.000Z', U1, { type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'ls' } }),
   JSON.stringify({ type: 'user', uuid: 'u2', timestamp: '2026-09-25T08:00:09.000Z', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'ok' }] } }),
-  // msg_2: the first line is an intermediate snapshot (output 5), the last the final one (80)
   line('msg_2', 'req_2', '2026-09-25T08:00:12.000Z', U2_EARLY, { type: 'text', text: 'Done' }),
   line('msg_2', 'req_2', '2026-09-25T08:00:13.000Z', U2_FINAL, { type: 'text', text: '.' }),
 ]
@@ -63,16 +57,13 @@ describe('responseKey / maxUsage / ResponseTracker', () => {
     expect([add(m1, U1), add(m1, U1), add(m1, U1)]).toEqual([true, false, false])
     expect([add(m2, U2_EARLY), add(m2, U2_FINAL)]).toEqual([true, false])
     expect(sum).toEqual({ input: U1.input_tokens + U2_FINAL.input_tokens, output: U1.output_tokens + U2_FINAL.output_tokens })
-    // The TTL split grows with its response, like the other fields.
     const m3 = { requestId: 'req_3', message: { id: 'msg_3' } }
     t.add(m3, { cache_creation_input_tokens: 10, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 10 } })
     expect(oneHourWrite(t.add(m3, { cache_creation_input_tokens: 25, cache_creation: { ephemeral_5m_input_tokens: 5, ephemeral_1h_input_tokens: 20 } }).delta)).toBe(10)
-    // Two id-less lines are two responses, as before.
     expect([add({ message: {} }, U3), add({ message: {} }, U3)]).toEqual([true, true])
   })
 })
 
-// The three places that read usage from transcripts, on the same fixture.
 let tmpDir: string
 let previous: string | undefined
 let reader: typeof import('@/lib/claude-reader')

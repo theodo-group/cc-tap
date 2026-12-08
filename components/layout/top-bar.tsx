@@ -57,7 +57,6 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         description: err instanceof Error ? err.message : 'Could not reload analytics.',
       })
     } finally {
-      // Always re-enable the button, even if revalidation threw.
       setTimeout(() => setRefreshing(false), 800)
     }
   }
@@ -69,7 +68,6 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         className
       )}
     >
-      {/* Left: title + subtitle */}
       <div className="min-w-0">
         <h1 className="text-base font-semibold text-foreground truncate">{title}</h1>
         {subtitle && (
@@ -82,12 +80,9 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         )}
       </div>
 
-      {/* Right: actions */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Live 5-hour usage gauge — always in view */}
         <UsagePill />
 
-        {/* Mobile hamburger */}
         <Button
           variant="ghost"
           size="icon"
@@ -97,7 +92,6 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         >
           <Menu className="w-4 h-4" />
         </Button>
-        {/* Search — desktop */}
         <Button
           variant="outline"
           size="sm"
@@ -109,7 +103,6 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
           <kbd className="ml-1 text-[10px] text-muted-foreground/50 border border-border rounded px-1 font-sans">⌘K</kbd>
         </Button>
 
-        {/* Search — mobile icon only */}
         <Button
           variant="outline"
           size="icon"
@@ -120,7 +113,6 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
           <Search className="w-4 h-4" />
         </Button>
 
-        {/* Refresh */}
         <Button
           variant="outline"
           size="sm"
@@ -139,7 +131,6 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
           )}
         </Button>
 
-        {/* Live Capture (proxy lifecycle) */}
         <LiveCaptureButton />
       </div>
     </header>

@@ -7,7 +7,6 @@ export const dynamic = 'force-dynamic'
 
 const AGENT_ID = /^[a-f0-9]{6,32}$/
 
-/** Replay data for one sub-agent transcript, in <session>/subagents/ or a workflow run folder below it */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string; agentId: string }> }

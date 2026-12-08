@@ -23,7 +23,6 @@ const HERO = THEMES.dark
 
 interface Playback {
   startAt: 'intro' | 'recap'
-  /** Bumped on every replay so the story remounts from its first frame */
   run: number
 }
 

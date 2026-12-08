@@ -58,6 +58,9 @@ and agreement with the implementation; they do not require a new application bui
 - Add focused tests when changing parsing, pricing, import/export, or filesystem behavior.
 - Preserve compatibility with missing, partial, or malformed Claude Code files.
 - Avoid broad refactors unless they directly support the change.
+- Let names, types, and tests explain the code. Comments are reserved for the
+  cases listed in [CLAUDE.md](../CLAUDE.md#comments). Claude Code users can run
+  `/no-comments` on their diff.
 
 ## Testing Changes Manually
 
@@ -82,6 +85,7 @@ CLAUDE_CONFIG_DIR=~/.claude-work npm run dev
 - [ ] `npm run lint` passes.
 - [ ] `npm test` passes.
 - [ ] `npm run build` passes.
+- [ ] New comments fit the [allowed cases](../CLAUDE.md#comments); narration, history, and commented-out code are removed.
 - [ ] User-facing behavior is documented when relevant.
 - [ ] Screenshots or short recordings are included for visible UI changes.
 - [ ] Parser/filesystem changes handle missing or malformed local files.

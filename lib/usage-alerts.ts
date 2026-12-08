@@ -1,22 +1,14 @@
 import type { UsageResponse } from '@/app/usage/page'
 
-// Pure alert logic for the usage gauge. Given the current /api/usage payload it
-// returns the alerts whose conditions hold *right now*; the component layer is
-// responsible for firing each one at most once (dedupe) and for reset pings,
-// which are transitions rather than instantaneous conditions.
-
 export interface AlertDef {
-  /** Stable id embedding the window instance, so it fires once per window. */
   id: string
   title: string
   body: string
   urgent?: boolean
 }
 
-/** Warn at 80% of the (estimated) cap, escalate at 95%. */
 export const WARN_FRACTION = 0.8
 export const URGENT_FRACTION = 0.95
-/** Pace ping fires when the cap is on track to be hit within this horizon. */
 export const PACE_HORIZON_MS = 45 * 60 * 1000
 
 function fmtTime(ms: number): string {
@@ -43,7 +35,6 @@ function capAlert(prefix: string, label: string, fraction: number, instance: str
   return null
 }
 
-/** Cap-threshold and pace alerts implied by the current payload. */
 export function computeActiveAlerts(data: UsageResponse, nowMs: number): AlertDef[] {
   const out: AlertDef[] = []
 
@@ -64,8 +55,6 @@ export function computeActiveAlerts(data: UsageResponse, nowMs: number): AlertDe
   }
 
   const w = data.weekly
-  // Pinned weekly window keys by its reset; a rolling window has no reset, so it
-  // keys by date and can re-warn at most once a day.
   const inst = w.resetMs !== null ? String(w.resetMs) : new Date(nowMs).toISOString().slice(0, 10)
   const cap = capAlert('cap7d', 'Weekly window', w.fraction, inst)
   if (cap) out.push(cap)

@@ -25,7 +25,6 @@ function SessionsPageInner() {
   const pathname = usePathname()
   const search = searchParams.toString()
 
-  // The range lives in the URL so it survives reloads and can be shared
   const window = useMemo(() => windowFromSearch(search), [search])
   const mode = useMemo(() => modeFromSearch(search, window), [search, window])
 
@@ -35,7 +34,6 @@ function SessionsPageInner() {
     router.replace(`${pathname}?${p.toString()}`, { scroll: false })
   }, [search, pathname, router])
 
-  // Only from/to reach the API; the mode is a UI concern
   const apiKey = `/api/sessions${windowToSearch('', window)}`
   const { data, error, isLoading } = useSWR<SessionsResponse>(apiKey, fetcher, {
     refreshInterval: 5_000,

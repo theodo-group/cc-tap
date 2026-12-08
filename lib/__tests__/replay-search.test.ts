@@ -67,7 +67,6 @@ describe('searchIndex', () => {
 
   it('takes the whole query as one text in exact mode', () => {
     expect(searchTerms('the broken build', { exact: true })).toEqual(['the broken build'])
-    // 'Fixed the broken build step' holds the phrase; 'the build is broken' holds its words
     expect(searchIndex(buildReplayIndex(turns, undefined), 'the broken build', { exact: true }).map(h => h.uuid)).toEqual(['c'])
     expect(searchIndex(buildReplayIndex(turns, undefined), 'the broken build').map(h => h.uuid)).toEqual(['b', 'c'])
     expect(searchIndex(buildReplayIndex(turns, undefined), 'build broken', { exact: true })).toEqual([])
@@ -105,7 +104,7 @@ describe('buildReplayIndex', () => {
 
   it('folds the text at build time, and holds one copy for the default search', () => {
     const index = buildReplayIndex(turns)
-    expect(index.lowered[1]).toBe('the build is broken')   // the line break is gone
+    expect(index.lowered[1]).toBe('the build is broken')
     expect(index.cased).toBeUndefined()
   })
 
@@ -188,8 +187,8 @@ describe('narrowing a search with the one before it', () => {
   it('only narrows when the query grows in the same exact mode', () => {
     const previous = { query: 'verify', options: { exact: true }, hits: [] }
     expect(narrowsFrom(previous, 'verify v', { exact: true })).toBe(true)
-    expect(narrowsFrom(previous, 'verif', { exact: true })).toBe(false)      // a letter was taken away
-    expect(narrowsFrom(previous, 'verify v', { exact: false })).toBe(false)  // a loose match can widen
+    expect(narrowsFrom(previous, 'verif', { exact: true })).toBe(false)
+    expect(narrowsFrom(previous, 'verify v', { exact: false })).toBe(false)
     expect(narrowsFrom(previous, 'verify v', { exact: true, caseSensitive: true })).toBe(false)
     expect(narrowsFrom(undefined, 'verify', { exact: true })).toBe(false)
   })

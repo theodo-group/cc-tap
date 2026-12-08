@@ -33,7 +33,6 @@ export function ClientLayout({ children, demo = false }: { children: React.React
         </div>
       )}
       <WrappedPromoBanner pathname={pathname} />
-      {/* Re-key per route so the page-enter reveal replays on every navigation */}
       <div key={pathname} className="t-page-enter">
         {children}
       </div>

@@ -110,7 +110,6 @@ export default function WorkspacePage() {
       />
       <div className="p-4 md:p-6 space-y-6">
 
-        {/* Counts */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <CountCard title="Skills" count={data.skills.length} description="Reusable /slash workflows" icon={Sparkles} />
           <CountCard title="Plugins" count={data.plugins.length} description="Installed from marketplaces" icon={Puzzle} />
@@ -118,7 +117,6 @@ export default function WorkspacePage() {
           <CountCard title="Commands" count={data.commands.length} description="Single-file commands" icon={TerminalSquare} />
         </div>
 
-        {/* Plugins */}
         <Card>
           <CardHeader>
             <div className="flex items-start justify-between">
@@ -155,7 +153,6 @@ export default function WorkspacePage() {
           </CardContent>
         </Card>
 
-        {/* Skills */}
         <Card>
           <CardHeader>
             <div className="flex items-start justify-between">
@@ -190,7 +187,6 @@ export default function WorkspacePage() {
           </CardContent>
         </Card>
 
-        {/* Agents + Commands */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card>
             <CardHeader>
@@ -223,7 +219,6 @@ export default function WorkspacePage() {
           </Card>
         </div>
 
-        {/* Rules + Output styles + Workflows + Hooks */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card>
             <CardHeader>

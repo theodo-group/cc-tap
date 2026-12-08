@@ -21,8 +21,6 @@ export async function GET() {
       readSettings(),
     ])
 
-  // Hook config lives in settings.json as { event: [{ matcher, hooks: [...] }] }.
-  // settings.json is user-edited, so tolerate any shape and skip invalid events.
   const hooksValue = settings.hooks
   const hooksRaw =
     hooksValue && typeof hooksValue === 'object' && !Array.isArray(hooksValue)

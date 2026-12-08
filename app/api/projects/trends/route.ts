@@ -132,8 +132,6 @@ export async function GET(req: Request) {
       addPoint(previous, bucketMap.get(date) ?? emptyPoint(date))
     }
 
-    // Fallback mirrors Claude Code's own slug convention: every
-    // non-alphanumeric character (including \ and : on Windows) becomes a dash.
     const slug = pathToSlugMap.get(projectPath) ?? projectPath.replace(/[^a-zA-Z0-9-]/g, '-')
 
     trends.push({

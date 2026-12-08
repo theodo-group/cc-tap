@@ -19,12 +19,10 @@ interface Props {
   sessionId: string
   agent: AgentRun | null
   parent?: AgentRun
-  /** The run that started the agent, when it belongs to one */
   workflow?: WorkflowRun
   onClose(): void
   onJumpToTurn?(uuid: string): void
   onOpenWorkflow?(run: WorkflowRun): void
-  /** Scroll the transcript to the turn in progress at this time; absent opens at the top */
   scrollToMs?: number
 }
 
@@ -39,8 +37,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose, onJumpToTurn, onOpenWorkflow, scrollToMs }: Props) {
   const a = agent
-  /** A point picked on the context curve. Tagged with its agent, so it is
-   *  dropped as soon as the drawer shows another one. */
   const [picked, setPicked] = useState<{ agentId: string; at: number } | null>(null)
   const scrollAt = picked && a && picked.agentId === a.id ? picked.at : scrollToMs
   const start = a ? new Date(a.start).getTime() : 0
@@ -166,7 +162,6 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
                   <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     <MessageSquare className="h-3.5 w-3.5" /> Conversation · {a.turns} assistant turns
                   </h3>
-                  {/* Keyed by agent so a new agent starts from the top */}
                   <AgentTranscript key={a.id} sessionId={sessionId} agentId={a.id} scrollToMs={scrollAt} />
                 </>
               )}

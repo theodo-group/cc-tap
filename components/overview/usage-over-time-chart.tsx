@@ -9,6 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  type TooltipContentProps,
 } from 'recharts'
 import type { DailyActivity } from '@/types/claude'
 import { format, parseISO, subDays } from 'date-fns'
@@ -20,8 +21,7 @@ interface Props {
   dateTo?: string
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CustomTooltip({ active, payload, label }: any) {
+function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   return (
     <div className="bg-card border border-border rounded-lg px-3 py-2 text-[13px]">

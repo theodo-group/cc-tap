@@ -86,7 +86,6 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Claude Code accent colors */
   --color-claude-terracotta: #d97706;
   --color-claude-terracotta-light: #e5880a;
   --color-terminal-orange: #d97706;
@@ -99,10 +98,8 @@
   --color-terminal-surface: #0f1117;
 }
 
-/* ─── Light theme (default) — higher contrast, clearer surfaces ─────────── */
 :root {
   --radius: 0.625rem;
-  /* Sharp, minimal light surface (Vercel/Linear-light): white cards, soft page, thin neutral borders */
   --background: #f7f7f8;
   --foreground: #131316;
   --card: #ffffff;
@@ -119,11 +116,9 @@
   --accent-foreground: #131316;
   --destructive: #dc2626;
   --border: #e8e8eb;
-  /* Input border token: visible edge on white fields */
   --input: #e3e3e6;
   --ring: #f97316;
   --viz-sky: #1d4ed8;
-  /* Tool / category colors (light) — saturated, distinct; SVG uses solid fill (no color-mix) */
   --viz-tool-read: #1d4ed8;
   --viz-tool-write: #4338ca;
   --viz-tool-edit: #ea580c;
@@ -153,9 +148,7 @@
   --sidebar-ring: #f97316;
 }
 
-/* ─── Dark theme ─────────────────────────────────────────────────────────── */
 .dark {
-  /* Linear-style dark: near-black page, clearly-lifted card surface, crisp borders, restrained orange */
   --background: #0a0a0b;
   --foreground: #f7f8f8;
   --card: #1a1b1f;
@@ -218,7 +211,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* Numerals, costs, token counts, IDs read as data — keep them monospace */
   .font-mono,
   .tabular-nums {
     font-family: var(--font-geist-mono), "JetBrains Mono", ui-monospace, monospace;
@@ -226,7 +218,6 @@
   }
 }
 
-/* ─── Card surface: sharp, minimal (Linear) — border-defined, whisper shadow ─── */
 :root:not(.dark) [data-slot="card"] {
   box-shadow:
     0 1px 2px 0 rgba(19, 19, 22, 0.04),
@@ -238,7 +229,6 @@
     inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
 }
 
-/* ─── Scrollbar ──────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -254,35 +244,25 @@
   background: var(--muted-foreground);
 }
 
-/* ─── transitions.dev motion tokens ──────────────────────────────────────── */
-/* Semantic motion vocabulary shared by the dashboard's mount transitions.
-   Values track the transitions.dev tuning (page-side-by-side + texts-reveal +
-   number pop-in). Override here to retune every transition at once. */
 :root {
-  /* Page enter (whole-page blurred rise on navigation) */
   --page-enter-dur: 320ms;
   --page-enter-distance: 8px;
   --page-enter-blur: 3px;
   --page-enter-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Stagger group (sections that rise with rhythm) */
   --stagger-dur: 480ms;
   --stagger-step: 45ms;
   --stagger-distance: 12px;
   --stagger-blur: 3px;
   --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Number pop-in (hero stat values) */
   --num-dur: 560ms;
   --num-distance: 10px;
   --num-start-scale: 0.86;
   --num-blur: 4px;
   --num-ease: cubic-bezier(0.34, 1.56, 0.5, 1);
-  /* Icon swap (two icons cross-fading in one slot, e.g. theme sun/moon) */
   --icon-swap-dur: 250ms;
   --icon-swap-blur: 2px;
   --icon-swap-start-scale: 0.25;
   --icon-swap-ease: ease-in-out;
-  /* Shimmer text (in-progress label sweep). Colors track the theme so the
-     band reads on both light and dark surfaces. */
   --shimmer-dur: 2000ms;
   --shimmer-base: var(--muted-foreground);
   --shimmer-highlight: var(--foreground);
@@ -290,8 +270,6 @@
   --shimmer-ease: linear;
 }
 
-/* Whole page rises + unblurs once on mount. Re-keyed per route so it replays
-   on every navigation. */
 @keyframes t-page-enter {
   from {
     opacity: 0;
@@ -308,8 +286,6 @@
   animation: t-page-enter var(--page-enter-dur) var(--page-enter-ease) both;
 }
 
-/* Direct children of a stagger group rise in sequence. The eye lands on the
-   first card, then each following section follows by --stagger-step. */
 @keyframes t-stagger-in {
   from {
     opacity: 0;
@@ -335,9 +311,6 @@
 .t-stagger-group > *:nth-child(8) { animation-delay: calc(var(--stagger-step) * 7); }
 .t-stagger-group > *:nth-child(n + 9) { animation-delay: calc(var(--stagger-step) * 8); }
 
-/* Number re-enters with a blurred pop when its value changes (key remounts it).
-   The bouncy ease overshoots both the rise and the scale, so the figure springs
-   into place with a touch of weight instead of just fading in. */
 @keyframes t-num-pop {
   from {
     opacity: 0;
@@ -356,8 +329,6 @@
   animation: t-num-pop var(--num-dur) var(--num-ease) both;
 }
 
-/* Two icons share one grid cell; flipping data-state cross-fades them with a
-   slight blur + scale so the active glyph grows in as the other shrinks out. */
 .t-icon-swap {
   position: relative;
   display: inline-grid;
@@ -383,9 +354,6 @@
   transform: scale(var(--icon-swap-start-scale));
 }
 
-/* Loading label that sweeps a highlight band across muted text on a loop —
-   reads as "alive" without a spinner. Duplicate the visible string into
-   data-text so ::before can clip the gradient onto the same glyphs. */
 .t-shimmer {
   position: relative;
   display: inline-block;
@@ -417,8 +385,6 @@
   100% { background-position: 0% 0; }
 }
 
-/* Loading placeholder: a soft highlight sweeps across the block instead of the
-   flat opacity pulse, so waiting reads as "working" rather than "frozen". */
 @keyframes t-skeleton-sweep {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -436,8 +402,6 @@
   animation: t-skeleton-sweep 1.6s linear infinite;
 }
 
-/* Cards warm their edge and float a hair on hover — a quiet lift in attention.
-   The translate is compositor-only, so no surrounding layout shifts. */
 @media (hover: hover) {
   [data-slot="card"] {
     transition:
@@ -452,7 +416,6 @@
   }
 }
 
-/* Toasts slide up + fade in, then fade back down on dismiss. */
 @keyframes t-toast-in {
   from { opacity: 0; transform: translateY(10px) scale(0.98); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -468,10 +431,6 @@
   transform: translateY(10px) scale(0.98);
 }
 
-/* ─── Theme switch ───────────────────────────────────────────────────────── */
-/* Supporting browsers reveal the new theme as a circle expanding from the
-   toggle (driven in theme-provider via document.startViewTransition). The new
-   snapshot sits on top and is clipped open over the old one. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -480,8 +439,6 @@
 ::view-transition-old(root) { z-index: 0; }
 ::view-transition-new(root) { z-index: 1; }
 
-/* Fallback for browsers without View Transitions: a brief global color
-   crossfade, enabled only while .theme-transition is on <html> then removed. */
 html.theme-transition,
 html.theme-transition * {
   transition:
@@ -490,7 +447,6 @@ html.theme-transition * {
     color 320ms var(--page-enter-ease) !important;
 }
 
-/* Respect users who asked the OS for less motion: drop the entrances entirely. */
 @media (prefers-reduced-motion: reduce) {
   .t-page-enter,
   .t-stagger-group > *,
@@ -516,7 +472,6 @@ html.theme-transition * {
   }
 }
 
-/* ─── Terminal glow utilities ────────────────────────────────────────────── */
 .glow-orange {
   text-shadow: 0 0 10px rgba(217, 119, 6, 0.5);
 }
@@ -524,7 +479,6 @@ html.theme-transition * {
   text-shadow: 0 0 10px rgba(52, 211, 153, 0.5);
 }
 
-/* ─── Recharts overrides ─────────────────────────────────────────────────── */
 .recharts-tooltip-wrapper .recharts-default-tooltip {
   background: var(--card) !important;
   border: 1px solid var(--border) !important;
@@ -540,19 +494,16 @@ html.theme-transition * {
   font-size: 12px !important;
 }
 
-/* Sidebar logo: water tap state animations. */
 @keyframes cctap-wrap {
   0%   { transform: perspective(240px) rotateY(0deg) scale(1); }
   45%  { transform: perspective(240px) rotateY(90deg) scale(0.9); filter: brightness(1.3); }
   55%  { transform: perspective(240px) rotateY(-90deg) scale(0.9); }
   100% { transform: perspective(240px) rotateY(0deg) scale(1); }
 }
-/* The handle turns a quarter turn when the tap opens */
 @keyframes cctap-handle {
   from { transform: rotate(0deg); }
   to   { transform: rotate(90deg); }
 }
-/* The stream grows down from the spout, then the flow animation takes over */
 @keyframes cctap-stream {
   from { clip-path: inset(0 0 100% 0); }
   to   { clip-path: inset(0 0 0 0); }
@@ -599,7 +550,6 @@ html.theme-transition * {
 .cctap-splash-l { animation-name: cctap-splash-l; }
 .cctap-splash-r { animation-name: cctap-splash-r; }
 
-/* Search hits in the session replay, painted through the CSS highlight registry */
 ::highlight(replay-hit),
 ::highlight(drawer-hit) {
   background-color: color-mix(in oklch, var(--primary) 30%, transparent);

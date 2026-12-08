@@ -6,8 +6,6 @@ import { Gift, X } from 'lucide-react'
 import { wrappedSeason } from '@/lib/wrapped'
 import { readWrapped, subscribeWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
 
-/** The year to promote right now, or null outside the season. Null on the
- *  server and on the first client render, so the markup always hydrates. */
 function useSeason(): number | null {
   const [year, setYear] = useState<number | null>(null)
   useEffect(() => {
@@ -17,8 +15,6 @@ function useSeason(): number | null {
   return year
 }
 
-/** Whether a flag is stored, kept current as Wrapped writes it. False on the
- *  server and while hydrating. */
 function useStoredFlag(key: string | null): boolean {
   return useSyncExternalStore(
     subscribeWrapped,

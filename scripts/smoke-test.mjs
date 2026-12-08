@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Installs a packed cc-tap tarball in an empty directory, starts it in demo
-// mode and checks that the dashboard and its API answer. This catches a bundle
-// that builds but does not run once installed, as 0.7.0 did.
-//
-// Usage: node scripts/smoke-test.mjs <path-to-tarball>
 
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -24,8 +19,6 @@ const stubs = path.join(work, 'stubs')
 fs.mkdirSync(home)
 fs.mkdirSync(stubs)
 
-// The CLI opens a browser once the server is up. Shadow the openers so the
-// test opens nothing, on a laptop or in CI.
 for (const name of ['open', 'xdg-open']) {
   fs.writeFileSync(path.join(stubs, name), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
 }
@@ -64,7 +57,7 @@ async function get(route) {
 async function waitForServer() {
   const deadline = Date.now() + TIMEOUT_MS
   while (Date.now() < deadline) {
-    try { if ((await get('/')).status === 200) return } catch { /* not up yet */ }
+    try { if ((await get('/')).status === 200) return } catch {}
     await new Promise((r) => setTimeout(r, 500))
   }
   fail(`no answer on ${base} after ${TIMEOUT_MS / 1000}s`)
@@ -72,8 +65,8 @@ async function waitForServer() {
 
 function finish(code) {
   done = true
-  try { child.kill('SIGTERM') } catch { /* already gone */ }
-  try { fs.rmSync(work, { recursive: true, force: true }) } catch { /* best effort */ }
+  try { child.kill('SIGTERM') } catch {}
+  try { fs.rmSync(work, { recursive: true, force: true }) } catch {}
   process.exit(code)
 }
 

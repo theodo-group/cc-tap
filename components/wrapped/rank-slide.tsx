@@ -10,15 +10,8 @@ import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, delay, lat
 
 const OPENING = rankOpening(AFTER_TEASER)
 
-/** SS and SSS share the room one letter gets. */
 const rankGlyphStyle = (rank: RankId) => ({ '--k': [1, 1, 0.64, 0.47][rank.length] ?? 1 } as React.CSSProperties)
 
-/** The finale. Letterbox bars close in and the year's numbers flash by in
- *  hard cuts; the screen goes dark and the story stops: the viewer has to
- *  hold a button down to open it. Then the letter climbs from the bottom rank,
- *  slower at every step, stalls one short of the answer and lands.
- *  Only the ranks below the viewer's own are ever shown: nobody learns here
- *  how high the scale goes. */
 export function RankSlide({ data }: { data: WrappedData }) {
   const m = data.mastery
   const hold = useContext(HoldContext)
@@ -50,13 +43,11 @@ export function RankSlide({ data }: { data: WrappedData }) {
     return () => timers.forEach(cancel => cancel())
   }, [])
 
-  // Auto-advance waits for as long as the gate is closed.
   useEffect(() => {
     hold(phase === 'gate')
     return () => hold(false)
   }, [phase, hold])
 
-  // Holding charges the ring; letting go drains it three times faster.
   useEffect(() => {
     if (phase !== 'gate') return
     let raf = 0
@@ -76,8 +67,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
     return () => { cancelAnimationFrame(raf); sound.riser(0) }
   }, [phase])
 
-  // The score: the music makes room for the cuts, drops out for the dark and
-  // the hold, and comes back once the letter has landed.
   useEffect(() => {
     if (phase === 'montage') { sound.duck(0.3); sound.play('cut', cut) }
   }, [phase, cut])
@@ -91,7 +80,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
       sound.engine(null)
       sound.play('boom')
       sound.play('chord')
-      // The theme comes back resolved, in the major.
       sound.scene('anthem')
       return later(() => sound.duck(1, 2.5), 1800)
     }
@@ -99,7 +87,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
   useEffect(() => {
     if (phase !== 'climb') return
     if (stalled) {
-      // The engine cuts out: the quiet is the suspense.
       sound.engine(null)
       sound.play('fizzle')
     } else {
@@ -127,7 +114,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
   const cinematic = phase !== 'wait'
   const hit = phase === 'impact'
   const climbing = RANKS[step]
-  // Until the letter lands, nothing on screen wears the final rank's colour.
   const neutral = { '--wr-accent': 'var(--wr-fg)' } as React.CSSProperties
   return (
     <>
@@ -163,7 +149,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
             onClick={e => e.stopPropagation()}
             onContextMenu={e => e.preventDefault()}
             onPointerDown={e => {
-              // Capture keeps the hold alive if the finger drifts off the button.
               try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* not capturable: the hold still works */ }
               press(true)
             }}
@@ -209,9 +194,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
           )}
           {!hit && (
             <>
-              {/* Going up: the sky slides down past the letter, from dawn at
-                  the horizon to open space, and the air streaks by faster at
-                  every rank. At the stall the engine cuts and everything hangs. */}
               <div className="wr-rank-sky" style={{ '--alt': Math.min(1, (step + 0.5) / 7) } as React.CSSProperties}>
                 <div className="wr-rank-sky-grad" />
               </div>
@@ -235,8 +217,6 @@ export function RankSlide({ data }: { data: WrappedData }) {
           {!hit && <div key={`tick-${step}`} className="wr-rank-tick" />}
           {!hit && stalled && <div className="wr-rank-beat" />}
           <div className="wr-rank-center">
-            {/* The words around the letter hold their space during the climb,
-                so nothing jumps on impact; re-keyed so they animate in then. */}
             <div key={`head-${hit}`} className="wr-in" style={{ ...delay(1100), visibility: hit ? 'visible' : 'hidden' }}>
               <span className="wr-kicker">claude code mastery rank</span>
             </div>

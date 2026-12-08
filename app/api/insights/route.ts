@@ -10,7 +10,6 @@ export const dynamic = 'force-dynamic'
 export interface BudgetStatus {
   monthly_budget_usd: number
   month_to_date_cost: number
-  /** Fraction of the calendar month elapsed, for pace comparison */
   month_elapsed: number
   projected_month_cost: number
 }

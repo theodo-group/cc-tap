@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
 
 const { spawn, spawnSync, exec } = require('child_process')
 const net  = require('net')
@@ -14,14 +13,12 @@ const PKG_DIR    = path.join(__dirname, '..')
 const STANDALONE = path.join(PKG_DIR, '.next', 'standalone')
 const SERVER_JS  = path.join(STANDALONE, 'server.js')
 
-// ANSI helpers — Claude's warm orange palette
-const O   = '\x1b[38;5;208m'  // orange
-const O2  = '\x1b[38;5;214m'  // amber
+const O   = '\x1b[38;5;208m'
+const O2  = '\x1b[38;5;214m'
 const DIM = '\x1b[2m'
 const B   = '\x1b[1m'
 const R   = '\x1b[0m'
 
-// OSC 8 terminal hyperlink
 function link(text, url) {
   return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`
 }
@@ -112,9 +109,6 @@ function printHelp() {
 `)
 }
 
-/** Generate a fresh fictional dataset and return the dir to point CC at. The
- *  data is regenerated on every --demo launch so its dates always end "today".
- *  Nothing from the real ~/.claude/ is read. */
 function prepareDemoData() {
   const demoDir = path.join(os.homedir(), '.cc-lens', 'demo', '.claude')
   try {
@@ -159,12 +153,8 @@ function requireStandaloneBuild() {
   }
 }
 
-/** Boot the standalone server silently on a free loopback port. */
 async function startSilentServer() {
   const port = await findFreePort(49500)
-  // --disable-warning=ExperimentalWarning: the app reads the inspector DB via
-  // node:sqlite, which emits an ExperimentalWarning on load. Suppress it so the
-  // silent server doesn't leak the warning into stdout/stderr we parse below.
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER_JS], {
     cwd: path.dirname(SERVER_JS),
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -186,8 +176,6 @@ async function startSilentServer() {
   return { child, url }
 }
 
-/** fetch with a deadline so a stalled endpoint can't hang the command forever
- *  (which would also keep the `finally { child.kill() }` cleanup from running). */
 async function fetchWithTimeout(url, options = {}, timeoutMs = 120_000) {
   try {
     return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) })
@@ -199,7 +187,6 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 120_000) {
   }
 }
 
-// cc-tap push --to <hub-url> --name <you> [--email x] [--machine x] [--titles] [--token x]
 async function runPush(args) {
   printBanner()
   requireStandaloneBuild()
@@ -248,9 +235,6 @@ async function runPush(args) {
   }
 }
 
-// cc-tap digest [--days 7] [--team]
-// Prints a formatted spend digest in the terminal. Slack/webhook alerts are
-// a managed-version feature and intentionally absent from the npm package.
 async function runDigest(args) {
   printBanner()
   requireStandaloneBuild()
@@ -320,8 +304,6 @@ async function main() {
     return
   }
 
-  // --demo: point Claude Code Lens at a freshly generated fictional dataset.
-  // Set before printBanner so the banner reflects the demo config dir.
   if (args.demo) {
     const demoDir = prepareDemoData()
     process.env.CLAUDE_CONFIG_DIR = demoDir
@@ -331,24 +313,15 @@ async function main() {
   printBanner()
   requireStandaloneBuild()
 
-  // Bind to loopback only by default — this server exposes private Claude
-  // history. Opt into LAN access with `--host 0.0.0.0` or CC_LENS_HOST.
-  // We intentionally do NOT read $HOSTNAME: many shells and containers export
-  // it as the machine name, which both breaks http://localhost and can bind
-  // wider than intended (issue #21).
   const hostname = (typeof args.host === 'string' && args.host) || process.env.CC_LENS_HOST || '127.0.0.1'
   const port     = await findFreePort(Number(args.port ?? process.env.PORT) || 3000, hostname)
   const url      = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}${readBasePath(STANDALONE)}`
-  // --open /sessions/<id>: land on that page rather than the overview.
   const landing  = openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
   if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a plain app path (e.g. /sessions/<id>).`)
 
   console.log(`  ${DIM}Starting server on${R} ${O2}${B}${url}${R}`)
   console.log(`  ${DIM}Inspector proxy is launched on demand from the dashboard.${R}\n`)
 
-  // --disable-warning=ExperimentalWarning: the app reads the inspector DB via
-  // node:sqlite, which emits an ExperimentalWarning on load. Suppress it so it
-  // doesn't print above the dashboard's own startup output.
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER_JS], {
     cwd: path.dirname(SERVER_JS),
     stdio: [process.platform === 'win32' ? 'ignore' : 'inherit', 'pipe', 'pipe'],
@@ -367,29 +340,21 @@ async function main() {
   child.stdout.on('data', (d) => { process.stdout.write(d); checkReady(d.toString()) })
   child.stderr.on('data', (d) => { process.stderr.write(d); checkReady(d.toString()) })
 
-  // Tools in the `next dev` stack query the terminal (OSC 11 background color,
-  // cursor position, device attributes). Those replies arrive on stdin; if we
-  // die before consuming them — and without resetting input modes — they leak
-  // into the shell as garbage. Restore the terminal on the way out.
   function restoreTerminal() {
-    try { if (process.stdin.isTTY) process.stdin.setRawMode(false) } catch { /* */ }
-    // show cursor; disable bracketed-paste and mouse reporting if left on
-    try { if (process.stdout.isTTY) process.stdout.write('\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1006l') } catch { /* */ }
-    try { spawnSync('stty', ['sane'], { stdio: 'inherit' }) } catch { /* */ }
+    try { if (process.stdin.isTTY) process.stdin.setRawMode(false) } catch {}
+    try { if (process.stdout.isTTY) process.stdout.write('\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1006l') } catch {}
+    try { spawnSync('stty', ['sane'], { stdio: 'inherit' }) } catch {}
   }
 
-  // Forward the signal and let the server exit on its own (so it can drain the
-  // pending query replies) rather than killing + exiting in the same tick.
   let exiting = false
   function shutdown(signal) {
     if (exiting) return
     exiting = true
-    try { child.kill(signal) } catch { /* */ }
+    try { child.kill(signal) } catch {}
   }
 
   child.on('exit', (code) => { restoreTerminal(); process.exit(code ?? 0) })
 
-  // Windows doesn't support POSIX signals — child.kill() still works cross-platform.
   process.on('SIGINT',  () => shutdown('SIGINT'))
   process.on('SIGTERM', () => shutdown('SIGTERM'))
 }

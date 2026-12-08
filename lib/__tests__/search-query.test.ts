@@ -54,8 +54,8 @@ describe('findTerm', () => {
   })
   it('falls back to a loose match for a lone word only', () => {
     expect(findTerm('the rebase step', 'rbase')).toEqual({ start: 4, cost: 1 })
-    expect(findTerm('the rebase step', 'rbase', true)).toBeNull()          // exact mode
-    expect(findTerm('the rebase step', 'the rbase')).toBeNull()            // a phrase
+    expect(findTerm('the rebase step', 'rbase', true)).toBeNull()
+    expect(findTerm('the rebase step', 'the rbase')).toBeNull()
   })
 })
 

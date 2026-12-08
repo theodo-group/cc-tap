@@ -18,7 +18,6 @@ function session(overrides: Partial<WrappedSession> = {}): WrappedSession {
   }
 }
 
-/** n sessions on consecutive days from a start date */
 function run(n: number, from: string, overrides: Partial<WrappedSession> = {}): WrappedSession[] {
   const t0 = new Date(`${from}T10:00:00.000Z`).getTime()
   return Array.from({ length: n }, (_, i) =>
@@ -83,12 +82,11 @@ describe('buildWrapped', () => {
   })
 
   it('counts active hour slots, the busiest day and weekend activity from timestamps', () => {
-    // Local noon keeps the calendar day stable in any timezone.
     const at = (day: string, hour: number) => new Date(`${day}T${String(hour).padStart(2, '0')}:15:00`).toISOString()
     const d = buildWrapped([session({
       user_message_timestamps: [
-        at('2026-03-07', 12), at('2026-03-07', 12), at('2026-03-07', 13), // a Saturday
-        at('2026-03-09', 12),                                              // a Monday
+        at('2026-03-07', 12), at('2026-03-07', 12), at('2026-03-07', 13),
+        at('2026-03-09', 12),
       ],
     })], 2026)
     expect(d.active_hours).toBe(3)
@@ -139,7 +137,6 @@ describe('archetype', () => {
   })
 
   it('picks the trait furthest above its own bar', () => {
-    // Night share 100% (4x its bar) beats a shell share of 100% (2.5x its bar).
     const d = buildWrapped([session({ message_hours: [23, 23], tool_counts: { Bash: 10 } })], 2026)
     expect(d.archetype.id).toBe('night-owl')
   })

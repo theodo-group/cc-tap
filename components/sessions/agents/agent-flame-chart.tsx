@@ -9,6 +9,8 @@ import {
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
+  type BarShapeProps,
+  type YAxisTickContentProps,
 } from 'recharts'
 import type { AgentRun, AgentOutcome, AgentTimeline, ContextEvent, ContextEventType, WorkflowAgentState, WorkflowRun } from '@/types/claude'
 import { buildCompressedScale, clockTicks, formatClock, formatDayClock, type CompressedScale } from '@/lib/time-scale'
@@ -23,7 +25,6 @@ export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
   running:   '#6b8be6',
   unknown:   '#8a93a3',
 }
-/** Workflow agent states map onto the outcome palette */
 export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
   done:    OUTCOME_COLORS.completed,
   cached:  OUTCOME_COLORS.completed,
@@ -34,7 +35,6 @@ export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
 }
 export const BUSY_COLOR = '#6b8be6'
 export const TICK_COLOR = '#e0824b'
-/** SendMessage calls received by an agent from its launcher */
 export const NUDGE_COLOR = '#a78bfa'
 export const BASE_COLOR = 'var(--muted)'
 export const WINDOW_COLOR = 'var(--primary)'
@@ -46,33 +46,26 @@ export const CONTEXT_EVENT_STYLE: Record<ContextEventType, { color: string; glyp
 }
 
 const ROW_HEIGHT = 32
-/** Matches the min-w-[720px] wrapper in the Agents tab */
 const MIN_WIDTH = 720
 export const GAP_THRESHOLD_MS = 30 * 60_000
 const LABEL_WIDTH = 300
 const DURATION_WIDTH = 72
-/** extra right-column width per filter layer, for the counts */
 const COUNT_WIDTH = 40
 const MARGIN = { top: 4, right: 8, bottom: 4, left: 8 }
-/** Horizontal extent of the plot area inside the wrapper, derived from the fixed axis widths */
 const PLOT_LEFT = MARGIN.left + LABEL_WIDTH
 const plotRight = (layerCount: number) => MARGIN.right + DURATION_WIDTH + Math.min(layerCount, 4) * COUNT_WIDTH
 const DRAG_MIN_PX = 5
 
-/** One search filter drawn as thin vertical bars on the rows */
 export interface MarkLayer {
   key: string
   color: string
-  /** match [start, end] times (ms) per agent id; '__orchestrator' for the orchestrator */
   byAgent: Map<string, Array<[number, number]>>
 }
 
 export interface RowMarks {
   color: string
-  /** compressed x [start, end] of every drawn match, own and rolled-up */
   xs: Array<[number, number]>
   own: number
-  /** matches of hidden (collapsed) descendants, rolled into this row */
   rolled: number
 }
 
@@ -85,19 +78,14 @@ export interface ChartRow {
   workflow?: WorkflowRun
   expandable: boolean
   expanded: boolean
-  /** compressed x range of the bar */
   range: [number, number]
-  /** compressed x pairs drawn on top of the base bar: busy turns on the orchestrator, phases on a workflow run */
   segments: Array<[number, number]>
-  /** compressed x of tick marks (prompts on the orchestrator, nudges on agents, failed agent starts on a workflow run) */
   ticks: number[]
   color: string
   durationLabel: string
   startMs: number
   endMs: number
-  /** outside the selected window */
   dim: boolean
-  /** one entry per filter layer */
   marks: RowMarks[]
 }
 
@@ -105,13 +93,10 @@ interface Props {
   timeline: AgentTimeline
   expanded: Set<string>
   window: TimeWindow | null
-  /** Show only the selected window, on a linear scale */
   zoom: boolean
   layers: MarkLayer[]
   onToggle(agentId: string): void
-  /** `atMs` is the time under the pointer when the bar was clicked; absent for a click on the label */
   onSelect(agent: AgentRun, atMs?: number): void
-  /** Click on the orchestrator bar, with the time under the pointer */
   onOrchestratorClick?(atMs: number): void
   onSelectWorkflow?(run: WorkflowRun): void
   onWindowChange(w: TimeWindow | null): void
@@ -128,7 +113,6 @@ export function buildRows(
   layers: MarkLayer[] = [],
 ): ChartRow[] {
   const rows: ChartRow[] = []
-  // In zoom mode every bar is clipped to the window and rows outside it are dropped
   const clip = zoom && win ? win : null
   const lo = clip ? clip.from : -Infinity
   const hi = clip ? clip.to : Infinity
@@ -149,7 +133,6 @@ export function buildRows(
   const runById = new Map(runs.map(w => [w.id, w]))
   const runAgents = groupByRun(timeline.agents)
 
-  /** Marks of one row: its own matches, plus those of collapsed descendants */
   const marksFor = (agentKey: string, rolledIds: string[]): RowMarks[] =>
     layers.map(layer => {
       const own = (layer.byAgent.get(agentKey) ?? []).filter(([a]) => inside(a))
@@ -209,7 +192,6 @@ export function buildRows(
     if (expanded.has(a.id)) for (const k of kids) push(k, depth + 1)
   }
 
-  // A workflow run is a group bar over its agents; its phases are the segments
   const pushRun = (w: WorkflowRun) => {
     const s0 = ms(w.start), e0 = ms(w.end)
     if (clip && !intersectsWindow(s0, e0, clip)) return
@@ -240,7 +222,6 @@ export function buildRows(
     if (open) for (const k of kids) push(k, 2)
   }
 
-  // Top level: runs and plain agents interleaved by start; an agent of an unknown run stays a plain row
   const top: Array<{ start: string; agent?: AgentRun; run?: WorkflowRun }> = [
     ...timeline.agents.filter(a => !a.parent_id && !(a.workflow_id && runById.has(a.workflow_id))).map(a => ({ start: a.start, agent: a })),
     ...runs.map(w => ({ start: w.start, run: w })),
@@ -252,19 +233,14 @@ export function buildRows(
   return rows
 }
 
-// ─── Custom pieces ───────────────────────────────────────────────────────────
-
 interface ShapeCallbacks {
   onHover(row: ChartRow | null): void
-  /** `px` is the click position inside the chart wrapper, `rect` the wrapper's box */
   onRowClick(row: ChartRow, px: number, rect: DOMRect): void
-  /** the orchestrator only opens when the page can jump to a time */
   orchestratorClickable: boolean
 }
 
 function makeRowShape(cb: ShapeCallbacks) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function RowShape(props: any) {
+  return function RowShape(props: BarShapeProps) {
     const { x, y, width, height, payload, background } = props as {
       x: number; y: number; width: number; height: number; payload: ChartRow
       background?: { x: number; y: number; width: number; height: number }
@@ -283,8 +259,6 @@ function makeRowShape(cb: ShapeCallbacks) {
     const isGroup = payload.kind !== 'agent'
     const blocked = payload.agent?.workflow_state === 'blocked'
 
-    // The band owns hover and click for the whole row, so the tooltip can never
-    // point at a different row than the one under the cursor.
     const band = background ?? { x, y, width, height }
     const enter = () => cb.onHover(payload)
 
@@ -295,12 +269,10 @@ function makeRowShape(cb: ShapeCallbacks) {
           x={band.x} y={band.y} width={band.width} height={band.height} fill="transparent"
           onMouseEnter={enter} onMouseLeave={() => cb.onHover(null)}
           onClick={e => {
-            // Locate the click on the time axis from the chart wrapper's box
             const rect = (e.currentTarget as Element).closest('[data-flame-chart]')?.getBoundingClientRect()
             if (rect) cb.onRowClick(payload, e.clientX - rect.left, rect)
           }}
         />
-        {/* A run bar is a faint base under its phase segments; with no phase to show it stands on its own */}
         {isGroup && (
           <rect
             x={x} y={barY} width={w} height={barH} rx={2} pointerEvents="none"
@@ -326,7 +298,6 @@ function makeRowShape(cb: ShapeCallbacks) {
         ))}
         {payload.marks.map((m, li) =>
           m.xs.map(([a, b], i) => {
-            // The bar spans the call to its result; a call with no result stays 1px
             const wpx = Math.max(1, (b - a) * px)
             return <rect key={`m${li}-${i}`} x={toPx(a) - (wpx <= 1 ? 0.5 : 0)} y={y + 1} width={wpx} height={height - 2} fill={m.color} opacity={0.55} pointerEvents="none" />
           }),
@@ -336,10 +307,8 @@ function makeRowShape(cb: ShapeCallbacks) {
   }
 }
 
-/** Right column: duration, then one colored count per filter layer */
 function makeRightTick(rowsByKey: Map<string, ChartRow>) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function RightTick(props: any) {
+  return function RightTick(props: YAxisTickContentProps) {
     const { x, y, payload } = props as { x: number; y: number; payload: { value: string } }
     const row = rowsByKey.get(payload.value)
     if (!row) return null
@@ -362,8 +331,7 @@ function makeRightTick(rowsByKey: Map<string, ChartRow>) {
 }
 
 function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) => void, onSelect: (a: AgentRun) => void, onSelectWorkflow?: (w: WorkflowRun) => void) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function RowTick(props: any) {
+  return function RowTick(props: YAxisTickContentProps) {
     const { x, y, payload } = props as { x: number; y: number; payload: { value: string } }
     const row = rowsByKey.get(payload.value)
     if (!row) return null
@@ -379,7 +347,6 @@ function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) =>
       : row.label
     const maxChars = Math.max(10, Math.floor((LABEL_WIDTH - 28 - indent) / 7.2))
     const shown = label.length > maxChars ? label.slice(0, maxChars - 1) + '…' : label
-    // The label opens the agent or the run; only the chevron expands or collapses the children
     const open = () => {
       if (row.agent) onSelect(row.agent)
       else if (row.workflow) onSelectWorkflow?.(row.workflow)
@@ -413,7 +380,6 @@ function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) =>
   }
 }
 
-/** Rough text width for the chevron offset */
 function measure(text: string): number {
   return text.length * 7.2
 }
@@ -425,7 +391,6 @@ function formatClockSeconds(time: number): string {
 
 const snippet = (text: string | undefined, len = 120) => (text ? (text.length > len ? text.slice(0, len - 1) + '…' : text) : undefined)
 
-/** Positioned in the viewport, so a short chart or a scrolling container never clips it */
 function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number; top: number; cursorTime: number | null }) {
   const a = row.agent
   const w = row.workflow
@@ -503,24 +468,18 @@ export function describeContextEvent(e: ContextEvent): string {
   return 'conversation cleared'
 }
 
-// ─── Chart ───────────────────────────────────────────────────────────────────
-
 export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers, onToggle, onSelect, onOrchestratorClick, onSelectWorkflow, onWindowChange }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const [hoverRow, setHoverRow] = useState<ChartRow | null>(null)
   const [pointer, setPointer] = useState<{ left: number; top: number } | null>(null)
-  /** Vertical cursor: pixel x inside the wrapper and the time it points at */
   const [cursor, setCursor] = useState<{ px: number; time: number } | null>(null)
   const [drag, setDrag] = useState<{ start: number; current: number } | null>(null)
   const suppressClick = useRef(false)
 
   const zoomed = zoom && !!win
   const scale = useMemo(() => {
-    // Zoomed: a plain linear scale over the window
     if (zoomed && win) return buildCompressedScale([{ start: win.from, end: win.to }], GAP_THRESHOLD_MS, 0)
     const intervals = timelineIntervals(timeline)
-    // First pass to count the breaks, then size them so that all breaks
-    // together take at most ~15% of the active width.
     const probe = buildCompressedScale(intervals, GAP_THRESHOLD_MS, 0)
     const active = probe.total
     const n = Math.max(1, probe.breaks.length)
@@ -538,7 +497,6 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   const rowsByKey = useMemo(() => new Map(rows.map(r => [r.key, r])), [rows])
   const ticks = useMemo(() => clockTicks(scale, 8), [scale])
   const tickLabel = useMemo(() => {
-    // The first tick of each activity block carries the date, the rest only the clock
     const seen = new Set<number>()
     return new Map(ticks.map(t => {
       const block = scale.blocks.findIndex(b => t.time >= b.start && t.time <= b.end)
@@ -551,14 +509,12 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   const RowTick = useMemo(() => makeRowTick(rowsByKey, onToggle, onSelect, onSelectWorkflow), [rowsByKey, onToggle, onSelect, onSelectWorkflow])
   const RightTick = useMemo(() => makeRightTick(rowsByKey), [rowsByKey])
 
-  // ─── Pixel → time, shared by the drag selection and the click-to-open
   const pxToTime = useCallback((px: number, rect: DOMRect) => {
     const plotWidth = rect.width - PLOT_LEFT - PLOT_RIGHT
     const frac = Math.min(1, Math.max(0, (px - PLOT_LEFT) / plotWidth))
     return scale.toTime(frac * scale.total)
   }, [scale, PLOT_RIGHT])
 
-  // A click on a bar opens the row at the time under the pointer
   const onRowClick = useCallback((row: ChartRow, px: number, rect: DOMRect) => {
     const at = pxToTime(px, rect)
     if (row.agent) onSelect(row.agent, at)
@@ -571,13 +527,9 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
     onRowClick,
   }), [onRowClick, onOrchestratorClick])
 
-  // ─── Drag to select a time window
-
-  // The hover card and the cursor follow the pointer; the wrapper's own handler knows its rect
   const onMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const px = e.clientX - rect.left
-    // Viewport coordinates for the fixed hover card, kept inside the window
     setPointer({
       left: Math.max(8, Math.min(e.clientX + 14, window.innerWidth - 286)),
       top: e.clientY + 14 > window.innerHeight - 140 ? e.clientY - 14 - 120 : e.clientY + 14,
@@ -613,7 +565,6 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
         }
       }
       setDrag(null)
-      // Let the click that follows mouseup be swallowed, then re-enable
       setTimeout(() => { suppressClick.current = false }, 0)
     }
     window.addEventListener('mousemove', move)
@@ -622,7 +573,6 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   }, [drag, onWindowChange, pxToTime, PLOT_RIGHT])
 
   const height = rows.length * ROW_HEIGHT + 40
-  // After a drag, swallow the click that follows mouseup so rows do not open
   const onClickCapture = (e: React.MouseEvent) => {
     if (suppressClick.current) { e.stopPropagation(); e.preventDefault() }
   }
@@ -666,15 +616,11 @@ interface ChartBodyProps {
   tickLabel: Map<number, string>
   win: TimeWindow | null
   events: ContextEvent[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  RowTick: (props: any) => React.ReactElement | null
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  RowShape: (props: any) => React.ReactElement | null
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  RightTick: (props: any) => React.ReactElement | null
+  RowTick: (props: YAxisTickContentProps) => React.ReactElement | null
+  RowShape: (props: BarShapeProps) => React.ReactElement | null
+  RightTick: (props: YAxisTickContentProps) => React.ReactElement | null
 }
 
-/** Memoized so that pointer tracking in the parent does not re-render Recharts */
 const ChartBody = memo(function ChartBody({ rows, scale, ticks, tickLabel, win, events, RowTick, RightTick, RowShape, rightWidth }: ChartBodyProps) {
   // The wrapper's height is known and its width is at least the min width, so the first
   // render has a real size instead of Recharts' -1×-1 placeholder (which logs a warning)

@@ -50,7 +50,6 @@ export interface CaptureSummary {
   cc_version: string | null
 }
 
-// A single content block as it appears in a request message or system entry.
 export type AnthropicContentBlock =
   | { type: 'text'; text: string; cache_control?: { type: string; ttl?: string } | null }
   | { type: 'tool_use'; id: string; name: string; input: unknown; cache_control?: { type: string; ttl?: string } | null }
@@ -81,8 +80,6 @@ export interface AnthropicRequestBody {
 export interface CaptureDetail {
   summary: CaptureSummary
   request_body: AnthropicRequestBody | null
-  // raw response body — for streaming responses, this is the concatenated SSE text.
-  // for non-streaming responses, this is the parsed JSON.
   response_body: unknown
   response_text: string | null
 }

@@ -50,9 +50,6 @@ function TabsList({
   const listRef = React.useRef<HTMLDivElement>(null)
   const indicatorRef = React.useRef<HTMLSpanElement>(null)
 
-  // Slide a single pill to sit behind whichever trigger is active, rather than
-  // hard-swapping each trigger's own background. Measured from the live DOM so
-  // it tracks layout/resize, and snaps (no transition) on first paint.
   React.useLayoutEffect(() => {
     if (variant !== "default") return
     const list = listRef.current

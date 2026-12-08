@@ -1,12 +1,7 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
 
-// Copies .next/static, public/, and proxy/ into .next/standalone/ so that
-// `node .next/standalone/server.js` can serve a fully self-contained app.
 // Next emits .next/static and public alongside .next/standalone but does not
-// copy them in. The inspector proxy (proxy/server.js + schema.sql) is spawned
-// as a separate process from the standalone dir, so it must be copied in too —
-// Next's output tracing does not reliably include it (and never its schema.sql).
+// copy them in.
 
 const fs   = require('fs')
 const path = require('path')
@@ -31,8 +26,6 @@ if (fs.existsSync(staticSrc)) {
 if (fs.existsSync(publicSrc)) {
   fs.cpSync(publicSrc, publicDst, { recursive: true, force: true })
 }
-// Ship the full proxy dir (server.js + schema.sql). The proxy uses Node's
-// built-in node:sqlite, so there's no native module to copy or resolve.
 if (fs.existsSync(proxySrc)) {
   fs.cpSync(proxySrc, proxyDst, { recursive: true, force: true })
 }

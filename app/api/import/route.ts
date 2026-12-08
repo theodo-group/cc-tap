@@ -23,9 +23,5 @@ export async function POST(req: Request) {
     sessions_to_add,
   }
 
-  // Note: actual file writing is intentionally not implemented here
-  // to prevent accidental corruption of ~/.claude/ live data.
-  // The import feature shows a diff preview only.
-
   return NextResponse.json(diff)
 }

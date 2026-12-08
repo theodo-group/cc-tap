@@ -5,8 +5,9 @@ import { ledgerCost } from '@/lib/session-ledger'
 import { mapPool } from '@/lib/jsonl'
 import {
   emptyUsage, readLines, scanFile, scanTranscript,
-  type AnyLine, type LaunchInfo, type Notification, type TranscriptScan,
+  type LaunchInfo, type Notification, type TranscriptScan,
 } from '@/lib/transcript-scan'
+import type { TranscriptLine } from '@/lib/transcript-line'
 import {
   WORKFLOW_RUN_ID_RE, listSubagentFiles, listWorkflowRecordIds, listWorkflowRunDirs, readAgentMeta,
   workflowRecordPath, workflowRunDir, type AgentMeta,
@@ -17,7 +18,6 @@ import {
   type JournalEntry, type WorkflowProgressAgent, type WorkflowRecordSummary,
 } from '@/lib/workflow-runs'
 
-/** An agent is considered live when its transcript changed within this window */
 export const RUNNING_WINDOW_MS = 2 * 60_000
 
 
@@ -33,10 +33,10 @@ export interface Rewind {
  * parentUuid points to an earlier message instead of the previous one. Every
  * message between that parent and the fork was discarded.
  */
-export function findRewinds(lines: AnyLine[]): Rewind[] {
+export function findRewinds(lines: TranscriptLine[]): Rewind[] {
   const out: Rewind[] = []
   const indexByUuid = new Map<string, number>()
-  const messages: AnyLine[] = []
+  const messages: TranscriptLine[] = []
   let prev: string | undefined
   for (const l of lines) {
     if (l.type !== 'user' && l.type !== 'assistant') continue
@@ -45,7 +45,7 @@ export function findRewinds(lines: AnyLine[]): Rewind[] {
     // Tool results are parented to their own tool call. When several calls run
     // in parallel, the results fan out from the same message: not a rewind.
     const content = l.message?.content
-    const isToolResult = Array.isArray(content) && content.some((c: AnyLine) => c?.type === 'tool_result')
+    const isToolResult = Array.isArray(content) && content.some(c => c?.type === 'tool_result')
     if (!isToolResult && prev && parent && parent !== prev && indexByUuid.has(parent)) {
       const from = indexByUuid.get(parent)! + 1
       out.push({
@@ -54,7 +54,6 @@ export function findRewinds(lines: AnyLine[]): Rewind[] {
         rewound_to_uuid: parent,
         discarded_uuids: messages.slice(from).map(m => m.uuid).filter((u): u is string => !!u),
       })
-      // Later messages continue from the fork; the discarded ones are no longer "current"
       messages.length = from
     }
     if (uuid) { indexByUuid.set(uuid, messages.length); messages.push(l) }
@@ -65,7 +64,7 @@ export function findRewinds(lines: AnyLine[]): Rewind[] {
 
 const CLEAR_RE = /<command-name>\/clear<\/command-name>/
 
-export function findContextEvents(lines: AnyLine[]): ContextEvent[] {
+export function findContextEvents(lines: TranscriptLine[]): ContextEvent[] {
   const events: ContextEvent[] = []
   for (const l of lines) {
     if (l.type === 'system' && l.subtype === 'compact_boundary') {
@@ -78,7 +77,7 @@ export function findContextEvents(lines: AnyLine[]): ContextEvent[] {
     }
     if (l.type === 'user') {
       const c = l.message?.content
-      const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x: AnyLine) => x.text ?? '').join('') : ''
+      const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => x.text ?? '').join('') : ''
       if (CLEAR_RE.test(text)) events.push({ type: 'clear', timestamp: l.timestamp ?? '', uuid: l.uuid ?? '' })
     }
   }
@@ -108,9 +107,6 @@ export function resolveOutcome(
   return 'unknown'
 }
 
-// ─── Workflow runs ────────────────────────────────────────────────────────────
-
-/** What is on disk for one run */
 export interface WorkflowRunInput {
   runId: string
   record?: WorkflowRecordSummary
@@ -118,7 +114,6 @@ export interface WorkflowRunInput {
   journalMtime?: string
 }
 
-/** Per-agent facts the base rows do not keep */
 export interface AgentFacts {
   first?: string
   last?: string
@@ -126,7 +121,6 @@ export interface AgentFacts {
 }
 
 export interface BuildWorkflowRunsArgs {
-  /** base rows; those of a run are completed in place */
   agents: AgentRun[]
   facts: Map<string, AgentFacts>
   main: Pick<TranscriptScan, 'first' | 'workflowLaunches' | 'workflowResults'>
@@ -146,7 +140,6 @@ function setSpan(row: AgentRun, start: string, end: string) {
   row.duration_ms = Math.max(0, new Date(end).getTime() - new Date(start).getTime())
 }
 
-/** Fill a base row with the facts the run record holds about it */
 function overlayProgress(row: AgentRun, p: WorkflowProgressAgent, state: WorkflowAgentState, runStatus: AgentOutcome, facts: AgentFacts | undefined, now: number) {
   row.workflow_index = p.index
   row.workflow_phase = row.workflow_phase ?? p.phaseTitle
@@ -167,7 +160,6 @@ function overlayProgress(row: AgentRun, p: WorkflowProgressAgent, state: Workflo
   setSpan(row, start, end)
 }
 
-/** A row for an agent() call that has no transcript: blocked, never started, or lost */
 function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowAgentState, runStatus: AgentOutcome, fallbackStart: string, now: number): AgentRun {
   const outcome = outcomeForState(state, runStatus)
   const start = iso(p.startedAt ?? p.queuedAt) ?? fallbackStart
@@ -204,12 +196,6 @@ function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowA
   }
 }
 
-/**
- * Assemble the workflow runs of a session. The run record (written when the
- * run ends) is the main source; the journal and the transcripts cover what it
- * misses: a run still going, or the agents of an earlier attempt of a resumed
- * run. Returns the runs and the rows synthesized for agents without a transcript.
- */
 export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: WorkflowRun[]; extraAgents: AgentRun[] } {
   const { agents, facts, main, notifications, stops, runs, now } = args
   const workflows: WorkflowRun[] = []
@@ -220,17 +206,14 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
     const rows = agents.filter(a => a.workflow_id === runId)
     const byId = new Map(rows.map(r => [r.id, r]))
 
-    // ── launches of this run, oldest first; a resume is a new launch of the same run
     const launches = [...main.workflowResults]
       .filter(([, r]) => r.run_id === runId)
       .map(([toolUseId, result]) => ({ toolUseId, result, launch: main.workflowLaunches.get(toolUseId) }))
       .sort((a, b) => (a.launch?.timestamp ?? a.result.timestamp).localeCompare(b.launch?.timestamp ?? b.result.timestamp))
     const taskIds = launches.map(l => l.result.task_id).filter((t): t is string => !!t)
-    // A record whose launch line is gone (compaction, clear) still names its task: an earlier attempt
     if (record?.taskId && !taskIds.includes(record.taskId)) taskIds.unshift(record.taskId)
     const latestTaskId = taskIds[taskIds.length - 1]
 
-    // ── status: the record when it covers the latest attempt, else the task's fate, else freshness
     const lastActivity = maxIso([...rows.map(r => facts.get(r.id)?.lastActivity), journalMtime])
     const fromRecord = recordStatus(record?.status)
     let status: AgentOutcome
@@ -241,7 +224,6 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
 
     const fallbackStart = launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp ?? iso(record?.startTime) ?? main.first ?? ''
 
-    // ── agents named by the record
     const seen = new Set<string>()
     for (const p of progressAgents(record)) {
       const state = normalizeAgentState(p)
@@ -256,7 +238,6 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
       }
     }
 
-    // ── agents the record does not know: still running, or from an earlier attempt
     const facts2 = journalByAgent(journal)
     for (const row of rows) {
       if (seen.has(row.id) || row.has_transcript === false) continue
@@ -270,7 +251,6 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
       setSpan(row, row.start, row.outcome === 'running' ? new Date(now).toISOString() : f?.last ?? row.start)
     }
 
-    // ── phases: the record's, else the titles seen on the agents in order of first start
     let phases: WorkflowPhase[] = recordPhases(record)
     if (phases.length === 0) {
       const titles: string[] = []
@@ -284,7 +264,6 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
       if (r.workflow_phase_index === undefined && r.workflow_phase) r.workflow_phase_index = phaseIndex.get(r.workflow_phase)
     }
 
-    // ── span
     const start = minIso([launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp, iso(record?.startTime), ...rows.map(r => r.start)]) ?? main.first ?? ''
     const notified = notifications.filter(n => taskIds.includes(n.taskId)).map(n => n.timestamp)
     const end = status === 'running'
@@ -334,7 +313,6 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
   return { workflows, extraAgents }
 }
 
-/** Everything on disk about the runs of a session: run folders, records, and the launches seen in the log */
 async function loadWorkflowInputs(jsonlPath: string, sessionId: string, main: TranscriptScan): Promise<WorkflowRunInput[]> {
   const ids = new Set<string>([
     ...await listWorkflowRunDirs(jsonlPath, sessionId),
@@ -348,17 +326,12 @@ async function loadWorkflowInputs(jsonlPath: string, sessionId: string, main: Tr
     const runDir = workflowRunDir(jsonlPath, sessionId, runId)
     const journal = await readWorkflowJournal(runDir)
     let journalMtime: string | undefined
-    try { journalMtime = (await stat(path.join(runDir, 'journal.jsonl'))).mtime.toISOString() } catch { /* no journal */ }
+    try { journalMtime = (await stat(path.join(runDir, 'journal.jsonl'))).mtime.toISOString() } catch {}
     out.push({ runId, record: record ? summarizeRecord(record) : undefined, journal, journalMtime })
   }
   return out
 }
 
-/**
- * Build the agent timeline for a session from its orchestrator JSONL, the
- * `<session-id>/subagents/` folder that sits next to it, and the Workflow runs
- * recorded under `<session-id>/workflows/`.
- */
 export async function parseAgentTimeline(
   jsonlPath: string,
   sessionId: string,
@@ -376,7 +349,6 @@ export async function parseAgentTimeline(
     return { id: f.id, meta, scan, mtime, workflowId: f.workflowId }
   })
 
-  // Merge facts from every transcript
   const notifications = [...main.notifications, ...raws.flatMap(r => r.scan.notifications)]
   const stops = new Set<string>(main.stops)
   const nudges = new Map<string, string[]>(main.nudges)

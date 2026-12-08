@@ -30,9 +30,7 @@ describe('buildCompressedScale', () => {
     expect(s.total).toBe(2 * H + 5 * MIN)
     expect(s.toX(10 * H)).toBe(1 * H + 5 * MIN)
     expect(s.toX(10.5 * H)).toBe(1.5 * H + 5 * MIN)
-    // inside the gap: midway maps to the middle of the break
     expect(s.toX(5.5 * H)).toBe(1 * H + 2.5 * MIN)
-    // round trip on both blocks
     expect(s.toTime(s.toX(0.25 * H))).toBe(0.25 * H)
     expect(s.toTime(s.toX(10.25 * H))).toBe(10.25 * H)
   })
@@ -66,7 +64,6 @@ describe('clockTicks', () => {
       expect(t.x).toBe(s.toX(t.time))
       expect(new Date(t.time).getSeconds()).toBe(0)
     }
-    // ticks are strictly increasing in x
     for (let i = 1; i < ticks.length; i++) expect(ticks[i].x).toBeGreaterThan(ticks[i - 1].x)
   })
 })

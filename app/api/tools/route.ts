@@ -3,17 +3,14 @@ import { NextResponse } from 'next/server'
 import { getSessions, listProjectSlugs, listProjectJSONLFiles, readJSONLLines } from '@/lib/claude-reader'
 import { categorizeTool, isMcpTool, parseMcpTool } from '@/lib/tool-categories'
 import type { ToolsAnalytics, ToolSummary, SkillSummary, McpServerSummary, VersionRecord } from '@/types/claude'
+import type { TranscriptLine } from '@/lib/transcript-line'
 
 export const dynamic = 'force-dynamic'
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyLine = Record<string, any>
 
 export async function GET() {
   const sessions = await getSessions()
   const totalSessions = sessions.length
 
-  // ── Aggregate tool counts across all sessions ──────────────────────────────
   const toolTotals = new Map<string, number>()
   const toolSessionCount = new Map<string, Set<string>>()
   const skillTotals = new Map<string, number>()
@@ -42,21 +39,18 @@ export async function GET() {
       }
     }
 
-    // Skill (slash-command) invocations by name
     for (const [skill, count] of Object.entries(s.skill_counts ?? {})) {
       skillTotals.set(skill, (skillTotals.get(skill) ?? 0) + count)
       if (!skillSessionCount.has(skill)) skillSessionCount.set(skill, new Set())
       skillSessionCount.get(skill)!.add(sid)
     }
 
-    // Error categories
     for (const [cat, count] of Object.entries(s.tool_error_categories ?? {})) {
       errorCategories[cat] = (errorCategories[cat] ?? 0) + count
       totalErrors += count
     }
   }
 
-  // ── Build ToolSummary list ─────────────────────────────────────────────────
   const tools: ToolSummary[] = [...toolTotals.entries()]
     .map(([name, total_calls]) => ({
       name,
@@ -69,7 +63,6 @@ export async function GET() {
 
   const totalToolCalls = tools.reduce((s, t) => s + t.total_calls, 0)
 
-  // ── Build SkillSummary list ────────────────────────────────────────────────
   const skills: SkillSummary[] = [...skillTotals.entries()]
     .map(([name, total_calls]) => ({
       name,
@@ -78,7 +71,6 @@ export async function GET() {
     }))
     .sort((a, b) => b.total_calls - a.total_calls)
 
-  // ── MCP server summaries ───────────────────────────────────────────────────
   const mcp_servers: McpServerSummary[] = [...mcpServerCalls.entries()]
     .map(([server_name, toolMap]) => {
       const toolArr = [...toolMap.entries()]
@@ -94,7 +86,6 @@ export async function GET() {
     })
     .sort((a, b) => b.total_calls - a.total_calls)
 
-  // ── Feature adoption ──────────────────────────────────────────────────────
   const featureSessions = {
     task_agents: sessions.filter(s => s.uses_task_agent || (s.tool_counts?.Task ?? 0) > 0).length,
     mcp: sessions.filter(s => s.uses_mcp || Object.keys(s.tool_counts ?? {}).some(isMcpTool)).length,
@@ -109,7 +100,6 @@ export async function GET() {
     feature_adoption[key] = { sessions: count, pct: totalSessions > 0 ? count / totalSessions : 0 }
   }
 
-  // ── Version + branch info from JSONL ─────────────────────────────────────
   const versionData = new Map<string, { sessions: Set<string>; dates: string[] }>()
   const branchTurns = new Map<string, number>()
 
@@ -123,7 +113,7 @@ export async function GET() {
           let fileVersion: string | undefined
           let fileDate: string | undefined
 
-          await readJSONLLines(f, (line: AnyLine) => {
+          await readJSONLLines(f, (line: TranscriptLine) => {
             if (!fileVersion && line.version) {
               fileVersion = line.version
               fileDate = line.timestamp

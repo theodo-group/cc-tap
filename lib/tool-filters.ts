@@ -4,7 +4,6 @@ import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import type { SearchScope, ToolSearchResult } from '@/lib/tool-search'
 
-/** One search filter shown as a colored layer on the flame chart */
 export interface ToolFilter {
   query: string
   scope: SearchScope
@@ -20,7 +19,6 @@ export function filterKey(f: ToolFilter): string {
   return `${f.scope}:${f.query.trim().toLowerCase()}`
 }
 
-/** URL form: `f=` for input-only filters, `fr=` for filters that also search results */
 export function filtersFromSearch(search: string): ToolFilter[] {
   const p = new URLSearchParams(search)
   const out: ToolFilter[] = []
@@ -45,7 +43,6 @@ export function searchUrl(sessionId: string, f: ToolFilter): string {
 
 export type SearchState = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ok'; result: ToolSearchResult }
 
-/** One fetch per session + filter, shared by every hook instance */
 const cache = new Map<string, Promise<SearchState>>()
 
 function fetchFilter(sessionId: string, f: ToolFilter): Promise<SearchState> {
@@ -58,7 +55,7 @@ function fetchFilter(sessionId: string, f: ToolFilter): Promise<SearchState> {
         return { status: 'ok', result: (await r.json()) as ToolSearchResult } as SearchState
       })
       .catch(err => {
-        cache.delete(key) // let a later attempt retry
+        cache.delete(key)
         return { status: 'error', error: String(err) } as SearchState
       })
     cache.set(key, p)
@@ -66,10 +63,6 @@ function fetchFilter(sessionId: string, f: ToolFilter): Promise<SearchState> {
   return p
 }
 
-/**
- * Resolve every filter's matches. Each filter is fetched once per session and
- * kept in a module cache, so re-adding a filter or reordering them is free.
- */
 export function useToolSearches(sessionId: string, filters: ToolFilter[]): Map<string, SearchState> {
   const keys = filters.map(filterKey)
   const swrKey = keys.length ? ['tool-search', sessionId, ...keys] : null

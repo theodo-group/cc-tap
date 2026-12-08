@@ -46,7 +46,6 @@ export default function ToolsPage() {
 
         {data && (
           <>
-            {/* Hero stat cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -109,7 +108,6 @@ export default function ToolsPage() {
               </Card>
             </div>
 
-            {/* Category legend */}
             <div className="flex flex-wrap gap-2">
               {Object.entries(CATEGORY_COLORS).map(([cat, color]) => (
                 <Badge key={cat} variant="outline" className="gap-1.5">
@@ -119,7 +117,6 @@ export default function ToolsPage() {
               ))}
             </div>
 
-            {/* Tool ranking */}
             <Card>
               <CardHeader>
                 <div className="flex items-start justify-between">
@@ -135,7 +132,6 @@ export default function ToolsPage() {
               </CardContent>
             </Card>
 
-            {/* Skill (slash-command) usage */}
             {data.skills.length > 0 && (
               <Card>
                 <CardHeader>
@@ -156,7 +152,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* MCP server details */}
             {data.mcp_servers.length > 0 && (
               <Card>
                 <CardHeader>
@@ -174,7 +169,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* Feature adoption */}
             <Card>
               <CardHeader>
                 <CardTitle>Feature Adoption</CardTitle>
@@ -191,7 +185,6 @@ export default function ToolsPage() {
               </CardContent>
             </Card>
 
-            {/* Error analysis */}
             {data.total_errors > 0 && (
               <Card>
                 <CardHeader>
@@ -221,7 +214,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* Version history */}
             {data.versions.length > 0 && (
               <Card>
                 <CardHeader>
@@ -234,7 +226,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* Git branch analytics */}
             {data.branches.length > 0 && (
               <Card>
                 <CardHeader>

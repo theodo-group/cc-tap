@@ -8,7 +8,6 @@ interface Props {
   models: ModelCostBreakdown[]
 }
 
-/** Renders nothing unless a model was charged at another entry's rates */
 export function UnpricedModelsAlert({ models }: Props) {
   const unpriced = models.filter(m => m.priced_as)
   if (unpriced.length === 0) return null

@@ -1,7 +1,3 @@
-// Model ids carry their version in the id itself, so labels are parsed rather
-// than listed: a new release (claude-opus-5-5, claude-sonnet-6) gets the right
-// label without touching this file.
-
 const FAMILIES = 'opus|sonnet|haiku|fable|mythos'
 
 // claude-opus-5-5, claude-opus-4-20250514, claude-opus-4-5@20251101,
@@ -13,7 +9,6 @@ const LEGACY_ID = new RegExp(`claude-(\\d+)(?:-(\\d))?-(${FAMILIES})(?=$|[-@:\\[
 
 export interface ParsedModel {
   family: string
-  /** "5.5", "4", ... */
   version: string
 }
 
@@ -31,14 +26,12 @@ export function parseModel(id: string): ParsedModel | null {
   return null
 }
 
-/** "claude-opus-5-5" -> "Opus 5.5"; null when the id is not a Claude model */
 export function modelLabel(id: string): string | null {
   const m = parseModel(id)
   if (!m) return null
   return `${m.family[0].toUpperCase()}${m.family.slice(1)} ${m.version}`
 }
 
-/** "claude-opus-5-5-20260901" -> "claude-opus-5.5"; null when the id is not a Claude model */
 export function modelShortId(id: string): string | null {
   const m = parseModel(id)
   return m ? `claude-${m.family}-${m.version}` : null

@@ -5,16 +5,12 @@ import path from 'path'
 import { FALLBACK_MODEL, agentsCost, sessionCost } from '@/lib/pricing'
 import { sliceSession } from '@/lib/session-ledger'
 
-// Fixture-driven test against a fake ~/.claude dir. CLAUDE_CONFIG_DIR is read
-// at module load, so the reader is imported dynamically after env setup.
 let tmpDir: string
 let reader: typeof import('@/lib/claude-reader')
 let previousClaudeConfigDir: string | undefined
 
 const SESSION_ID = 'abc12345-0000-0000-0000-000000000000'
-/** Earlier session that spawned sub-agents; sorted after SESSION_ID */
 const AGENT_SESSION_ID = 'def67890-0000-0000-0000-000000000000'
-/** Oldest session: assistant lines carry no model, plus one sub-agent */
 const LEGACY_SESSION_ID = '01234567-0000-0000-0000-000000000000'
 
 function assistantLine(ts: string, model: string | undefined, usage: Record<string, number>) {
@@ -117,8 +113,6 @@ describe('getAllSessionRecords', () => {
     expect(records).toHaveLength(3)
     for (const r of records) {
       const s = r.session
-      // Sub-agent turns can land after the orchestrator's last line, so the
-      // window covers every turn rather than [start_time, last_activity]
       const slice = sliceSession(r, { from: 0, to: Number.MAX_SAFE_INTEGER })!
       expect(slice.input_tokens).toBe(s.input_tokens)
       expect(slice.output_tokens).toBe(s.output_tokens)
@@ -180,7 +174,6 @@ describe('getAllParsedSessions', () => {
     const s = sessions.find(x => x.session_id === AGENT_SESSION_ID)!
     expect(s).toBeDefined()
 
-    // Orchestrator 10/20 + sonnet 2000/1000 + two model-less agents at 7/3
     expect(s.input_tokens).toBe(2024)
     expect(s.output_tokens).toBe(1026)
     expect(s.cache_read_input_tokens).toBe(3000)

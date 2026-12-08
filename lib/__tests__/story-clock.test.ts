@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createStoryClock } from '@/lib/story-clock'
 
-/** A clock driven by hand: `advance` moves real time and runs one frame per 10 ms. */
 function harness() {
   let time = 0
   let nextId = 1

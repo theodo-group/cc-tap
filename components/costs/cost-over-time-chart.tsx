@@ -22,7 +22,6 @@ const MODEL_COLORS: Record<string, string> = {
   'claude-haiku-4-5':       '#34d399',
 }
 
-// Longest key first so claude-fable-5-1-* takes the 5.1 colour, not Fable 5's
 const MODEL_COLOR_KEYS = Object.keys(MODEL_COLORS).sort((a, b) => b.length - a.length)
 
 function colorForModel(m: string): string {
@@ -54,7 +53,7 @@ export function CostOverTimeChart({ daily, window, onWindowChange }: Props) {
     const models = [...modelSet]
     return {
       data: sliced.map(d => ({
-        date: d.date.slice(5), // MM-DD
+        date: d.date.slice(5),
         ...Object.fromEntries(models.map(m => [m, d.costs[m] ?? 0])),
         total: d.total,
       })),

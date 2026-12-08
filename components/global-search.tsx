@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/command'
 import { apiFetch } from '@/lib/base-path'
 import { projectDisplayName } from '@/lib/decode'
+import type { PlanFile, MemoryEntry } from '@/lib/claude-reader'
+import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
 
 const PAGES = [
   { label: 'Overview',  href: '/'         },
@@ -33,18 +35,13 @@ const PAGES = [
 
 export function GlobalSearch() {
   const [open, setOpen] = useState(false)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [sessions, setSessions] = useState<any[]>([])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [projects, setProjects] = useState<any[]>([])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [plans, setPlans] = useState<any[]>([])
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [memories, setMemories] = useState<any[]>([])
+  const [sessions, setSessions] = useState<SessionWithFacet[]>([])
+  const [projects, setProjects] = useState<ProjectSummary[]>([])
+  const [plans, setPlans] = useState<PlanFile[]>([])
+  const [memories, setMemories] = useState<MemoryEntry[]>([])
   const [loaded, setLoaded] = useState(false)
   const router = useRouter()
 
-  // Lazy-load data on first open
   useEffect(() => {
     if (!open || loaded) return
     Promise.all([
@@ -61,14 +58,12 @@ export function GlobalSearch() {
     }).catch(() => setLoaded(true))
   }, [open, loaded])
 
-  // Listen for open-search custom event (fired by TopBar button)
   useEffect(() => {
     const handler = () => setOpen(true)
     window.addEventListener('open-search', handler)
     return () => window.removeEventListener('open-search', handler)
   }, [])
 
-  // Cmd+K / Ctrl+K shortcut
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {

@@ -48,7 +48,7 @@ describe('cachedReplay', () => {
     const file = writeLog('a', ['hello'])
     const first = await cachedReplay(file, 'a')
     const second = await cachedReplay(file, 'a')
-    expect(second.json).toBe(first.json)          // the same bytes, not a new parse
+    expect(second.json).toBe(first.json)
   })
 
   it('parses again once the log grows, and says so in the etag', async () => {
@@ -71,8 +71,8 @@ describe('cachedReplay', () => {
   it('keeps a session that is asked for again', async () => {
     const files = Object.fromEntries(['a', 'b', 'c'].map(n => [n, writeLog(n, [n])]))
     for (const n of ['a', 'b', 'c']) await cachedReplay(files[n], n)
-    await cachedReplay(files.a, 'a')                       // 'a' is wanted again
-    await cachedReplay(writeLog('d', ['d']), 'd')          // so 'b' goes, not 'a'
+    await cachedReplay(files.a, 'a')
+    await cachedReplay(writeLog('d', ['d']), 'd')
     expect(replayCacheState().map(e => e.sessionId)).toEqual(['c', 'a', 'd'])
   })
 })

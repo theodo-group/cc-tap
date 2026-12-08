@@ -15,8 +15,6 @@ export const dynamic = 'force-dynamic'
 export async function GET() {
   const now = Date.now()
   const [turns, config, account] = await Promise.all([
-    // A small margin past 7 days covers a pinned weekly window that opened
-    // slightly earlier than the trailing-7d cutoff.
     getRecentTurns(now - SEVEN_DAYS_MS - 36 * 60 * 60 * 1000),
     readConfig(),
     readAccountInfo(),

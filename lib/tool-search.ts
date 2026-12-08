@@ -2,27 +2,21 @@ import { readJSONLLines } from '@/lib/jsonl'
 import { listSubagentFiles, readAgentMeta } from '@/lib/subagent-files'
 import { findTerm, foldText, inputText, matchesAll, searchTerms } from '@/lib/search-query'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyLine = Record<string, any>
+import type { ContentBlock, TranscriptLine } from '@/lib/transcript-line'
 
 export type SearchScope = 'input' | 'all'
 
 export interface ToolMatch {
-  /** null for the orchestrator */
   agent_id: string | null
   agent_description?: string
-  /** wf_ run id when the agent was started by a Workflow run */
   workflow_id?: string
   timestamp: string
-  /** timestamp of the tool result, when one was recorded */
   end_timestamp?: string
   tool: string
   tool_use_id: string
-  /** uuid of the assistant message holding the call */
   turn_uuid: string
   snippet: string
   is_error?: boolean
-  /** true when the match came from the result text only */
   in_result?: boolean
 }
 
@@ -30,7 +24,6 @@ export interface ToolSearchResult {
   query: string
   scope: SearchScope
   total: number
-  /** may be shorter than total when capped */
   matches: ToolMatch[]
   truncated: boolean
 }
@@ -40,12 +33,10 @@ const SNIPPET_LEN = 160
 
 export function resultText(content: unknown): string {
   if (typeof content === 'string') return content
-  if (Array.isArray(content)) return content.map((c: AnyLine) => (typeof c === 'string' ? c : c?.text ?? '')).join('\n')
+  if (Array.isArray(content)) return content.map((c: string | ContentBlock) => (typeof c === 'string' ? c : c?.text ?? '')).join('\n')
   return ''
 }
 
-/** A short excerpt around the first term that matches, collapsed to one line.
- *  A term matched loosely is placed where its run starts. */
 export function makeSnippet(text: string, terms: readonly string[], len = SNIPPET_LEN): string {
   const flat = foldText(text, { caseSensitive: true }).trim()
   const hay = flat.toLowerCase()
@@ -68,8 +59,7 @@ interface Call {
   text: string
 }
 
-/** Collect tool calls and their results from one transcript; result text is kept only when asked */
-export function scanCalls(lines: AnyLine[], withResults: boolean): { calls: Call[]; results: Map<string, { text: string; is_error: boolean; timestamp: string }> } {
+export function scanCalls(lines: TranscriptLine[], withResults: boolean): { calls: Call[]; results: Map<string, { text: string; is_error: boolean; timestamp: string }> } {
   const calls: Call[] = []
   const results = new Map<string, { text: string; is_error: boolean; timestamp: string }>()
   for (const l of lines) {
@@ -90,19 +80,12 @@ export function scanCalls(lines: AnyLine[], withResults: boolean): { calls: Call
   return { calls, results }
 }
 
-async function readLines(filePath: string): Promise<AnyLine[]> {
-  const lines: AnyLine[] = []
+async function readLines(filePath: string): Promise<TranscriptLine[]> {
+  const lines: TranscriptLine[] = []
   await readJSONLLines(filePath, l => lines.push(l))
   return lines
 }
 
-/**
- * Search every tool call of a session (orchestrator plus sub-agents) for a
- * query, read as the Replay find bar reads one out of exact mode: every term
- * must appear, case-insensitively, a quoted part as that phrase, a lone word
- * loosely when it has no literal match. The tool name and its input are
- * searched; with scope `all`, the tool result text is too.
- */
 export async function searchToolCalls(
   jsonlPath: string,
   sessionId: string,

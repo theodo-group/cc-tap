@@ -40,7 +40,6 @@ function NavItem({
   href, label, icon: Icon, active, collapsed, fresh = false,
 }: {
   href: string; label: string; icon: React.ElementType; active: boolean; collapsed: boolean
-  /** Marks the entry as something new to go and look at */
   fresh?: boolean
 }) {
   const link = (
@@ -55,7 +54,6 @@ function NavItem({
           : 'font-normal text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground',
       )}
     >
-      {/* Active indicator: slim rounded accent bar at the row's leading edge */}
       {active && !collapsed && (
         <span
           aria-hidden
@@ -104,7 +102,6 @@ function SidebarContents({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
       <div className={cn(
         'flex h-16 shrink-0 items-center border-b border-sidebar-border',
         collapsed ? 'justify-center px-2' : 'justify-between px-4',
@@ -121,7 +118,6 @@ function SidebarContents({
         </button>
       </div>
 
-      {/* Nav */}
       <nav className={cn('flex-1 py-4 space-y-0.5 overflow-y-auto', collapsed ? 'px-1' : 'px-3')}>
         <TooltipProvider delayDuration={100}>
           {NAV.map(({ href, label, icon }) => (
@@ -139,7 +135,6 @@ function SidebarContents({
         </TooltipProvider>
       </nav>
 
-      {/* Footer */}
       <div className={cn(
         'border-t border-sidebar-border flex items-center',
         collapsed ? 'justify-center px-2 py-3' : 'justify-between px-4 py-3',
@@ -178,7 +173,6 @@ export function Sidebar() {
 
   return (
     <>
-      {/* Desktop sidebar */}
       <aside
         className={cn(
           'hidden md:flex fixed left-0 top-0 h-screen flex-col border-r border-sidebar-border bg-sidebar z-40',
@@ -189,7 +183,6 @@ export function Sidebar() {
         <SidebarContents collapsed={collapsed} />
       </aside>
 
-      {/* Mobile Sheet */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-56 p-0 bg-sidebar border-sidebar-border">
           <SidebarContents onNavigate={() => setMobileOpen(false)} />

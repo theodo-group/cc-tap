@@ -22,7 +22,6 @@ const fetcher = (url: string) =>
 interface Props {
   sessionId: string
   run: WorkflowRun | null
-  /** The run's agents, in phase order */
   agents: AgentRun[]
   onClose(): void
   onOpenAgent(agent: AgentRun): void
@@ -64,7 +63,6 @@ function Capped({ value }: { value: CappedText }) {
   )
 }
 
-/** One agent as a chip that opens its drawer */
 function AgentChip({ agent, onOpen }: { agent: AgentRun; onOpen(a: AgentRun): void }) {
   const state = agent.workflow_state
   const color = state ? WORKFLOW_STATE_COLORS[state] : OUTCOME_COLORS[agent.outcome]
@@ -223,7 +221,6 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
 
             <Separator />
 
-            {/* Keyed by run so the sections start collapsed for a new run */}
             <div key={w.id} className="space-y-3 pb-6">
               <h3 className="px-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Run details</h3>
               {detailError && (

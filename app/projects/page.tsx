@@ -37,7 +37,6 @@ export default function ProjectsPage() {
     range_days: number
     trends: ProjectTrend[]
   }>(
-    // Trends walks every session server-side; only fetch/poll while the tab is open
     activeTab === 'trends' ? `/api/projects/trends?range=${trendRange}` : null,
     fetcher,
     { refreshInterval: 5_000 }
@@ -98,7 +97,6 @@ export default function ProjectsPage() {
           </div>
 
           <TabsContent value="grid" className="space-y-4">
-            {/* Search + sort toolbar */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               <div className="relative flex-1 w-full sm:max-w-xs">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

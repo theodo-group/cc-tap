@@ -55,7 +55,6 @@ function sessionModelUsage(session: SessionMeta): Record<string, ModelUsage> {
     costUSD: 0,
     webSearchRequests: 0,
   }
-  // Priced here, like the ledger prices the others: a model's costUSD is summed across sessions
   return { [FALLBACK_MODEL]: { ...usage, costUSD: estimateTotalCostFromModel(FALLBACK_MODEL, usage) } }
 }
 
@@ -69,7 +68,6 @@ export async function GET(req: Request) {
     : sessions
 
   const modelUsage: Record<string, ModelUsage> = {}
-  // Models of the sessions priced from the table: only those can be charged at a borrowed rate
   const estimatedModels = new Set<string>()
   let sessionsEstimated = 0
   for (const session of filteredSessions) {
@@ -92,7 +90,6 @@ export async function GET(req: Request) {
     }
   }
 
-  // ── Per-model breakdown ────────────────────────────────────────────────────
   let totalCost = 0
   let totalSavings = 0
   const models: ModelCostBreakdown[] = Object.entries(modelUsage).map(([model, usage]) => {
@@ -113,7 +110,6 @@ export async function GET(req: Request) {
     }
   }).sort((a, b) => b.estimated_cost - a.estimated_cost)
 
-  // ── Daily cost by model ────────────────────────────────────────────────────
   const dailyUsage = new Map<string, Record<string, ModelUsage>>()
   for (const session of filteredSessions) {
     const date = session.start_time.slice(0, 10)
@@ -146,7 +142,6 @@ export async function GET(req: Request) {
     })
     .sort((a, b) => a.date.localeCompare(b.date))
 
-  // ── Cost by project ────────────────────────────────────────────────────────
   const projectMap = new Map<string, { cost: number; input: number; output: number }>()
   for (const s of filteredSessions) {
     const slug = s.project_path ?? ''
