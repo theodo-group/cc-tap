@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { Command as CommandPrimitive } from "cmdk"
-import { SearchIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -25,18 +24,21 @@ function Command({
 
 function CommandDialog({
   children,
+  filter,
   ...props
-}: React.ComponentProps<typeof Dialog>) {
+}: React.ComponentProps<typeof Dialog> & {
+  filter?: React.ComponentProps<typeof CommandPrimitive>["filter"]
+}) {
   return (
     <Dialog {...props}>
       <DialogContent
-        className="overflow-hidden p-0 max-w-xl"
+        className="gap-0 overflow-hidden rounded-md bg-popover p-0 sm:max-w-xl"
         showCloseButton={false}
       >
         <VisuallyHidden.Root>
           <DialogTitle>Command Palette</DialogTitle>
         </VisuallyHidden.Root>
-        <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-4 [&_[cmdk-input-wrapper]_svg]:w-4 [&_[cmdk-input]]:h-11 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5">
+        <Command filter={filter} className="rounded-none font-mono">
           {children}
         </Command>
       </DialogContent>
@@ -49,11 +51,11 @@ function CommandInput({
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div className="flex items-center border-b border-border px-3" cmdk-input-wrapper="">
-      <SearchIcon className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+    <div className="flex items-center gap-3 border-b border-border px-4" cmdk-input-wrapper="">
+      <span aria-hidden className="select-none text-sm font-bold text-primary">❯</span>
       <CommandPrimitive.Input
         className={cn(
-          "flex h-11 w-full rounded-md bg-transparent py-3 text-sm font-mono outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+          "flex h-12 w-full bg-transparent text-sm caret-primary outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}
         {...props}
@@ -68,7 +70,7 @@ function CommandList({
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
     <CommandPrimitive.List
-      className={cn("max-h-[400px] overflow-y-auto overflow-x-hidden", className)}
+      className={cn("max-h-[min(60vh,460px)] scroll-py-8 overflow-y-auto overflow-x-hidden pb-2", className)}
       {...props}
     />
   )
@@ -79,7 +81,7 @@ function CommandEmpty({
 }: React.ComponentProps<typeof CommandPrimitive.Empty>) {
   return (
     <CommandPrimitive.Empty
-      className="py-8 text-center text-sm text-muted-foreground/50 font-mono"
+      className="px-4 py-8 text-sm text-muted-foreground"
       {...props}
     />
   )
@@ -87,26 +89,25 @@ function CommandEmpty({
 
 function CommandGroup({
   className,
+  heading,
+  hint,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Group>) {
+}: React.ComponentProps<typeof CommandPrimitive.Group> & { hint?: string }) {
   return (
     <CommandPrimitive.Group
+      heading={
+        heading && (
+          <span className="flex items-center gap-3">
+            {heading}
+            <span aria-hidden className="h-px flex-1 bg-border" />
+            {hint && <span className="normal-case tracking-normal">{hint}</span>}
+          </span>
+        )
+      }
       className={cn(
-        "overflow-hidden p-1 text-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground",
+        "text-foreground [&_[cmdk-group-heading]]:px-4 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-4 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.2em] [&_[cmdk-group-heading]]:text-muted-foreground",
         className
       )}
-      {...props}
-    />
-  )
-}
-
-function CommandSeparator({
-  className,
-  ...props
-}: React.ComponentProps<typeof CommandPrimitive.Separator>) {
-  return (
-    <CommandPrimitive.Separator
-      className={cn("-mx-1 h-px bg-border", className)}
       {...props}
     />
   )
@@ -114,14 +115,33 @@ function CommandSeparator({
 
 function CommandItem({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   return (
     <CommandPrimitive.Item
       className={cn(
-        "relative flex cursor-pointer gap-2 select-none items-center rounded-sm px-2 py-2 text-sm outline-none font-mono",
+        "group flex cursor-pointer select-none items-center gap-3 px-4 py-1.5 text-sm outline-none",
         "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
-        "data-[selected=true]:bg-primary/15 data-[selected=true]:text-foreground data-[selected=true]:shadow-[inset_2px_0_0_var(--primary)]",
+        "data-[selected=true]:bg-foreground data-[selected=true]:text-background",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      <span aria-hidden className="invisible w-3 text-xs group-data-[selected=true]:visible">↵</span>
+    </CommandPrimitive.Item>
+  )
+}
+
+function CommandMeta({
+  className,
+  ...props
+}: React.ComponentProps<"span">) {
+  return (
+    <span
+      className={cn(
+        "ml-auto shrink-0 text-xs text-muted-foreground group-data-[selected=true]:text-background/70",
         className
       )}
       {...props}
@@ -129,14 +149,14 @@ function CommandItem({
   )
 }
 
-function CommandShortcut({
+function CommandKbd({
   className,
   ...props
-}: React.ComponentProps<"span">) {
+}: React.ComponentProps<"kbd">) {
   return (
-    <span
+    <kbd
       className={cn(
-        "ml-auto text-[10px] tracking-widest text-muted-foreground font-mono uppercase",
+        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-current/25 px-1 font-mono text-[10px] leading-none",
         className
       )}
       {...props}
@@ -151,7 +171,7 @@ export {
   CommandGroup,
   CommandInput,
   CommandItem,
+  CommandKbd,
   CommandList,
-  CommandSeparator,
-  CommandShortcut,
+  CommandMeta,
 }

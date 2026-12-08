@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-const G_MAP: Record<string, string> = {
+export const G_MAP: Record<string, string> = {
   h: '/',
   s: '/sessions',
   p: '/projects',
