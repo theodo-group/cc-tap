@@ -14,6 +14,7 @@ import type {
 import { slugToPath } from '@/lib/decode'
 import { listSubagentFiles, readAgentMeta, type SubagentFile } from '@/lib/subagent-files'
 import { pruneScanCache, scanFile } from '@/lib/transcript-scan'
+import { claudeConfigDir } from '@/lib/state-dir'
 import { mapPool, readJSONLLines } from '@/lib/jsonl'
 import { FALLBACK_MODEL, estimateCostFromUsage, requestMultiplier } from '@/lib/pricing'
 import { LedgerBuilder, NO_MODEL, flagsTerms, hasModeledTurns, ledgerMetrics, termsFlags, type TurnLedger } from '@/lib/session-ledger'
@@ -90,7 +91,7 @@ export async function resolveProjectPath(slug: string): Promise<string> {
 }
 
 function claudeDir(): string {
-  return process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
+  return claudeConfigDir() ?? path.join(os.homedir(), '.claude')
 }
 
 export function claudePath(...segments: string[]): string {
@@ -996,7 +997,7 @@ export interface ClaudeAccountInfo {
 }
 
 function claudeGlobalConfigPath(): string {
-  return path.join(process.env.CLAUDE_CONFIG_DIR ?? os.homedir(), '.claude.json')
+  return path.join(claudeConfigDir() ?? os.homedir(), '.claude.json')
 }
 
 export async function readAccountInfo(): Promise<ClaudeAccountInfo> {

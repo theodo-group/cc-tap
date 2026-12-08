@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'fs'
+import { existsSync, mkdtempSync, rmSync } from 'fs'
 import os from 'os'
 import path from 'path'
-import { devDemoRoot, stateDir, statePath } from '@/lib/state-dir'
+import { claudeConfigDir, devDemoRoot, stateDir, statePath } from '@/lib/state-dir'
+import { claudePath } from '@/lib/claude-reader'
 import { setupDemoData } from '@/lib/demo-data'
 import { configDir } from '@/lib/config'
 import { teamDir } from '@/lib/team-reader'
@@ -73,7 +74,26 @@ describe('demo mode', () => {
 
     const root = devDemoRoot()
     expect(inside(root, tmp)).toBe(true)
-    expect(process.env.CLAUDE_CONFIG_DIR).toBe(path.join(root, '.claude'))
+    expect(claudePath('projects')).toBe(path.join(root, '.claude', 'projects'))
+    for (const p of resolvedPaths()) {
+      expect(inside(p, root), p).toBe(true)
+      expect(touchesRealState(p), p).toBe(false)
+    }
+  })
+
+  it('dev demo: reads the demo dataset without relying on process.env changes, which next dev resets', () => {
+    process.env.CC_LENS_DEMO = '1'
+    process.env.CC_LENS_CONFIG_DIR = realState
+    const launchEnv = { ...process.env }
+
+    setupDemoData()
+    for (const k of ENV_KEYS) delete process.env[k]
+    Object.assign(process.env, launchEnv)
+
+    const root = devDemoRoot()
+    expect(claudeConfigDir()).toBe(path.join(root, '.claude'))
+    expect(claudePath('projects')).toBe(path.join(root, '.claude', 'projects'))
+    expect(existsSync(path.join(root, '.claude', 'projects'))).toBe(true)
     for (const p of resolvedPaths()) {
       expect(inside(p, root), p).toBe(true)
       expect(touchesRealState(p), p).toBe(false)
