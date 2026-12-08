@@ -12,6 +12,7 @@ import {
   type TooltipContentProps,
 } from 'recharts'
 import { useTheme } from '@/components/theme-provider'
+import { pluralize } from '@/lib/decode'
 
 interface Props {
   hourCounts: Record<string, number>
@@ -25,7 +26,7 @@ function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<n
   return (
     <div className="bg-card border border-border rounded-lg px-3 py-2 text-[13px]">
       <p className="text-muted-foreground">{h12}:00 {period}</p>
-      <p className="text-primary font-bold">{payload[0].value} sessions</p>
+      <p className="text-primary font-bold">{payload[0].value} {pluralize(payload[0].value, 'session')}</p>
     </div>
   )
 }

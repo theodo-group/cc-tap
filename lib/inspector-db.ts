@@ -1,26 +1,25 @@
 import path from 'path'
-import os from 'os'
 import fs from 'fs'
 import zlib from 'zlib'
 import { DatabaseSync } from 'node:sqlite'
 import type { CaptureRow, CaptureSummary, CaptureDetail, AnthropicRequestBody } from '@/types/inspector'
+import { statePath } from '@/lib/state-dir'
 
-const ROOT = path.join(os.homedir(), '.cc-lens')
-const DB_PATH = path.join(ROOT, 'inspector.db')
-const PAYLOADS_DIR = path.join(ROOT, 'payloads')
+const dbPath = () => statePath('inspector.db')
+const payloadsDir = () => statePath('payloads')
 
 let _db: DatabaseSync | null = null
 
 function getDb(): DatabaseSync | null {
   if (_db) return _db
-  if (!fs.existsSync(DB_PATH)) return null
-  _db = new DatabaseSync(DB_PATH, { readOnly: true })
+  if (!fs.existsSync(dbPath())) return null
+  _db = new DatabaseSync(dbPath(), { readOnly: true })
   _db.exec('PRAGMA journal_mode = WAL')
   return _db
 }
 
 export function inspectorAvailable(): boolean {
-  return fs.existsSync(DB_PATH)
+  return fs.existsSync(dbPath())
 }
 
 function rowToSummary(r: CaptureRow): CaptureSummary {
@@ -77,7 +76,7 @@ export function getCapture(requestId: string): CaptureDetail | null {
   const summary = rowToSummary(row)
   let request_body: AnthropicRequestBody | null = null
   try {
-    const reqAbs = path.join(PAYLOADS_DIR, row.request_body_path)
+    const reqAbs = path.join(payloadsDir(), row.request_body_path)
     if (fs.existsSync(reqAbs)) {
       const buf = zlib.gunzipSync(fs.readFileSync(reqAbs))
       request_body = JSON.parse(buf.toString('utf8')) as AnthropicRequestBody
@@ -87,7 +86,7 @@ export function getCapture(requestId: string): CaptureDetail | null {
   let response_text: string | null = null
   if (row.response_body_path) {
     try {
-      const resAbs = path.join(PAYLOADS_DIR, row.response_body_path)
+      const resAbs = path.join(payloadsDir(), row.response_body_path)
       if (fs.existsSync(resAbs)) {
         response_text = zlib.gunzipSync(fs.readFileSync(resAbs)).toString('utf8')
       }

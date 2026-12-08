@@ -15,7 +15,7 @@ import {
 import type { AgentRun, AgentOutcome, AgentTimeline, ContextEvent, ContextEventType, WorkflowAgentState, WorkflowRun } from '@/types/claude'
 import { buildCompressedScale, clockTicks, formatClock, formatDayClock, type CompressedScale } from '@/lib/time-scale'
 import { intersectsWindow, normalizeWindow, timelineIntervals, type TimeWindow } from '@/lib/time-window'
-import { formatCost, formatDurationMs, formatTokens } from '@/lib/decode'
+import { formatCost, formatDurationMs, formatTokens, pluralize } from '@/lib/decode'
 import { WORKFLOW_STATE_LABEL, groupByRun, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
 
 export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
@@ -427,7 +427,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           <span style={{ color: row.color }}>{w.status}</span>
           {w.attempts > 1 && <span>{w.attempts} attempts</span>}
           {!w.has_record && <span className="italic">record pending</span>}
-          <span>{w.agent_count} agents</span>
+          <span>{w.agent_count} {pluralize(w.agent_count, 'agent')}</span>
           {w.done_count > 0 && <span style={{ color: OUTCOME_COLORS.completed }}>{w.done_count} done</span>}
           {w.error_count - w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}>{w.error_count - w.blocked_count} failed</span>}
           {w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}>{w.blocked_count} blocked</span>}
