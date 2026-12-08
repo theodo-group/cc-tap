@@ -35,6 +35,17 @@ describe('formatters', () => {
     expect(formatTokens(1_200_000_000)).toBe('1.2B')
   })
 
+  it('formats negative token counts with a minus sign at the same scale', () => {
+    expect(formatTokens(-500)).toBe('−500')
+    expect(formatTokens(-1_500)).toBe('−1.5K')
+  })
+
+  it('marks positive token counts with a plus when signed', () => {
+    expect(formatTokens(1_500, { signed: true })).toBe('+1.5K')
+    expect(formatTokens(-1_500, { signed: true })).toBe('−1.5K')
+    expect(formatTokens(0, { signed: true })).toBe('0')
+  })
+
   it('formats costs with precision by magnitude', () => {
     expect(formatCost(0)).toBe('$0.00')
     expect(formatCost(0.0042)).toBe('$0.0042')
