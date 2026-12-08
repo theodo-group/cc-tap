@@ -40,7 +40,7 @@ export function AgentTranscript({ sessionId, agentId, scrollToMs }: Props) {
     return map
   }, [data])
 
-  const search = useReplaySearch(data?.turns, toolResults, { names: DRAWER_HIGHLIGHTS, root })
+  const search = useReplaySearch(data?.turns, { names: DRAWER_HIGHLIGHTS, root })
 
   const target = useMemo(() => {
     if (scrollToMs === undefined || !data) return null

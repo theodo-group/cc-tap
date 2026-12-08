@@ -9,6 +9,11 @@ export const WORKFLOW_STATE_LABEL: Record<WorkflowAgentState, string> = {
   queued:  'queued',
 }
 
+export function attemptLabel(attempt: number | undefined, reason: string | undefined): string | null {
+  if (!attempt || attempt < 2) return null
+  return reason ? `attempt ${attempt} (${reason})` : `attempt ${attempt}`
+}
+
 export function isBlocked(a: AgentRun): boolean {
   return a.workflow?.state === 'blocked'
 }

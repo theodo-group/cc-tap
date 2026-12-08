@@ -18,6 +18,8 @@ interface Props {
   sessionId: string
   timeline: AgentTimeline
   window: TimeWindow | null
+  expanded: Set<string> | undefined
+  onExpandedChange(next: Set<string>): void
   onWindowChange(w: TimeWindow | null): void
   onSelectAgent(agent: AgentRun, atMs?: number): void
   onSelectWorkflow(run: WorkflowRun): void
@@ -28,7 +30,8 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
   const items: Array<[string, string]> = [
     ['Orchestrator active', BUSY_COLOR],
     ['Completed', OUTCOME_COLORS.completed],
-    ['Failed / killed', OUTCOME_COLORS.failed],
+    ['Failed', OUTCOME_COLORS.failed],
+    ['Killed', OUTCOME_COLORS.killed],
     ['Running', OUTCOME_COLORS.running],
     ['Unknown', OUTCOME_COLORS.unknown],
   ]
@@ -75,9 +78,9 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
 
 const MATCH_LIST_PAGE = 100
 
-export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
+export function AgentTimelineTab({ sessionId, timeline, window: win, expanded: expandedState, onExpandedChange, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
   const runs = useMemo(() => timeline.workflows ?? [], [timeline])
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(runs.length === 1 ? [runs[0].id] : []))
+  const expanded = useMemo(() => expandedState ?? new Set(runs.length === 1 ? [runs[0].id] : []), [expandedState, runs])
   const [zoom, setZoom] = useState(true)
 
   const searchParams = useSearchParams()
@@ -92,13 +95,11 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
   const [listLimit, setListLimit] = useState(MATCH_LIST_PAGE)
 
   const onToggle = useCallback((id: string) => {
-    setExpanded(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }, [])
+    const next = new Set(expanded)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    onExpandedChange(next)
+  }, [expanded, onExpandedChange])
   const onSelect = onSelectAgent
   const onOrchestratorClick = onOpenOrchestratorAt
 
@@ -146,9 +147,10 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     const visibleRuns = runs.filter(w => intersectsWindow(w.start, w.end, win))
     const cost = visibleAgents.reduce((s, a) => s + a.estimated_cost, 0)
     const blocked = wfAgents.filter(isBlocked).length
-    const failed = visibleAgents.filter(a => (a.outcome === 'failed' || a.outcome === 'killed') && !isBlocked(a)).length
+    const failed = visibleAgents.filter(a => a.outcome === 'failed' && !isBlocked(a)).length
+    const killed = visibleAgents.filter(a => a.outcome === 'killed' && !isBlocked(a)).length
     const running = visibleAgents.filter(a => a.outcome === 'running').length + visibleRuns.filter(w => w.status === 'running').length
-    return { top: top.length, nested: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, blocked, running }
+    return { top: top.length, nested: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, killed, blocked, running }
   }, [visibleAgents, runs, win])
   const empty = timeline.agents.length === 0 && runs.length === 0
 
@@ -171,6 +173,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           {stats.nested > 0 && <span className="text-muted-foreground"> · {stats.nested} nested</span>}
           {stats.wfAgents > 0 && <span className="text-muted-foreground"> · {stats.wfAgents} workflow agents</span>}
           {stats.failed > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.failed} failed</span>}
+          {stats.killed > 0 && <span style={{ color: OUTCOME_COLORS.killed }}> · {stats.killed} killed</span>}
           {stats.blocked > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.blocked} blocked</span>}
           {stats.running > 0 && <span style={{ color: OUTCOME_COLORS.running }}> · {stats.running} running</span>}
           <span className="text-muted-foreground"> · agents cost {formatCost(stats.cost)}</span>
@@ -188,8 +191,8 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           )}
           {expandable.length > 0 && (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set(expandable))}>Expand all</Button>
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>Collapse all</Button>
+              <Button variant="ghost" size="sm" onClick={() => onExpandedChange(new Set(expandable))}>Expand all</Button>
+              <Button variant="ghost" size="sm" onClick={() => onExpandedChange(new Set())}>Collapse all</Button>
             </>
           )}
         </div>

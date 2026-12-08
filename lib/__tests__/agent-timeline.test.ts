@@ -312,7 +312,7 @@ describe('workflows', () => {
     expect(a).toMatchObject({
       name: 'gen', summary: 'Gen', status: 'completed', task_ids: ['w111', 'w111b'], attempts: 2, resumed: true,
       launch_tool_use_id: 'toolu_W1', launch_turn_uuid: 'a1', has_record: true, agent_count: 4,
-      done_count: 1, error_count: 3, blocked_count: 1, running_count: 0, total_tokens: 100, total_tool_calls: 3,
+      done_count: 1, error_count: 3, blocked_count: 1, running_count: 0, queued_count: 0, total_tokens: 100, total_tool_calls: 3,
       phases: [{ number: 1, title: 'P1', detail: 'd' }, { number: 2, title: 'P2' }],
       error: undefined, script_path: '/repo/.claude/workflows/gen.mjs', default_model: 'claude-opus-5[1m]',
     })
@@ -370,7 +370,7 @@ describe('workflows', () => {
   it('marks a killed run and its unfinished agents as killed', async () => {
     const tl = await parseAgentTimeline(wjsonl, S, Date.UTC(2027, 0, 1))
     const k = tl.workflows.find(w => w.id === RUN_K)!
-    expect(k).toMatchObject({ name: 'killer', status: 'killed', error: 'Error: Workflow aborted', agent_count: 2, running_count: 2 })
+    expect(k).toMatchObject({ name: 'killer', status: 'killed', error: 'Error: Workflow aborted', agent_count: 2, running_count: 1, queued_count: 1 })
     expect(tl.agents.find(x => x.id === 'a5555555555555555')).toMatchObject({ outcome: 'killed', workflow: { state: 'running' } })
     expect(tl.agents.find(x => x.id === `${RUN_K}#2`)).toMatchObject({ outcome: 'killed', has_transcript: false, description: 'never', workflow: { state: 'queued' } })
   })

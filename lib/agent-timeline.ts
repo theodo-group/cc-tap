@@ -331,14 +331,15 @@ function runName(run: WorkflowRunInput, launches: RunLaunch[], scriptPath: strin
     ?? run.runId
 }
 
-function stateCounts(rows: WorkflowAgentRun[]): Pick<WorkflowRun, 'done_count' | 'error_count' | 'blocked_count' | 'running_count'> {
+function stateCounts(rows: WorkflowAgentRun[]): Pick<WorkflowRun, 'done_count' | 'error_count' | 'blocked_count' | 'running_count' | 'queued_count'> {
   const states = rows.map(r => r.workflow.state)
   const count = (...xs: WorkflowAgentState[]) => states.filter(s => s && xs.includes(s)).length
   return {
     done_count: count('done', 'cached'),
     error_count: count('error', 'blocked'),
     blocked_count: count('blocked'),
-    running_count: count('running', 'queued'),
+    running_count: count('running'),
+    queued_count: count('queued'),
   }
 }
 

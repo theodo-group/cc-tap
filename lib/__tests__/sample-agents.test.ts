@@ -75,6 +75,14 @@ describe('demo dataset agents and workflows', () => {
     expect(plain.every(a => a.turns > 0 && a.estimated_cost > 0)).toBe(true)
   })
 
+  it('keeps the work after a continuation inside the agent run, even when a later episode shifts the session', () => {
+    const continued = [...timelines.values()].flatMap(t => t.agents).filter(a => a.continued_at.length > 0)
+    expect(continued.length).toBeGreaterThan(0)
+    for (const a of continued) {
+      for (const at of a.continued_at) expect(at < a.end, `${a.id} continued at ${at}, ends ${a.end}`).toBe(true)
+    }
+  })
+
   it('writes workflow runs the timeline reads back with phases, states, retries and tool calls', () => {
     expect(summary.workflows.map(w => w.status)).toEqual(['completed', 'failed', 'running'])
     for (const { sessionId, runId, status } of summary.workflows) {

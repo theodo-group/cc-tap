@@ -92,6 +92,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
   }, [meta, win, windowedReplay])
 
   const [tab, setTab] = useState('replay')
+  const [agentsExpanded, setAgentsExpanded] = useState<Set<string>>()
 
   const [drawer, setDrawer] = useState<Drawer>(null)
   const [orchestratorAt, setOrchestratorAt] = useState<number | null>(null)
@@ -118,7 +119,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
     return map
   }, [sessionReplay])
   const [listRoot, setListRoot] = useState<HTMLDivElement | null>(null)
-  const search = useReplaySearch(sessionReplay?.turns, toolResults, {
+  const search = useReplaySearch(sessionReplay?.turns, {
     names: REPLAY_HIGHLIGHTS,
     root: listRoot,
     enabled: tab === 'replay',
@@ -407,7 +408,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
             </div>
           )}
           {tab === 'agents' && timeline && (
-            <AgentTimelineTab sessionId={id} timeline={timeline} window={win} onWindowChange={onWindowChange} onSelectAgent={onSelectAgent} onSelectWorkflow={onSelectWorkflow} onOpenOrchestratorAt={onOpenOrchestratorAt} />
+            <AgentTimelineTab sessionId={id} timeline={timeline} window={win} expanded={agentsExpanded} onExpandedChange={setAgentsExpanded} onWindowChange={onWindowChange} onSelectAgent={onSelectAgent} onSelectWorkflow={onSelectWorkflow} onOpenOrchestratorAt={onOpenOrchestratorAt} />
           )}
         </TabsContent>
 

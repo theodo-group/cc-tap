@@ -1,55 +1,101 @@
 import type { ReplayTurn } from '@/types/claude'
-import { findTerm, fold, foldText, inputText, matchesAny, searchTerms, type SearchOptions } from '@/lib/search-query'
+import { findTerm, fold, foldText, matchesAny, searchTerms, type SearchOptions } from '@/lib/search-query'
+import { toolCallHeaderText, toolInputJson, toolResultShownText } from '@/lib/tool-display'
 
 export type { SearchOptions } from '@/lib/search-query'
+
+export type SearchPart = 'text' | 'thinking' | `call:${string}` | `input:${string}` | `result:${string}`
+
+export const callPart = (toolUseId: string): SearchPart => `call:${toolUseId}`
+export const inputPart = (toolUseId: string): SearchPart => `input:${toolUseId}`
+export const resultPart = (toolUseId: string): SearchPart => `result:${toolUseId}`
 
 export interface ReplayHit {
   index: number
   uuid: string
 }
 
-export function turnSearchText(
-  turn: ReplayTurn,
-  toolResults?: Map<string, { content: string; is_error: boolean }>,
-): string {
-  const parts: string[] = [turn.text ?? '']
-  if (turn.thinking_text) parts.push(turn.thinking_text)
-  for (const c of turn.tool_calls ?? []) {
-    parts.push(c.name)
-    parts.push(inputText(c.input))
-    const res = toolResults?.get(c.id)
-    if (res) parts.push(res.content)
+export interface ReplayOccurrence extends ReplayHit {
+  part: SearchPart
+  ordinal: number
+}
+
+export const MAX_OCCURRENCES = 10_000
+
+interface TurnPart {
+  part: SearchPart
+  text: string
+}
+
+export function turnParts(turn: ReplayTurn): TurnPart[] {
+  const parts: TurnPart[] = turn.type === 'user'
+    ? [
+        { part: 'text', text: turn.text ?? '' },
+        ...(turn.tool_results ?? []).map(r => ({ part: resultPart(r.tool_use_id), text: toolResultShownText(r.content, r.is_error) })),
+      ]
+    : [
+        { part: 'thinking', text: turn.thinking_text ?? '' },
+        ...(turn.tool_calls ?? []).flatMap(c => [
+          { part: callPart(c.id), text: toolCallHeaderText(c) },
+          { part: inputPart(c.id), text: toolInputJson(c) },
+        ]),
+        { part: 'text', text: turn.text ?? '' },
+      ]
+  return parts.filter(p => p.text)
+}
+
+export interface FoldedTurns {
+  texts: readonly string[]
+  partStarts: readonly (readonly number[])[]
+}
+
+function foldTurns(turns: readonly ReplayTurn[], foldPart: (text: string) => string): FoldedTurns {
+  const texts: string[] = []
+  const partStarts: number[][] = []
+  for (const turn of turns) {
+    let text = ''
+    const starts: number[] = []
+    for (const { text: raw } of turnParts(turn)) {
+      if (text) text += ' '
+      starts.push(text.length)
+      text += foldPart(raw)
+    }
+    texts.push(text)
+    partStarts.push(starts)
   }
-  for (const r of turn.tool_results ?? []) parts.push(r.content)
-  return parts.filter(Boolean).join('\n')
+  return { texts, partStarts }
 }
 
 export interface ReplayIndex {
   uuids: readonly string[]
-  lowered: readonly string[]
-  cased?: readonly string[]
-  refold: () => string[]
+  parts: readonly (readonly SearchPart[])[]
+  lowered: FoldedTurns
+  cased?: FoldedTurns
+  refold: () => FoldedTurns
   previousSearch?: PreviousSearch
 }
 
-export function buildReplayIndex(
-  turns: readonly ReplayTurn[],
-  toolResults?: Map<string, { content: string; is_error: boolean }>,
-): ReplayIndex {
-  const refold = () => turns.map(t => fold(turnSearchText(t, toolResults)))
+export function buildReplayIndex(turns: readonly ReplayTurn[]): ReplayIndex {
   return {
     uuids: turns.map(t => t.uuid),
-    lowered: turns.map(t => foldText(turnSearchText(t, toolResults))),
-    refold,
+    parts: turns.map(t => turnParts(t).map(p => p.part)),
+    lowered: foldTurns(turns, text => foldText(text)),
+    refold: () => foldTurns(turns, fold),
   }
 }
 
-function ensureCasedTexts(index: ReplayIndex): readonly string[] {
+function ensureCasedTexts(index: ReplayIndex): FoldedTurns {
   return (index.cased ??= index.refold())
 }
 
 function releaseCasedTexts(index: ReplayIndex): void {
   index.cased = undefined
+}
+
+function foldedFor(index: ReplayIndex, caseSensitive: boolean): FoldedTurns {
+  if (caseSensitive) return ensureCasedTexts(index)
+  releaseCasedTexts(index)
+  return index.lowered
 }
 
 export interface PreviousSearch {
@@ -74,8 +120,7 @@ export function searchIndex(
   const terms = searchTerms(query, options)
   if (terms.length === 0) return []
 
-  if (!caseSensitive) releaseCasedTexts(index)
-  const texts = caseSensitive ? ensureCasedTexts(index) : index.lowered
+  const { texts } = foldedFor(index, caseSensitive)
   const hits: ReplayHit[] = []
   const look = (i: number) => {
     const text = texts[i]
@@ -92,6 +137,59 @@ export function searchIndex(
   return hits
 }
 
+function partAt(starts: readonly number[], at: number): number {
+  let lo = 0
+  let hi = starts.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if (starts[mid] <= at) lo = mid
+    else hi = mid - 1
+  }
+  return lo
+}
+
+/** Every place the query's terms appear, turn by turn and part by part in the
+ *  order a turn card shows its parts. `ordinal` counts the occurrences inside
+ *  one part, in text order. Past `budget`, a turn adds only its first one. */
+export function listOccurrences(
+  index: ReplayIndex,
+  hits: readonly ReplayHit[],
+  query: string,
+  options: SearchOptions = {},
+  budget = MAX_OCCURRENCES,
+): ReplayOccurrence[] {
+  const terms = searchTerms(query, options)
+  if (terms.length === 0) return []
+  const { texts, partStarts } = foldedFor(index, options.caseSensitive ?? false)
+  const out: ReplayOccurrence[] = []
+  for (const { index: i, uuid } of hits) {
+    const text = texts[i]
+    const starts = partStarts[i]
+    const parts = index.parts[i]
+    const room = Math.max(1, budget - out.length)
+    const found: Array<{ at: number; part: number }> = []
+    for (const term of terms) {
+      let taken = 0
+      for (let at = text.indexOf(term); at >= 0 && taken < room; at = text.indexOf(term, at + term.length)) {
+        const part = partAt(starts, at)
+        const end = part + 1 < starts.length ? starts[part + 1] - 1 : text.length
+        if (at + term.length > end) continue
+        found.push({ at, part })
+        taken++
+      }
+    }
+    found.sort((a, b) => a.at - b.at)
+    const ordinals = new Map<number, number>()
+    for (const { part } of found.slice(0, room)) {
+      const ordinal = ordinals.get(part) ?? 0
+      ordinals.set(part, ordinal + 1)
+      out.push({ index: i, uuid, part: parts[part], ordinal })
+    }
+    if (found.length === 0 && parts.length > 0) out.push({ index: i, uuid, part: parts[0], ordinal: 0 })
+  }
+  return out
+}
+
 export interface TurnMatch {
   text: boolean
   thinking: boolean
@@ -106,7 +204,6 @@ function holds(text: string | undefined, terms: readonly string[], options: Sear
 export function matchTurnParts(
   turn: ReplayTurn,
   query: string,
-  toolResults?: Map<string, { content: string; is_error: boolean }>,
   options: SearchOptions = {},
 ): TurnMatch {
   const terms = searchTerms(query, options)
@@ -115,12 +212,10 @@ export function matchTurnParts(
   match.text = holds(turn.text, terms, options)
   match.thinking = holds(turn.thinking_text, terms, options)
   for (const call of turn.tool_calls ?? []) {
-    if (holds(`${call.name}\n${inputText(call.input)}`, terms, options)) match.inputs.add(call.id)
-    const res = toolResults?.get(call.id)
-    if (res && holds(res.content, terms, options)) match.results.add(call.id)
+    if (holds(toolInputJson(call), terms, options)) match.inputs.add(call.id)
   }
   for (const r of turn.tool_results ?? []) {
-    if (holds(r.content, terms, options)) match.results.add(r.tool_use_id)
+    if (holds(toolResultShownText(r.content, r.is_error), terms, options)) match.results.add(r.tool_use_id)
   }
   return match
 }

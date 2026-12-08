@@ -507,7 +507,7 @@ function tallTurnEpisode(r, s, parent, start) {
   return { lines: main.lines, end: main.end(), lastUuid: main.parent, files: [], agents: 0 }
 }
 
-function inject(lines, at, build) {
+function inject(lines, at, build, files = []) {
   let parent = null
   for (let k = at - 1; k >= 0; k--) {
     if (lines[k].type === 'user' || lines[k].type === 'assistant') { parent = lines[k].uuid; break }
@@ -517,7 +517,9 @@ function inject(lines, at, build) {
   const ep = build(parent, start)
   const next = lines.slice(at).find((l) => l.timestamp)
   const shift = next ? Math.max(0, ep.end + 5000 - Date.parse(next.timestamp)) : 0
-  for (const l of lines.slice(at)) {
+  const from = next ? Date.parse(next.timestamp) : Infinity
+  const laterAgentLines = files.flatMap((f) => f.lines ?? []).filter((l) => l.timestamp && Date.parse(l.timestamp) >= from)
+  for (const l of [...lines.slice(at), ...laterAgentLines]) {
     if (l.timestamp && shift) l.timestamp = new Date(Date.parse(l.timestamp) + shift).toISOString()
   }
   const firstMsg = lines.slice(at).find((l) => l.type === 'user' || l.type === 'assistant')
@@ -584,13 +586,13 @@ function enrichSessions(r, sessions, outDir) {
     }
 
     if (plan === 'tall') {
-      inject(session.lines, session.lines.length - 1, (parent, start) => tallTurnEpisode(r, s, parent, start))
+      inject(session.lines, session.lines.length - 1, (parent, start) => tallTurnEpisode(r, s, parent, start), files)
       summary.thinking = summary.tallTurn = summary.fallbackPriced = session.sessionId
     }
 
     if (plan === 'completed' || plan === 'failed' || plan === 'running') {
       const at = plan === 'running' ? session.lines.length - 1 : midAssistantIndex(session.lines)
-      const ep = inject(session.lines, at, (parent, start) => workflowEpisode(r, s, parent, start, plan))
+      const ep = inject(session.lines, at, (parent, start) => workflowEpisode(r, s, parent, start, plan), files)
       files.push(...ep.files)
       summary.agents += ep.agents
       summary.workflows.push({ sessionId: session.sessionId, runId: ep.runId, status: plan })

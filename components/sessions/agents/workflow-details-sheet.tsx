@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
-import { formatDayClock } from '@/lib/time-scale'
+import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { WORKFLOW_STATE_LABEL, isBlocked, isWorkflowFailure, sortWorkflowAgents } from '@/lib/workflow-agents'
 import { OUTCOME_COLORS, WORKFLOW_STATE_COLORS } from './agent-flame-chart'
 import { AlertTriangle, ExternalLink, Workflow as WorkflowIcon } from 'lucide-react'
@@ -71,7 +71,7 @@ function AgentChip({ agent, onOpen }: { agent: AgentRun; onOpen(a: AgentRun): vo
       <button type="button" onClick={() => onOpen(agent)} title={agent.workflow?.error ?? agent.workflow?.result_preview ?? agent.description} className="max-w-full cursor-pointer hover:bg-accent">
         <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
         <span className="truncate">{agent.description}</span>
-        {agent.has_transcript !== false && <span className="text-muted-foreground">· {formatDurationMs(agent.duration_ms)}</span>}
+        {agent.has_transcript !== false && <span className="text-muted-foreground">· {formatClock(new Date(agent.start).getTime())}–{formatClock(new Date(agent.end).getTime())} · {formatDurationMs(agent.duration_ms)}</span>}
       </button>
     </Badge>
   )
@@ -126,6 +126,7 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
                 {failed > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {failed} failed</span>}
                 {w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {w.blocked_count} blocked</span>}
                 {w.running_count > 0 && <span style={{ color: OUTCOME_COLORS.running }}> · {w.running_count} running</span>}
+                {w.queued_count > 0 && <span style={{ color: WORKFLOW_STATE_COLORS.queued }}> · {w.queued_count} queued</span>}
               </Row>
               {w.total_tokens != null && <Row label="Tokens">{formatTokens(w.total_tokens)}</Row>}
               {w.total_tool_calls != null && <Row label="Tool calls">{w.total_tool_calls}</Row>}
@@ -186,9 +187,9 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
               {byPhase.groups.map(({ phase, agents: own }) => {
                 const done = own.filter(a => a.workflow?.state === 'done' || a.workflow?.state === 'cached').length
                 const bad = own.filter(isWorkflowFailure).length
-                const span = own.length > 0
-                  ? Math.max(...own.map(a => new Date(a.end).getTime())) - Math.min(...own.map(a => new Date(a.start).getTime()))
-                  : 0
+                const spanStart = own.length > 0 ? Math.min(...own.map(a => new Date(a.start).getTime())) : 0
+                const spanEnd = own.length > 0 ? Math.max(...own.map(a => new Date(a.end).getTime())) : 0
+                const span = spanEnd - spanStart
                 return (
                   <div key={phase.number}>
                     <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -197,7 +198,7 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
                         {own.length} agent{own.length === 1 ? '' : 's'}
                         {done > 0 && <span style={{ color: OUTCOME_COLORS.completed }}> · {done} done</span>}
                         {bad > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {bad} failed</span>}
-                        {span > 0 && <> · {formatDurationMs(span)}</>}
+                        {span > 0 && <> · {formatClock(spanStart)}–{formatClock(spanEnd)} · {formatDurationMs(span)}</>}
                       </span>
                     </div>
                     {phase.detail && <p className="text-xs text-muted-foreground">{phase.detail}</p>}

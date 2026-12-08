@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { flattenPieces, locateFlat, flatMatches } from '@/lib/replay-highlight'
+import { flattenPieces, locateFlat, flatMatches, nthFlatMatch } from '@/lib/replay-highlight'
 
 describe('flattenPieces', () => {
   it('collapses every whitespace run to one space, across pieces', () => {
@@ -47,5 +47,21 @@ describe('flatMatches over pieces', () => {
 
   it('stops at the budget', () => {
     expect(flatMatches('a a a a', ['a'], 2)).toHaveLength(2)
+  })
+})
+
+describe('nthFlatMatch', () => {
+  it('counts the matches of every term in text order', () => {
+    expect(nthFlatMatch('beta alpha beta', ['alpha', 'beta'], 0)).toEqual({ start: 0, end: 4 })
+    expect(nthFlatMatch('beta alpha beta', ['alpha', 'beta'], 1)).toEqual({ start: 5, end: 10 })
+    expect(nthFlatMatch('beta alpha beta', ['alpha', 'beta'], 2)).toEqual({ start: 11, end: 15 })
+  })
+
+  it('falls back to the last match when the page shows fewer than the text holds', () => {
+    expect(nthFlatMatch('a a', ['a'], 5)).toEqual({ start: 2, end: 3 })
+  })
+
+  it('finds nothing when nothing matches', () => {
+    expect(nthFlatMatch('abc', ['z'], 0)).toBeUndefined()
   })
 })

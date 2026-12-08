@@ -9,7 +9,7 @@ import { useSearchDisclosure } from './use-search-disclosure'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import type { ReplayTurn, CompactionEvent } from '@/types/claude'
-import type { TurnMatch } from '@/lib/replay-search'
+import { resultPart, type TurnMatch } from '@/lib/replay-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -82,7 +82,7 @@ function UserTurnCardView({ turn, compactionBefore, match }: TurnCardProps) {
 
         {turn.text && (
           <div className="max-w-[85%] bg-primary/10 border border-primary/20 rounded-2xl rounded-tr-sm px-4 py-3">
-            <p className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
+            <p data-search-part="text" className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
               {turn.text}
             </p>
           </div>
@@ -91,7 +91,7 @@ function UserTurnCardView({ turn, compactionBefore, match }: TurnCardProps) {
         {turn.tool_results && turn.tool_results.length > 0 && (
           <div className="flex w-full max-w-[90%] flex-col gap-2">
             {turn.tool_results.map(r => (
-              <UserToolResult key={r.tool_use_id} content={r.content} isError={r.is_error} matched={match?.results.has(r.tool_use_id)} />
+              <UserToolResult key={r.tool_use_id} content={r.content} isError={r.is_error} matched={match?.results.has(r.tool_use_id)} searchPart={resultPart(r.tool_use_id)} />
             ))}
           </div>
         )}
@@ -149,7 +149,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
           </Button>
           {isThinkingOpen && turn.thinking_text && (
             <div className="mt-1 bg-indigo-50 border border-indigo-200/80 rounded-xl px-4 py-3 dark:bg-indigo-950/20 dark:border-indigo-800/25">
-              <pre className="text-xs text-indigo-950/90 whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed dark:text-indigo-200/50">
+              <pre data-search-part="thinking" className="text-xs text-indigo-950/90 whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed dark:text-indigo-200/50">
                 {inThinking ? turn.thinking_text : turn.thinking_text.slice(0, 3000)}
                 {!inThinking && turn.thinking_text.length > 3000 && (
                   <span className="text-indigo-400/40"> …[{(turn.thinking_text.length - 3000).toLocaleString()} more chars]</span>
@@ -166,9 +166,8 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             <ToolCallBadge
               key={tc.id}
               tool={tc}
-              result={toolResults.get(tc.id)}
+              failed={toolResults.get(tc.id)?.is_error}
               inInput={match?.inputs.has(tc.id)}
-              inResult={match?.results.has(tc.id)}
             />
           ))}
         </div>
@@ -183,7 +182,9 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
                 needsExpandToggle && !isExpanded && 'max-h-112 overflow-hidden'
               )}
             >
-              <AssistantMarkdown content={textToShow} />
+              <div data-search-part="text">
+                <AssistantMarkdown content={textToShow} />
+              </div>
               {needsExpandToggle && !isExpanded && (
                 <div
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-card to-transparent"
