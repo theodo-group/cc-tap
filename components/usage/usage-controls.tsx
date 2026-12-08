@@ -137,7 +137,7 @@ export function UsageControls({
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Session %</span>
+            <span className="text-xs text-muted-foreground">5-hour %</span>
             <Input value={pct5h} onChange={(e) => setPct5h(e.target.value)} placeholder="63" inputMode="decimal" className="w-24" />
           </label>
           <label className="flex flex-col gap-1">

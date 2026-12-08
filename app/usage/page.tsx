@@ -202,14 +202,14 @@ export default function UsagePage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <GaugeCard
                 icon={<Clock />}
-                title="5-Hour Session"
-                subtitle="Rolling session window"
+                title="5-Hour Block"
+                subtitle="Usage window from your first message"
                 window={data.fiveHour}
               />
               <GaugeCard
                 icon={<CalendarDays />}
                 title="7-Day Week"
-                subtitle="Weekly allowance"
+                subtitle="Weekly usage window"
                 window={data.weekly}
                 rollingLabel="rolling 7 days"
               />
@@ -249,7 +249,7 @@ export default function UsagePage() {
                   <li><span className="text-foreground font-medium">Estimates, not official limits.</span> Anthropic never writes your plan&apos;s real token/message cap to disk. The percentage is your measured consumption divided by a cap you pick or calibrate — it is not the number Anthropic enforces.</li>
                   <li><span className="text-foreground font-medium">This machine only.</span> Like Claude Code&apos;s own <code className="bg-muted px-1 rounded">/usage</code>, this reads local <code className="bg-muted px-1 rounded">~/.claude/</code> history. Usage from other devices, the web app, or claude.ai is not counted.</li>
                   <li><span className="text-foreground font-medium">Consumption is measured as API-equivalent cost.</span> Cache-read tokens dominate raw token counts and are nearly free, so a cost-weighted proxy tracks &ldquo;how much of your plan you&apos;ve burned&rdquo; far better than a token sum. It still won&apos;t match Anthropic&apos;s opaque internal metering exactly.</li>
-                  <li><span className="text-foreground font-medium">The 5-hour reset is computed; the weekly reset is not.</span> The session window opens on your first message and resets 5h later — derivable from timestamps. The weekly reset is a fixed time Anthropic assigns your account and lives only on their servers, so you must pin it once from <code className="bg-muted px-1 rounded">/usage</code>; otherwise the week shows a trailing rolling 7 days.</li>
+                  <li><span className="text-foreground font-medium">The 5-hour reset is computed; the weekly reset is not.</span> The 5-hour block opens on your first message and resets 5h later — derivable from timestamps. The weekly reset is a fixed time Anthropic assigns your account and lives only on their servers, so you must pin it once from <code className="bg-muted px-1 rounded">/usage</code>; otherwise the week shows a trailing rolling 7 days.</li>
                   <li><span className="text-foreground font-medium">Calibration drifts.</span> Backing the cap out of a shown percentage is only as fresh as your last calibration, and rounding in the displayed percent adds error. Re-calibrate occasionally, especially after Anthropic changes limits (the 5-hour caps doubled on 2026-05-06).</li>
                 </ul>
               </CardContent>

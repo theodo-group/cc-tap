@@ -81,7 +81,7 @@ export function UsageAlerts({ data }: { data: UsageResponse }) {
     if (b.startMs !== null && b.resetMs !== null) {
       prev5h.current = b.resetMs
     } else if (prev5h.current !== null && now >= prev5h.current) {
-      fire({ id: `reset5h-${prev5h.current}`, title: '5-hour window reset', body: 'Your Claude Code session limit is clear again.' })
+      fire({ id: `reset5h-${prev5h.current}`, title: '5-hour window reset', body: 'Your 5-hour usage limit is clear again.' })
       prev5h.current = null
     }
 
