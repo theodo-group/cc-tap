@@ -6,7 +6,7 @@ import { Gift, X } from 'lucide-react'
 import { wrappedSeason } from '@/lib/wrapped'
 import { readWrapped, subscribeWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
 
-function useSeason(): number | null {
+export function useWrappedSeason(): number | null {
   const [year, setYear] = useState<number | null>(null)
   useEffect(() => {
     const id = setTimeout(() => setYear(wrappedSeason(new Date())), 0)
@@ -24,13 +24,13 @@ function useStoredFlag(key: string | null): boolean {
 }
 
 export function useWrappedUnseen(): boolean {
-  const year = useSeason()
+  const year = useWrappedSeason()
   const seen = useStoredFlag(year === null ? null : wrappedKeys.seen(year))
   return year !== null && !seen
 }
 
 export function WrappedPromoBanner({ pathname }: { pathname: string }) {
-  const year = useSeason()
+  const year = useWrappedSeason()
   const seen = useStoredFlag(year === null ? null : wrappedKeys.seen(year))
   const dismissed = useStoredFlag(year === null ? null : wrappedKeys.promoDismissed(year))
 

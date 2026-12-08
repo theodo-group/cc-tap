@@ -182,6 +182,7 @@ not covered by that redaction. See [Team mode](./docs/TEAM.md).
 - Page shortcuts: `g` plus a page key, for example `g s` for sessions, `g p` for projects, `g c` for costs.
 - Responsive layout with desktop sidebar, collapsible navigation, mobile bottom nav, and mobile menu.
 - The logo opens Overview. The sidebar has four groups. Sessions holds the session tools, Stats the dashboards, Claude Code the files it keeps on disk, and Share the team view, export and settings.
+- The sidebar shows eight pages by default and keeps the rest under More. Hover a page and click its pin to move it between the sidebar and More. Wrapped shows by default from December to mid-January. Settings sits in the sidebar footer, and every page stays in global search.
 - Light and dark themes.
 
 ## Multiple Claude Profiles

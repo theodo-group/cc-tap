@@ -3,49 +3,31 @@ import {
   Wrench, Activity, History, Blocks, FileText, Lightbulb, Gift,
   Brain, Settings, Download, Users, ListTodo, Gauge, Radio,
 } from 'lucide-react'
+import { NAV_PAGES, OVERVIEW_PAGE, SETTINGS_PAGE } from '@/lib/nav-pages'
 
-type NavEntry = { href: string; label: string; icon: React.ElementType }
+export const PAGE_ICONS: Record<string, React.ElementType> = {
+  '/': LayoutDashboard,
+  '/sessions': MessageSquare,
+  '/live': Radio,
+  '/projects': FolderOpen,
+  '/history': History,
+  '/costs': DollarSign,
+  '/usage': Gauge,
+  '/activity': Activity,
+  '/tools': Wrench,
+  '/insights': Lightbulb,
+  '/wrapped': Gift,
+  '/workspace': Blocks,
+  '/plans': FileText,
+  '/tasks': ListTodo,
+  '/memory': Brain,
+  '/team': Users,
+  '/export': Download,
+  '/settings': Settings,
+}
 
-export const OVERVIEW: NavEntry = { href: '/', label: 'Overview', icon: LayoutDashboard }
-
-export const NAV_GROUPS: { label: string; items: NavEntry[] }[] = [
-  {
-    label: 'Sessions',
-    items: [
-      { href: '/sessions', label: 'Sessions',  icon: MessageSquare   },
-      { href: '/live',     label: 'Live',      icon: Radio           },
-      { href: '/projects', label: 'Projects',  icon: FolderOpen      },
-      { href: '/history',  label: 'History',   icon: History         },
-    ],
-  },
-  {
-    label: 'Stats',
-    items: [
-      { href: '/costs',    label: 'Costs',     icon: DollarSign      },
-      { href: '/usage',    label: 'Usage',     icon: Gauge           },
-      { href: '/activity', label: 'Activity',  icon: Activity        },
-      { href: '/tools',    label: 'Tools',     icon: Wrench          },
-      { href: '/insights', label: 'Insights',  icon: Lightbulb       },
-      { href: '/wrapped',  label: 'Wrapped',   icon: Gift            },
-    ],
-  },
-  {
-    label: 'Claude Code',
-    items: [
-      { href: '/workspace', label: 'Workspace', icon: Blocks         },
-      { href: '/plans',    label: 'Plans',     icon: FileText        },
-      { href: '/tasks',    label: 'Tasks',     icon: ListTodo        },
-      { href: '/memory',   label: 'Memory',    icon: Brain           },
-    ],
-  },
-  {
-    label: 'Share',
-    items: [
-      { href: '/team',     label: 'Team',      icon: Users           },
-      { href: '/export',   label: 'Export',    icon: Download        },
-      { href: '/settings', label: 'Settings',  icon: Settings        },
-    ],
-  },
-]
-
-export const NAV: NavEntry[] = [OVERVIEW, ...NAV_GROUPS.flatMap(group => group.items)]
+export const NAV = [OVERVIEW_PAGE, ...NAV_PAGES, SETTINGS_PAGE].map(page => ({
+  href: page.href,
+  label: page.label,
+  icon: PAGE_ICONS[page.href],
+}))

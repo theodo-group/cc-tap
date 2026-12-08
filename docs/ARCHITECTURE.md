@@ -33,10 +33,11 @@ lib/ shared (no I/O; used by routes, pages or both)
   replay-search.ts, search-query.ts, tool-categories.ts, model-label.ts, decode.ts, sse.ts, redact.ts, utils.ts
                         replay search, term matching, labels, formatting, SSE parsing, Team allowlist, cn()
   tool-display.ts       the text a replay card shows for a tool call and its result, which the search indexes
+  nav-pages.ts          sidebar groups, which pages show by default, and the split between sidebar and More
 lib/ browser-side (imported only by client code)
   base-path.ts (apiFetch), tool-filters.ts ('use client' SWR hook, f/fr params), replay-highlight.ts
   (CSS Highlight API), turn-at-time.ts (find and flash a turn), wait-for-element.ts,
-  story-clock.ts (Wrapped story timing), wrapped-storage.ts (localStorage)
+  story-clock.ts (Wrapped story timing), wrapped-storage.ts, sidebar-storage.ts (localStorage)
         |
 app/api/**/route.ts     route handlers (dynamic = 'force-dynamic'); response types mostly in
                         types/claude.ts, some still next to their route or reader
@@ -150,7 +151,7 @@ Serialized names outlive a build. Rename the TypeScript symbol, map at the bound
 - API routes, query params and JSON fields read from outside our own pages: `bin/cli.js` calls `/api/export/team`
   and `/api/digest?days&scope`, other machines call a hub's `/api/team/push`. A route or field only our pages read
   can be renamed together with those pages in the same PR.
-- localStorage keys (`theme`, `cc-sidebar-collapsed`, `cclens_usage_alerts_enabled`, `cclens_usage_alerts_fired`,
+- localStorage keys (`theme`, `cc-sidebar-collapsed`, `cc-tap:sidebar-pages`, `cclens_usage_alerts_enabled`, `cclens_usage_alerts_fired`,
   and from `wrappedKeys`: `cc-tap:wrapped-seen:<year>`, `cc-tap:wrapped-promo-dismissed:<year>`,
   `cc-tap:wrapped-name`, `cc-tap:wrapped-muted`) and page query params, which links and `--open` carry:
   `/sessions?from&to&mode`, `/sessions/[id]?from&to&ctx&cx&f&fr` (`f`/`fr` repeat).
