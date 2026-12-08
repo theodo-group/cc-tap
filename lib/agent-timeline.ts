@@ -124,7 +124,7 @@ export interface AgentFacts {
 export interface BuildWorkflowRunsArgs {
   agents: readonly Readonly<AgentRun>[]
   facts: Map<string, AgentFacts>
-  main: Pick<TranscriptScan, 'first' | 'workflowLaunches' | 'workflowResults'>
+  orchestrator: Pick<TranscriptScan, 'first' | 'workflowLaunches' | 'workflowResults'>
   notifications: Notification[]
   stops: Set<string>
   runs: WorkflowRunInput[]
@@ -221,14 +221,14 @@ interface RunLaunch {
   launch?: WorkflowLaunchInfo
 }
 
-type MainScan = BuildWorkflowRunsArgs['main']
+type OrchestratorScan = BuildWorkflowRunsArgs['orchestrator']
 
 const launchTimestamp = (l: RunLaunch | undefined): string | undefined => l?.launch?.timestamp ?? l?.result.timestamp
 
-function launchesForRun(main: MainScan, runId: string): RunLaunch[] {
-  return [...main.workflowResults]
+function launchesForRun(orchestrator: OrchestratorScan, runId: string): RunLaunch[] {
+  return [...orchestrator.workflowResults]
     .filter(([, r]) => r.run_id === runId)
-    .map(([toolUseId, result]) => ({ toolUseId, result, launch: main.workflowLaunches.get(toolUseId) }))
+    .map(([toolUseId, result]) => ({ toolUseId, result, launch: orchestrator.workflowLaunches.get(toolUseId) }))
     .sort((a, b) => (a.launch?.timestamp ?? a.result.timestamp).localeCompare(b.launch?.timestamp ?? b.result.timestamp))
 }
 
@@ -311,11 +311,11 @@ function runSpan(
   taskIds: string[],
   status: AgentOutcome,
   rows: AgentRun[],
-  main: MainScan,
+  orchestrator: OrchestratorScan,
   notifications: Notification[],
   now: number,
 ): Pick<WorkflowRun, 'start' | 'end' | 'duration_ms'> {
-  const start = minIso([launchTimestamp(launches[0]), iso(run.record?.startedOrResumedAtMs), ...rows.map(r => r.start)]) ?? main.first ?? ''
+  const start = minIso([launchTimestamp(launches[0]), iso(run.record?.startedOrResumedAtMs), ...rows.map(r => r.start)]) ?? orchestrator.first ?? ''
   const notified = notifications.filter(n => taskIds.includes(n.taskId)).map(n => n.timestamp)
   const end = status === 'running'
     ? new Date(now).toISOString()
@@ -347,13 +347,13 @@ function buildWorkflowRun(
   run: WorkflowRunInput,
   transcriptRows: readonly Readonly<WorkflowAgentRun>[],
 ): { workflow: WorkflowRun; rows: WorkflowAgentRun[]; extras: WorkflowAgentRun[] } {
-  const { facts, main, notifications, stops, now } = args
+  const { facts, orchestrator, notifications, stops, now } = args
   const { runId, record } = run
-  const launches = launchesForRun(main, runId)
+  const launches = launchesForRun(orchestrator, runId)
   const taskIds = taskIdsForRun(launches, record)
   const lastActivity = maxIso([...transcriptRows.map(r => facts.get(r.id)?.lastActivity), run.journalMtime])
   const status = resolveRunStatus(record, taskIds, lastActivity, notifications, stops, now)
-  const fallbackStart = launchTimestamp(launches[0]) ?? iso(record?.startedOrResumedAtMs) ?? main.first ?? ''
+  const fallbackStart = launchTimestamp(launches[0]) ?? iso(record?.startedOrResumedAtMs) ?? orchestrator.first ?? ''
 
   const reconciled = reconcileRunAgents(run, transcriptRows, status, facts, fallbackStart, now)
   const phases = runPhases(record, [...reconciled.rows, ...reconciled.extras])
@@ -373,7 +373,7 @@ function buildWorkflowRun(
     resumed: taskIds.length > 1 || launches.some(l => !!l.launch?.resume_from_run_id),
     launch_tool_use_id: firstLaunch?.toolUseId,
     launch_turn_uuid: firstLaunch?.launch?.assistant_uuid || undefined,
-    ...runSpan(run, launches, taskIds, status, allRows, main, notifications, now),
+    ...runSpan(run, launches, taskIds, status, allRows, orchestrator, notifications, now),
     phases,
     agent_count: allRows.length,
     ...stateCounts(allRows),
@@ -404,11 +404,11 @@ export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: Wor
   return { workflows, agents: [...agents, ...extraAgents] }
 }
 
-async function loadWorkflowInputs(jsonlPath: string, sessionId: string, main: TranscriptScan): Promise<WorkflowRunInput[]> {
+async function loadWorkflowInputs(jsonlPath: string, sessionId: string, orchestrator: TranscriptScan): Promise<WorkflowRunInput[]> {
   const ids = new Set<string>([
     ...await listWorkflowRunDirs(jsonlPath, sessionId),
     ...await listWorkflowRecordIds(jsonlPath, sessionId),
-    ...[...main.workflowResults.values()].map(r => r.run_id),
+    ...[...orchestrator.workflowResults.values()].map(r => r.run_id),
   ])
   const out: WorkflowRunInput[] = []
   for (const runId of ids) {
@@ -428,8 +428,8 @@ export async function parseAgentTimeline(
   sessionId: string,
   now: number = Date.now(),
 ): Promise<AgentTimeline> {
-  const mainLines = await readLines(jsonlPath)
-  const main = scanTranscript(mainLines)
+  const orchestratorLines = await readLines(jsonlPath)
+  const orchestrator = scanTranscript(orchestratorLines)
 
   const files = await listSubagentFiles(jsonlPath, sessionId)
 
@@ -440,11 +440,11 @@ export async function parseAgentTimeline(
     return { id: f.id, meta, scan, mtime, workflowId: f.workflowId }
   })
 
-  const notifications = [...main.notifications, ...raws.flatMap(r => r.scan.notifications)]
-  const stops = new Set<string>(main.stoppedTaskIds)
-  const continuedAt = new Map<string, string[]>(main.sendMessageTimesByTarget)
+  const notifications = [...orchestrator.notifications, ...raws.flatMap(r => r.scan.notifications)]
+  const stops = new Set<string>(orchestrator.stoppedTaskIds)
+  const continuedAt = new Map<string, string[]>(orchestrator.sendMessageTimesByTarget)
   const launchesByToolUse = new Map<string, { info: LaunchInfo; parentId: string | null }>()
-  for (const [id, info] of main.launches) launchesByToolUse.set(id, { info, parentId: null })
+  for (const [id, info] of orchestrator.launches) launchesByToolUse.set(id, { info, parentId: null })
   for (const r of raws) {
     for (const s of r.scan.stoppedTaskIds) stops.add(s)
     for (const [to, list] of r.scan.sendMessageTimesByTarget) continuedAt.set(to, [...(continuedAt.get(to) ?? []), ...list])
@@ -455,7 +455,7 @@ export async function parseAgentTimeline(
   const facts = new Map<string, AgentFacts>()
   for (const r of raws) {
     const launch = r.meta.toolUseId ? launchesByToolUse.get(r.meta.toolUseId) : undefined
-    const start = r.scan.first ?? launch?.info.timestamp ?? main.first ?? ''
+    const start = r.scan.first ?? launch?.info.timestamp ?? orchestrator.first ?? ''
     const end = r.scan.last ?? start
     const model = r.meta.model ?? launch?.info.model ?? r.scan.model
     const lastActivity = [r.scan.last, r.mtime].filter(Boolean).sort().pop()
@@ -475,7 +475,7 @@ export async function parseAgentTimeline(
       duration_ms: Math.max(0, new Date(durationEnd).getTime() - new Date(start).getTime()),
       turns: r.scan.assistantCount,
       usage: r.scan.usage,
-      estimated_cost: ledgerCost(r.scan.ledger, r.scan.model ?? model ?? main.model ?? ''),
+      estimated_cost: ledgerCost(r.scan.ledger, r.scan.model ?? model ?? orchestrator.model ?? ''),
       outcome,
       continued_at: (continuedAt.get(r.id) ?? []).sort(),
       launch_tool_use_id: r.meta.toolUseId,
@@ -485,8 +485,8 @@ export async function parseAgentTimeline(
     })
   }
 
-  const runs = await loadWorkflowInputs(jsonlPath, sessionId, main)
-  const { workflows, agents } = buildWorkflowRuns({ agents: transcriptAgents, facts, main, notifications, stops, runs, now })
+  const runs = await loadWorkflowInputs(jsonlPath, sessionId, orchestrator)
+  const { workflows, agents } = buildWorkflowRuns({ agents: transcriptAgents, facts, orchestrator, notifications, stops, runs, now })
 
   const byId = new Map(agents.map(a => [a.id, a]))
   for (const a of agents) {
@@ -495,7 +495,7 @@ export async function parseAgentTimeline(
   }
   agents.sort((a, b) => a.start.localeCompare(b.start))
 
-  const allTimes = [main.first, main.last, ...agents.flatMap(a => [a.start, a.end]), ...workflows.flatMap(w => [w.start, w.end])]
+  const allTimes = [orchestrator.first, orchestrator.last, ...agents.flatMap(a => [a.start, a.end]), ...workflows.flatMap(w => [w.start, w.end])]
     .filter((t): t is string => !!t).sort()
 
   return {
@@ -503,11 +503,11 @@ export async function parseAgentTimeline(
     start: allTimes[0] ?? '',
     end: allTimes[allTimes.length - 1] ?? '',
     orchestrator: {
-      busy: main.busy.sort((a, b) => a.start.localeCompare(b.start)),
-      prompts: main.prompts,
+      busy: orchestrator.busy.sort((a, b) => a.start.localeCompare(b.start)),
+      prompts: orchestrator.prompts,
     },
     agents,
     workflows,
-    context_events: findContextEvents(mainLines),
+    context_events: findContextEvents(orchestratorLines),
   }
 }

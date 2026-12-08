@@ -390,13 +390,13 @@ function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
   const wholeDiffers = m.whole !== undefined && m.whole.estimated_cost !== total
   const shown = `${m.estimated ? '~' : ''}${formatCost(total)}`
   if (agentCount === 0 && !wholeDiffers && !m.estimated) return <>{shown}</>
-  const main = Math.max(0, total - agents)
+  const orchestrator = Math.max(0, total - agents)
   return (
     <Tooltip>
       <TooltipTrigger asChild><span className={HINT}>{shown}</span></TooltipTrigger>
       <TooltipContent side="left" className="font-mono text-xs">
         {m.estimated && <div className={agentCount > 0 || wholeDiffers ? 'mb-1' : ''}>estimate: Claude Code reported no cost for the whole session</div>}
-        {agentCount > 0 && <div>main {formatCost(main)} · agents {formatCost(agents)} · {agentCount} agent{agentCount === 1 ? '' : 's'}</div>}
+        {agentCount > 0 && <div>orchestrator {formatCost(orchestrator)} · agents {formatCost(agents)} · {agentCount} agent{agentCount === 1 ? '' : 's'}</div>}
         {wholeDiffers && <div className={agentCount > 0 ? 'mt-1 text-muted-foreground' : ''}>whole session {formatCost(m.whole!.estimated_cost)}</div>}
       </TooltipContent>
     </Tooltip>

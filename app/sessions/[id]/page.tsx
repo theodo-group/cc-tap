@@ -262,7 +262,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 {win
                   ? 'Estimated orchestrator spend in window'
                   : sessionAgentCount > 0
-                    ? `main ${formatCost(sessionCostWithAgents - agentsCost)} · agents ${formatCost(agentsCost)} (${sessionAgentCount})`
+                    ? `orchestrator ${formatCost(sessionCostWithAgents - agentsCost)} · agents ${formatCost(agentsCost)} (${sessionAgentCount})`
                     : costSource}
               </p>
               {!win && sessionAgentCount > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{costSource}</p>}
