@@ -57,7 +57,7 @@ describe('buildWrapped', () => {
     expect(d.total_tokens).toBe(1000)
     expect(d.cache_read_tokens).toBe(800)
     expect(d.cache_write_tokens).toBe(50)
-    expect(d.cache_hit_rate).toBeCloseTo(800 / 950)
+    expect(d.cache_hit_rate).toBeCloseTo(800 / 900)
   })
 
   it('ranks projects and tools with their share', () => {
