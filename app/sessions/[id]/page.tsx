@@ -308,7 +308,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground">Context window events</p>
+                <p className="text-xs text-muted-foreground">Context events</p>
               </CardContent>
             </Card>
           )}
