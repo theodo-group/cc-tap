@@ -114,16 +114,29 @@ function uuid(rand) {
 }
 function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
-function assertSafeOutDir(dir) {
+const DEMO_MARKER = '.cc-tap-demo'
+const DEMO_VERSION = '2'
+
+function isDemoDir(dir) {
+  return fs.existsSync(path.join(dir, DEMO_MARKER))
+}
+
+function isCurrentDemo(dir) {
+  try { return fs.readFileSync(path.join(dir, DEMO_MARKER), 'utf8').trim() === DEMO_VERSION } catch { return false }
+}
+
+function assertSafeOutDir(dir, env) {
   const resolved = path.resolve(dir)
-  const unsafe =
+  if (
     path.basename(resolved) !== '.claude' ||
     resolved === path.parse(resolved).root ||
     resolved === os.homedir()
-  if (unsafe) {
-    throw new Error(
-      `refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`
-    )
+  ) {
+    throw new Error(`refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`)
+  }
+  const active = env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : null
+  if (resolved === path.join(os.homedir(), '.claude') || (resolved === active && !isDemoDir(resolved))) {
+    throw new Error(`refusing to generate into ${resolved}: it holds your real Claude Code data`)
   }
 }
 function writeJSON(file, obj) {
@@ -263,7 +276,7 @@ function generate(outDir, opts) {
   const now = Date.now()
   const dayMs = 86400_000
 
-  assertSafeOutDir(outDir)
+  assertSafeOutDir(outDir, process.env)
   rmrf(outDir)
   fs.mkdirSync(outDir, { recursive: true })
 
@@ -402,6 +415,7 @@ function generate(outDir, opts) {
   fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '# acme-web notes\n\n- Cart state lives in a Zustand store, not React context.\n- The checkout 500 was an empty-array assumption in the webhook handler.\n')
 
   writeJSON(path.join(outDir, '.claude.json'), { oauthAccount: { organizationType: 'max20x' } })
+  fs.writeFileSync(path.join(outDir, DEMO_MARKER), DEMO_VERSION + '\n')
 
   return { totalSessions, totalMessages, days, projects: PROJECTS.length }
 }
@@ -419,4 +433,4 @@ if (require.main === module) {
   console.log(`  ${res.totalSessions} sessions, ${res.totalMessages} messages, ${res.projects} projects, ${res.days} days`)
 }
 
-module.exports = { generate, MODELS, samplePricingFor }
+module.exports = { generate, assertSafeOutDir, isCurrentDemo, MODELS, samplePricingFor }
