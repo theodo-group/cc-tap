@@ -132,7 +132,7 @@ export function UsageControls({
           Calibrate to Claude Code&apos;s real numbers
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Run <code className="bg-muted px-1 rounded">/usage</code> in Claude Code and type the percentages it shows.
+          Run <code className="bg-muted px-1 rounded">/usage</code> in Claude Code and type the percentages it shows. Its &ldquo;Current session&rdquo; figure is the 5-hour %.
           We back out your personal cap from the matching consumption we already measured, so the gauge tracks the official figure.
         </p>
         <div className="flex flex-wrap items-end gap-3">
