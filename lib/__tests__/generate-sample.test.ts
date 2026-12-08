@@ -12,12 +12,12 @@ afterAll(() => {
 })
 
 import { getPricing } from '@/lib/pricing'
-import { MODELS, assertSafeOutDir, samplePricingFor } from '../../bin/generate-sample.js'
+import { FALLBACK_PRICED_MODEL, MODELS, assertSafeOutDir, samplePricingFor } from '../../bin/generate-sample.js'
 
 const MTOK = 1_000_000
 
 describe('demo dataset pricing', () => {
-  it.each(MODELS as string[])('prices %s at the rates lib/pricing.ts uses', (model) => {
+  it.each([...MODELS, FALLBACK_PRICED_MODEL] as string[])('prices %s at the rates lib/pricing.ts uses', (model) => {
     const sample = samplePricingFor(model)
     const real = getPricing(model)
     expect(sample.input).toBeCloseTo(real.input * MTOK)
