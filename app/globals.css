@@ -133,6 +133,7 @@
   --viz-tool-skill: #0e7490;
   --viz-tool-mcp: #059669;
   --viz-tool-other: #64748b;
+  --viz-outcome-killed: #e11d48;
   --chart-1: #f97316;
   --chart-2: #059669;
   --chart-3: var(--viz-sky);
@@ -182,6 +183,7 @@
   --viz-tool-skill: #5eead4;
   --viz-tool-mcp: #86efac;
   --viz-tool-other: #94a3b8;
+  --viz-outcome-killed: #fb7185;
   --chart-1: #d97706;
   --chart-2: #34d399;
   --chart-3: var(--viz-sky);
