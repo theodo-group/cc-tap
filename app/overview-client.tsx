@@ -394,7 +394,7 @@ export function OverviewClient() {
           accentColor={inputBlue}
         />
         <StatCard
-          title="Estimated Cost"
+          title="Cost"
           value={`$${rangeMetrics.totalCost.toFixed(2)}`}
           numericValue={rangeMetrics.totalCost}
           format={formatCost}
