@@ -10,9 +10,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   Sparkles, Puzzle, Bot, TerminalSquare, BookOpenText,
-  Paintbrush, Workflow, Webhook, AlertTriangle,
+  Paintbrush, Workflow, Webhook, AlertTriangle, Plug,
 } from 'lucide-react'
 import type { SkillInfo, PluginInfo, ConfigFileInfo } from '@/lib/claude-reader'
+import type { McpServerInfo } from '@/types/claude'
+import { projectDisplayName } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -26,6 +28,42 @@ interface WorkspaceData {
   outputStyles: ConfigFileInfo[]
   workflows: ConfigFileInfo[]
   hooks: Array<{ event: string; matchers: number; commands: number }>
+  mcpServers: McpServerInfo[]
+}
+
+const MCP_SCOPE_LABEL: Record<McpServerInfo['scope'], string> = {
+  user: 'all projects',
+  local: 'only you',
+  project: '.mcp.json',
+}
+
+function McpServerList({ servers }: { servers: McpServerInfo[] }) {
+  if (servers.length === 0) {
+    return <p className="text-sm text-muted-foreground">No MCP servers configured. Add one with claude mcp add.</p>
+  }
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {servers.map(server => (
+        <div
+          key={`${server.scope}:${server.project ?? ''}:${server.name}`}
+          className="border border-border rounded-lg p-3 flex items-center justify-between gap-4"
+        >
+          <div className="min-w-0">
+            <p className="text-primary font-mono text-sm font-bold truncate">{server.name}</p>
+            <p className="text-muted-foreground text-xs mt-0.5 truncate font-mono" title={server.target}>
+              {server.target || '—'}
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <Badge variant="outline" className="font-mono text-[11px]">{server.transport}</Badge>
+            <p className="text-muted-foreground text-xs mt-1 truncate max-w-40" title={server.project}>
+              {server.project ? `${projectDisplayName(server.project)} · ` : ''}{MCP_SCOPE_LABEL[server.scope]}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function CountCard({
@@ -150,6 +188,21 @@ export default function WorkspacePage() {
                 ))}
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-start justify-between">
+              <div>
+                <CardTitle>MCP Servers ({data.mcpServers.length})</CardTitle>
+                <CardDescription>From ~/.claude.json for you and each project, and each project&apos;s .mcp.json</CardDescription>
+              </div>
+              <Plug className="w-4 h-4 text-muted-foreground mt-0.5" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <McpServerList servers={data.mcpServers} />
           </CardContent>
         </Card>
 

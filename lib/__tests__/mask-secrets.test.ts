@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MASK, maskSecrets } from '@/lib/mask-secrets'
+import { MASK, maskSecrets, maskSettingValue } from '@/lib/mask-secrets'
 
 describe('maskSecrets', () => {
   it('masks every env and headers value but keeps their keys', () => {
@@ -24,5 +24,19 @@ describe('maskSecrets', () => {
       remote: { apiToken: MASK, nested: { password: MASK, name: 'n' } },
       includeCoAuthoredBy: false,
     })
+  })
+})
+
+describe('maskSettingValue', () => {
+  it('masks a value under env or headers, or under a credential-named key', () => {
+    expect(maskSettingValue(['env', 'DEBUG'], '1')).toBe(MASK)
+    expect(maskSettingValue(['apiKeyHelper'], '/bin/key')).toBe(MASK)
+    expect(maskSettingValue(['remote', 'auth', 'user'], 'me')).toBe(MASK)
+  })
+
+  it('keeps ordinary values and masks nested credentials inside them', () => {
+    expect(maskSettingValue(['model'], 'opus')).toBe('opus')
+    expect(maskSettingValue(['hooks', 'Stop'], [{ hooks: [{ command: 'x', token: 't' }] }]))
+      .toEqual([{ hooks: [{ command: 'x', token: MASK }] }])
   })
 })

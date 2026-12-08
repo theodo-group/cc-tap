@@ -202,7 +202,7 @@ function spawnServer({ env, port, hostname, stdin }) {
   return spawn(process.execPath, [...SERVER_NODE_FLAGS, SERVER_JS], {
     cwd: path.dirname(SERVER_JS),
     stdio: [stdin, 'pipe', 'pipe'],
-    env: { ...env, PORT: String(port), HOSTNAME: hostname, NODE_ENV: 'production' },
+    env: { ...env, PORT: String(port), HOSTNAME: hostname, CC_TAP_BIND_HOST: hostname, NODE_ENV: 'production' },
   })
 }
 

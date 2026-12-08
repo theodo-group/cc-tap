@@ -155,7 +155,8 @@ for storage and retention defaults.
 - **Todos**: Browse todos from `~/.claude/todos/` with search and status filters.
 - **Plans**: Read saved plans from `~/.claude/plans/` with inline Markdown rendering.
 - **Memory**: Browse and edit memory files across projects, with type filters and stale detection.
-- **Settings**: Inspect `~/.claude/settings.json`, installed skills, plugins, MCP servers, and storage usage.
+- **Settings**: See when Claude Code will delete your sessions (`cleanupPeriodDays`), the settings in effect for any project with the file each one comes from, what takes space in `~/.claude/`, and cc-tap's own configuration: folders, bind address, price and context overrides, Live Capture retention and the team folder.
+- **Workspace**: Skills, plugins, agents, commands, rules, hooks, and MCP servers for you and each project.
 
 ### Export & Import
 
@@ -343,7 +344,10 @@ npm test
 - `~/.claude/todos/`: todo files
 - `~/.claude/plans/`: saved plan files
 - `~/.claude/projects/*/memory/`: project memory files
-- `~/.claude/settings.json`: settings, skills, plugins, and MCP config
+- `~/.claude/settings.json`: settings, skills, plugins, and hooks
+- `~/.claude.json`: account plan, and MCP servers for you and per project
+- In each project folder Claude Code has run in: `.claude/settings.json`, `.claude/settings.local.json` (Settings page, for the project you pick) and `.mcp.json` (Workspace page)
+- The managed settings folder (`/Library/Application Support/ClaudeCode/`, `/etc/claude-code/` or `C:\Program Files\ClaudeCode\`): `managed-settings.json` and `managed-settings.d/`
 
 Dashboard data refreshes every 5 seconds while the app is open.
 

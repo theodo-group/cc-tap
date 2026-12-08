@@ -57,11 +57,19 @@ function loadUserOverrides(): ContextLimits {
 }
 
 let cached: ContextLimits | null = null
+let cachedOverrideModels: string[] = []
 
 export function getContextLimits(): ContextLimits {
   if (cached) return cached
-  cached = { ...DEFAULT_CONTEXT_LIMITS, ...loadUserOverrides() }
+  const overrides = loadUserOverrides()
+  cachedOverrideModels = Object.keys(overrides)
+  cached = { ...DEFAULT_CONTEXT_LIMITS, ...overrides }
   return cached
+}
+
+export function contextLimitOverrideModels(): string[] {
+  getContextLimits()
+  return cachedOverrideModels
 }
 
 export function resetContextLimitsCache(): void { cached = null }

@@ -10,6 +10,7 @@ Recharts, Zod, Vitest. Node.js 24+, for `node:sqlite`.
 
 ```text
 ~/.claude/ (CLAUDE_CONFIG_DIR), ~/.claude.json (or $CLAUDE_CONFIG_DIR/.claude.json)
+managed settings dir; .claude/settings*.json and .mcp.json in project folders
 ~/.cc-lens/ (see "Files under ~/.cc-lens")
         |
 lib/ server-only (node:fs, node:sqlite, child_process)
@@ -21,6 +22,7 @@ lib/ server-only (node:fs, node:sqlite, child_process)
   subagent-files.ts     sub-agent and workflow transcript paths; workflow-runs.ts: run records, journals
   agent-timeline.ts     AgentTimeline; tool-search.ts: tool-call search over a session and its agents
   config.ts             ~/.cc-lens/config.json (atomic write); team-reader.ts: newest team export per member+machine
+  settings-reader.ts    settings files per scope, MCP servers, ~/.claude/ sizes, cc-tap's own settings; dir-size.ts
   inspector-db.ts       Live Capture reader; proxy-control.ts: proxy lifecycle
   demo-data.ts          CC_LENS_DEMO sample data (called from instrumentation.ts)
 lib/ shared (no I/O; used by routes, pages or both)
@@ -32,6 +34,8 @@ lib/ shared (no I/O; used by routes, pages or both)
   context-series.ts, time-window.ts, time-scale.ts, windowed-replay.ts, workflow-agents.ts   session page
   replay-search.ts, search-query.ts, tool-categories.ts, model-label.ts, decode.ts, sse.ts, redact.ts, utils.ts
                         replay search, term matching, labels, formatting, SSE parsing, Team allowlist, cn()
+  effective-settings.ts, transcript-retention.ts
+                        settings merged across scopes and summarised; when cleanupPeriodDays deletes sessions
   request-guard.ts, mask-secrets.ts
                         Host/Origin check behind proxy.ts; credential masking for /api/settings
   tool-display.ts       the text a replay card shows for a tool call and its result, which the search indexes
@@ -82,6 +86,7 @@ components/**           panels and charts; SWR refreshInterval polls (often 5 s 
 | `CC_LENS_CONFIG_DIR`, `CC_LENS_TEAM_DIR` | `lib/state-dir.ts`, `pricing.ts`, `context-limits.ts`, `team-reader.ts`, `proxy/server.js`, `bin/demo-dirs.js` | `~/.cc-lens`, `<config dir>/team`. Moves every file in the table above |
 | `CC_LENS_TEAM_TOKEN`, `CC_LENS_TEAM_INSECURE_LOCAL` | hub: `app/api/team/push`; member: `cc-tap push` (or `--token`) | push refused without a token unless insecure-local is `1`/`true` |
 | `CC_LENS_HOST`, `PORT` | `bin/bind-host.js`, `bin/cli.js` | `127.0.0.1`; 3000, or the next free port |
+| `CC_TAP_BIND_HOST` | set by `bin/cli.js` for its server; read by `lib/settings-reader.ts` (Settings page) | unset when run from source |
 | `CC_LENS_ALLOWED_HOSTS` | `proxy.ts` (`lib/request-guard.ts`) | empty: only `localhost`, IP literals and the machine's name answer; comma-separated extra hostnames, or `*` (set by `vercel.json`) |
 | `CC_LENS_DEMO` | `bin/cli.js`, `lib/demo-data.ts`, `app/layout.tsx` (banner); set by `vercel.json` | off |
 | `CC_TAP_BASE_PATH` | `next.config.ts`, `lib/base-path.ts` | empty; build time only |

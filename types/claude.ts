@@ -639,3 +639,109 @@ export interface AgentTimeline {
   workflows: WorkflowRun[]
   context_events: ContextEvent[]
 }
+
+export type SettingsScope = 'managed' | 'local' | 'project' | 'user'
+
+export interface SettingsLayer {
+  scope: SettingsScope
+  path: string
+  exists: boolean
+  error?: string
+  settings: Record<string, unknown>
+}
+
+export interface EffectiveSetting {
+  path: string[]
+  value: unknown
+  scopes: SettingsScope[]
+  overridden: { scope: SettingsScope; value: unknown }[]
+}
+
+export interface RetentionSession {
+  session_id: string
+  project_path: string
+  first_prompt: string
+  expires_at: string
+  expires_in_hours: number
+}
+
+export interface RetentionForecast {
+  period_days: number
+  is_default: boolean
+  invalid_value?: unknown
+  oldest_activity?: string
+  session_count: number
+  overdue: number
+  expiring_this_week: number
+  soonest: RetentionSession[]
+}
+
+export interface StorageEntry {
+  name: string
+  bytes: number
+}
+
+export interface ProjectStorage {
+  slug: string
+  path: string
+  bytes: number
+}
+
+export interface ClaudeStorage {
+  total_bytes: number
+  entries: StorageEntry[]
+  projects: ProjectStorage[]
+}
+
+export type McpScope = 'user' | 'local' | 'project'
+export type McpTransport = 'stdio' | 'http' | 'sse' | 'unknown'
+
+export interface McpServerInfo {
+  name: string
+  scope: McpScope
+  project?: string
+  transport: McpTransport
+  target: string
+}
+
+export type ClaudeDirSource = 'default' | 'env' | 'demo'
+
+export interface AppSettings {
+  version?: string
+  claude_dir: string
+  claude_dir_source: ClaudeDirSource
+  state_dir: string
+  state_dir_from_env: boolean
+  bind_host?: string
+  allowed_hosts: string[]
+  monthly_budget_usd?: number
+  usage_plan?: string
+  pricing_overrides: string[]
+  context_overrides: string[]
+  fallback_priced: FallbackPricedModel[]
+  capture: {
+    running: boolean
+    port?: number
+    upstream: string
+    retention_days: number
+    retention_bytes: number
+    stored_bytes: number
+  }
+  team: {
+    dir: string
+    files: number
+    token_set: boolean
+  }
+}
+
+export interface SettingsResponse {
+  retention: RetentionForecast
+  storage: ClaudeStorage
+  app: AppSettings
+}
+
+export interface EffectiveSettingsResponse {
+  project?: { slug: string; path: string }
+  layers: SettingsLayer[]
+  effective: EffectiveSetting[]
+}

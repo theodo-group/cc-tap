@@ -17,6 +17,7 @@ import { AGENT_LAUNCH_TOOLS } from '@/lib/tool-categories'
 import { listSubagentFiles, readAgentMeta, type SubagentFile } from '@/lib/subagent-files'
 import { pruneScanCache, scanFile } from '@/lib/transcript-scan'
 import { claudeConfigDir } from '@/lib/state-dir'
+import { dirSize } from '@/lib/dir-size'
 import { mapPool, readJSONLLines } from '@/lib/jsonl'
 import { FALLBACK_MODEL, estimateCostFromUsage, requestMultiplier } from '@/lib/pricing'
 import { LedgerBuilder, NO_MODEL, flagsTerms, hasModeledTurns, ledgerMetrics, termsFlags, type TurnLedger } from '@/lib/session-ledger'
@@ -999,7 +1000,7 @@ export interface ClaudeAccountInfo {
   hasExtraUsageEnabled?: boolean
 }
 
-function claudeGlobalConfigPath(): string {
+export function claudeGlobalConfigPath(): string {
   return path.join(claudeConfigDir() ?? os.homedir(), '.claude.json')
 }
 
@@ -1019,25 +1020,5 @@ export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
 }
 
 export async function getClaudeStorageBytes(): Promise<number> {
-  async function dirSize(dirPath: string): Promise<number> {
-    let total = 0
-    try {
-      const entries = await fs.readdir(dirPath, { withFileTypes: true })
-      await Promise.all(
-        entries.map(async e => {
-          const full = path.join(dirPath, e.name)
-          if (e.isDirectory()) {
-            total += await dirSize(full)
-          } else {
-            try {
-              const stat = await fs.stat(full)
-              total += stat.size
-            } catch {}
-          }
-        })
-      )
-    } catch {}
-    return total
-  }
   return dirSize(claudeDir())
 }

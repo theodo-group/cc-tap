@@ -27,3 +27,9 @@ function maskEvery(value: unknown): unknown {
 export function maskSecrets(settings: Record<string, unknown>): Record<string, unknown> {
   return mask(settings, false) as Record<string, unknown>
 }
+
+/** One setting as safe to serve, judged by every key on its path */
+export function maskSettingValue(path: string[], value: unknown): unknown {
+  const secret = path.some(k => SECRET_MAPS.has(k) || SECRET_KEY.test(k))
+  return mask(value, secret)
+}
