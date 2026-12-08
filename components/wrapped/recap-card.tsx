@@ -201,7 +201,11 @@ export function RecapCard({
 }
 
 export async function cardToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
-  const xml = new XMLSerializer().serializeToString(svg)
+  // Firefox will not draw an SVG onto a canvas unless it states its own size.
+  const sized = svg.cloneNode(true) as SVGSVGElement
+  sized.setAttribute('width', String(CARD_W))
+  sized.setAttribute('height', String(CARD_H))
+  const xml = new XMLSerializer().serializeToString(sized)
   const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }))
   const canvas = document.createElement('canvas')
   canvas.width = CARD_W * scale

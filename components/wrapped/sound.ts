@@ -5,7 +5,8 @@
  *  from such a gesture. Every call before that is a silent no-op, and the
  *  music simply starts as soon as the unlock happens. */
 
-const MUTED_KEY = 'cc-tap:wrapped-muted'
+import { readWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
+
 
 export type Sfx =
   | 'whoosh' | 'slam' | 'punch' | 'tick' | 'pop' | 'cut' | 'heartbeat'
@@ -39,6 +40,8 @@ interface NoiseOpts {
   /** Hold the level and cut it at the end */
   sustain?: boolean
 }
+
+const TAIL_MS = 3000
 
 const semitones = (base: number, n: number) => base * 2 ** (n / 12)
 
@@ -230,6 +233,7 @@ class WrappedSound {
   private stepIndex = 0
   private duckLevel = 1
   private paused = false
+  private idleTimer: ReturnType<typeof setTimeout> | null = null
   private sceneId = 'intro'
   private pendingScene: string | null = null
   private answer = true
@@ -238,9 +242,7 @@ class WrappedSound {
   private engineNodes: { src: AudioBufferSourceNode; hum: OscillatorNode; filter: BiquadFilterNode; gain: GainNode } | null = null
 
   get muted(): boolean {
-    if (this.mutedValue === null) {
-      try { this.mutedValue = localStorage.getItem(MUTED_KEY) === '1' } catch { this.mutedValue = false }
-    }
+    this.mutedValue ??= readWrapped(wrappedKeys.muted) === '1'
     return this.mutedValue
   }
 
@@ -250,7 +252,7 @@ class WrappedSound {
 
   setMuted(muted: boolean): void {
     this.mutedValue = muted
-    try { localStorage.setItem(MUTED_KEY, muted ? '1' : '0') } catch { /* private mode: the choice lasts this visit */ }
+    writeWrapped(wrappedKeys.muted, muted ? '1' : '0')
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.03)
   }
 
@@ -303,21 +305,29 @@ class WrappedSound {
       echo.connect(feedback).connect(echo)
       echo.connect(echoWet).connect(this.musicBus)
       this.ctx = ctx
-      document.addEventListener('visibilitychange', this.onVisibility)
       if (this.wantMusic) this.startMusic()
     }
-    if (this.ctx.state === 'suspended' && !document.hidden && !this.paused) void this.ctx.resume()
+    if (this.ctx.state === 'suspended' && !this.paused) void this.ctx.resume()
   }
 
-  private onVisibility = () => {
+  /** The audio graph only runs while a story is open and playing. Paused, it
+   *  freezes at once. Closed, it is left running long enough for the echo and
+   *  the room to die away, then suspended so nothing processes behind the page. */
+  private sync(): void {
     if (!this.ctx) return
-    if (document.hidden || this.paused) void this.ctx.suspend()
-    else void this.ctx.resume()
+    if (this.idleTimer) clearTimeout(this.idleTimer)
+    this.idleTimer = null
+    if (this.wantMusic && this.paused) {
+      void this.ctx.suspend()
+      return
+    }
+    void this.ctx.resume()
+    if (!this.wantMusic) this.idleTimer = setTimeout(() => void this.ctx?.suspend(), TAIL_MS)
   }
 
   setPaused(paused: boolean): void {
     this.paused = paused
-    this.onVisibility()
+    this.sync()
   }
 
   // ─── Building blocks ──────────────────────────────────────────────────────
@@ -548,6 +558,7 @@ class WrappedSound {
     this.wantMusic = on
     if (on) this.startMusic()
     else this.stopMusic()
+    this.sync()
   }
 
   /** Music level, 0..1, for the moments that need the room: 0 is silence. */

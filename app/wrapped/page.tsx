@@ -7,18 +7,17 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import type { WrappedData } from '@/lib/wrapped'
 import { wrappedSeason } from '@/lib/wrapped'
+import { readWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { WrappedStory, WrappedStyles } from '@/components/wrapped/story'
+import { WrappedStory } from '@/components/wrapped/story'
 import { SharePanel } from '@/components/wrapped/share-panel'
 import { Art } from '@/components/wrapped/art'
 import { sound } from '@/components/wrapped/sound'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
-
-const seenKey = (year: number) => `cc-tap:wrapped-seen:${year}`
 
 interface Playback {
   startAt: 'intro' | 'recap'
@@ -29,12 +28,12 @@ interface Playback {
 export default function WrappedPage() {
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(() => wrappedSeason(new Date()) ?? currentYear)
-  const { data, error, isLoading } = useSWR<WrappedData>(`/api/wrapped?year=${year}`, fetcher)
+  const { data, error, isLoading } = useSWR<WrappedData>(`/api/wrapped?year=${year}`, fetcher, { revalidateOnFocus: false })
   const [playback, setPlayback] = useState<Playback | null>(null)
   const hasData = Boolean(data && data.sessions > 0)
 
   useEffect(() => {
-    if (!hasData || localStorage.getItem(seenKey(year))) return
+    if (!hasData || readWrapped(wrappedKeys.seen(year))) return
     const id = setTimeout(() => setPlayback(p => p ?? { startAt: 'intro', run: 0 }), 0)
     return () => clearTimeout(id)
   }, [hasData, year])
@@ -46,7 +45,7 @@ export default function WrappedPage() {
   }
 
   function close() {
-    localStorage.setItem(seenKey(year), '1')
+    writeWrapped(wrappedKeys.seen(year), '1')
     setPlayback(null)
   }
 
@@ -55,7 +54,6 @@ export default function WrappedPage() {
   return (
     <div className="flex flex-col min-h-screen">
       <TopBar title="Wrapped" subtitle="Your year with Claude Code, one screen at a time" />
-      <WrappedStyles />
       <div className="t-stagger-group p-6 space-y-6">
 
         <Tabs value={String(year)} onValueChange={v => setYear(Number(v))}>

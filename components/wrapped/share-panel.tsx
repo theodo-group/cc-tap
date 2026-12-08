@@ -5,9 +5,9 @@ import { Check, Copy, Download, ImageIcon, RotateCcw, Share2 } from 'lucide-reac
 import { apiFetch } from '@/lib/base-path'
 import type { WrappedData } from '@/lib/wrapped'
 import { shareCaption } from '@/lib/wrapped'
+import { readWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
 import { RecapCard, cardToPng } from '@/components/wrapped/recap-card'
 
-const NAME_KEY = 'cc-tap:wrapped-name'
 
 /** The logo as a data URL, so it survives the SVG-to-canvas export. */
 function useLogoDataUrl(): string | null {
@@ -43,7 +43,7 @@ export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: (
 
   useEffect(() => {
     const id = setTimeout(() => {
-      setName(localStorage.getItem(NAME_KEY) ?? '')
+      setName(readWrapped(wrappedKeys.name) ?? '')
       setCanShareFiles(typeof navigator.canShare === 'function'
         && navigator.canShare({ files: [new File([], 'card.png', { type: 'image/png' })] }))
     }, 0)
@@ -52,7 +52,7 @@ export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: (
 
   function rename(value: string) {
     setName(value)
-    localStorage.setItem(NAME_KEY, value)
+    writeWrapped(wrappedKeys.name, value)
   }
 
   function flash(message: string) {

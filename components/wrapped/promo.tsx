@@ -1,12 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { Gift, X } from 'lucide-react'
 import { wrappedSeason } from '@/lib/wrapped'
-
-const dismissedKey = (year: number) => `cc-tap:wrapped-promo-dismissed:${year}`
-const seenKey = (year: number) => `cc-tap:wrapped-seen:${year}`
+import { readWrapped, subscribeWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
 
 /** The year to promote right now, or null outside the season. Null on the
  *  server and on the first client render, so the markup always hydrates. */
@@ -19,31 +17,31 @@ function useSeason(): number | null {
   return year
 }
 
-export function useWrappedUnseen(pathname: string): boolean {
+/** Whether a flag is stored, kept current as Wrapped writes it. False on the
+ *  server and while hydrating. */
+function useStoredFlag(key: string | null): boolean {
+  return useSyncExternalStore(
+    subscribeWrapped,
+    () => key !== null && readWrapped(key) !== null,
+    () => false,
+  )
+}
+
+export function useWrappedUnseen(): boolean {
   const year = useSeason()
-  const [unseen, setUnseen] = useState(false)
-  // Checked again on every navigation, so the mark goes once the story has played.
-  useEffect(() => {
-    const id = setTimeout(() => setUnseen(year !== null && !localStorage.getItem(seenKey(year))), 0)
-    return () => clearTimeout(id)
-  }, [year, pathname])
-  return unseen
+  const seen = useStoredFlag(year === null ? null : wrappedKeys.seen(year))
+  return year !== null && !seen
 }
 
 export function WrappedPromoBanner({ pathname }: { pathname: string }) {
   const year = useSeason()
-  const [hidden, setHidden] = useState(true)
-  useEffect(() => {
-    if (year === null) return
-    const id = setTimeout(() => setHidden(Boolean(localStorage.getItem(dismissedKey(year)) || localStorage.getItem(seenKey(year)))), 0)
-    return () => clearTimeout(id)
-  }, [year, pathname])
+  const seen = useStoredFlag(year === null ? null : wrappedKeys.seen(year))
+  const dismissed = useStoredFlag(year === null ? null : wrappedKeys.promoDismissed(year))
 
-  if (year === null || hidden || pathname.startsWith('/wrapped')) return null
+  if (year === null || seen || dismissed || pathname.startsWith('/wrapped')) return null
 
   function dismiss() {
-    if (year !== null) localStorage.setItem(dismissedKey(year), '1')
-    setHidden(true)
+    if (year !== null) writeWrapped(wrappedKeys.promoDismissed(year), '1')
   }
 
   return (

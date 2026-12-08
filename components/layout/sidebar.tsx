@@ -100,7 +100,7 @@ function SidebarContents({
   const pathname = usePathname()
   const { theme, toggle: toggleTheme, mounted } = useTheme()
   const { toggle: toggleCollapsed } = useSidebar()
-  const wrappedUnseen = useWrappedUnseen(pathname)
+  const wrappedUnseen = useWrappedUnseen()
 
   return (
     <div className="flex flex-col h-full">
