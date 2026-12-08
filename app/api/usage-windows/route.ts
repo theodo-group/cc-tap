@@ -20,7 +20,7 @@ export async function GET() {
   }
 
   const windows: UsageWindow[] = [...byReset.entries()]
-    .map(([reset, w]) => ({ reset, start: reset - FIVE_HOURS_MS, first_hit_at: w.firstHitAt, sessions: w.sessions.size }))
+    .map(([reset, w]) => ({ reset, inferred_start: reset - FIVE_HOURS_MS, first_hit_at: w.firstHitAt, sessions: w.sessions.size }))
     .sort((a, b) => b.reset - a.reset)
 
   return NextResponse.json({ windows })

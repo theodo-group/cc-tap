@@ -69,7 +69,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
   }, [])
 
   const topLevelAgentsAndWorkflowsInWindow = timeline
-    ? timeline.agents.filter(a => !a.parent_id && !a.workflow_id && intersectsWindow(a.start, a.end, win)).length
+    ? timeline.agents.filter(a => !a.parent_id && !a.workflow && intersectsWindow(a.start, a.end, win)).length
       + (timeline.workflows ?? []).filter(w => intersectsWindow(w.start, w.end, win)).length
     : 0
 
@@ -83,7 +83,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const costSource = meta?.reported_cost ? 'Reported by Claude Code' : 'Estimated from the rate table'
   const sessionAgentCount = meta?.agent_count ?? 0
   const shownCost = win ? (windowedReplay?.total_cost ?? 0) : sessionCostWithAgents
-  const unpriced = useMemo(() => {
+  const fallbackPriced = useMemo(() => {
     const all = meta?.unpriced_models ?? []
     if (!win || !windowedReplay) return all
     const inView = new Set(windowedReplay.turns.map(t => t.model))
@@ -266,15 +266,15 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
                     : costSource}
               </p>
               {!win && sessionAgentCount > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{costSource}</p>}
-              {unpriced.length > 0 && (
+              {fallbackPriced.length > 0 && (
                 <p
                   className="mt-1.5 flex items-start gap-1 text-xs text-amber-600 dark:text-amber-400"
-                  title={`${unpriced.map(u => `${u.model} is charged at ${u.priced_as} rates`).join('\n')}\nAdd an entry keyed on the model id to ~/.cc-lens/pricing.json to price it exactly.`}
+                  title={`${fallbackPriced.map(u => `${u.model} is charged at ${u.priced_as} rates`).join('\n')}\nAdd an entry keyed on the model id to ~/.cc-lens/pricing.json to price it exactly.`}
                 >
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
                   <span>
-                    No price for {unpriced.map(u => modelLabel(u.model) ?? u.model).join(', ')}: charged at{' '}
-                    {[...new Set(unpriced.map(u => u.priced_as))].join(', ')} rates
+                    No price for {fallbackPriced.map(u => modelLabel(u.model) ?? u.model).join(', ')}: charged at{' '}
+                    {[...new Set(fallbackPriced.map(u => u.priced_as))].join(', ')} rates
                   </span>
                 </p>
               )}
@@ -443,7 +443,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
         agent={drawerAgent}
         scrollToMs={drawer?.kind === 'agent' ? drawer.scrollToMs : undefined}
         parent={drawerAgent?.parent_id ? agentsById.get(drawerAgent.parent_id) : undefined}
-        workflow={drawerAgent?.workflow_id ? runById.get(drawerAgent.workflow_id) : undefined}
+        workflow={drawerAgent?.workflow ? runById.get(drawerAgent.workflow.id) : undefined}
         onClose={() => closeDrawer('agent')}
         onJumpToTurn={uuid => { closeDrawer('agent'); jumpToTurn(uuid) }}
         onOpenWorkflow={onSelectWorkflow}

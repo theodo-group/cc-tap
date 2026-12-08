@@ -251,7 +251,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
     last_activity: lastTime || startTime,
     duration_minutes: durationMinutes,
     user_message_count: m.user_message_count,
-    assistant_message_count: m.assistant_message_count,
+    assistant_message_count: m.orchestrator_assistant_message_count,
     tool_counts: toolCounts,
     skill_counts: skillCounts,
     languages: {},
@@ -995,24 +995,23 @@ export interface ClaudeAccountInfo {
   hasExtraUsageEnabled?: boolean
 }
 
-export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
-  const candidates = process.env.CLAUDE_CONFIG_DIR
-    ? [path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), path.join(os.homedir(), '.claude.json')]
-    : [path.join(os.homedir(), '.claude.json')]
+function claudeGlobalConfigPath(): string {
+  return path.join(process.env.CLAUDE_CONFIG_DIR ?? os.homedir(), '.claude.json')
+}
 
-  for (const file of candidates) {
-    try {
-      const raw = await fs.readFile(file, 'utf-8')
-      const json = JSON.parse(raw) as { oauthAccount?: Record<string, unknown> }
-      const acct = json.oauthAccount ?? {}
-      return {
-        organizationType: typeof acct.organizationType === 'string' ? acct.organizationType : undefined,
-        rateLimitTier: typeof acct.organizationRateLimitTier === 'string' ? acct.organizationRateLimitTier : undefined,
-        hasExtraUsageEnabled: typeof acct.hasExtraUsageEnabled === 'boolean' ? acct.hasExtraUsageEnabled : undefined,
-      }
-    } catch {}
+export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
+  try {
+    const raw = await fs.readFile(claudeGlobalConfigPath(), 'utf-8')
+    const json = JSON.parse(raw) as { oauthAccount?: Record<string, unknown> }
+    const acct = json.oauthAccount ?? {}
+    return {
+      organizationType: typeof acct.organizationType === 'string' ? acct.organizationType : undefined,
+      rateLimitTier: typeof acct.organizationRateLimitTier === 'string' ? acct.organizationRateLimitTier : undefined,
+      hasExtraUsageEnabled: typeof acct.hasExtraUsageEnabled === 'boolean' ? acct.hasExtraUsageEnabled : undefined,
+    }
+  } catch {
+    return {}
   }
-  return {}
 }
 
 export async function getClaudeStorageBytes(): Promise<number> {

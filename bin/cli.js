@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 
-const { spawn, spawnSync, exec } = require('child_process')
+const { spawn, spawnSync } = require('child_process')
 const net  = require('net')
 const os   = require('os')
 const path = require('path')
 const fs   = require('fs')
 
 const { openPath } = require('./open-path')
+const { resolveBindHost, LOOPBACK } = require('./bind-host')
 const { readBasePath } = require('./read-base-path')
 
 const PKG_DIR    = path.join(__dirname, '..')
 const STANDALONE = path.join(PKG_DIR, '.next', 'standalone')
 const SERVER_JS  = path.join(STANDALONE, 'server.js')
+const SERVER_NODE_FLAGS = ['--disable-warning=ExperimentalWarning']
+const SERVER_READY = /Local:|ready|started server|listening on/i
 
 const O   = '\x1b[38;5;208m'
 const O2  = '\x1b[38;5;214m'
@@ -19,11 +22,16 @@ const DIM = '\x1b[2m'
 const B   = '\x1b[1m'
 const R   = '\x1b[0m'
 
-function link(text, url) {
+const SHOW_CURSOR              = '\x1b[?25h'
+const DISABLE_BRACKETED_PASTE  = '\x1b[?2004l'
+const DISABLE_MOUSE_TRACKING   = '\x1b[?1000l'
+const DISABLE_SGR_MOUSE_FORMAT = '\x1b[?1006l'
+
+function terminalHyperlink(text, url) {
   return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`
 }
 
-function printBanner() {
+function printBanner(env) {
   const art = [
     `${O}${B} ██████╗ ██████╗     ████████╗ █████╗ ██████╗${R}`,
     `${O}${B}██╔════╝██╔════╝     ╚══██╔══╝██╔══██╗██╔══██╗${R}`,
@@ -33,29 +41,29 @@ function printBanner() {
     `${O}${B} ╚═════╝ ╚═════╝        ╚═╝   ╚═╝  ╚═╝╚═╝${R}`,
   ]
 
-  const author   = link(`${O2}Arindam${R}`, 'https://github.com/Arindam200')
-  const upstream = link(`${O2}cc-lens${R}`, 'https://github.com/Arindam200/cc-lens')
+  const author   = terminalHyperlink(`${O2}Arindam${R}`, 'https://github.com/Arindam200')
+  const upstream = terminalHyperlink(`${O2}cc-lens${R}`, 'https://github.com/Arindam200/cc-lens')
 
   console.log()
   art.forEach((line) => console.log('  ' + line))
   console.log()
-  const configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
+  const configDir = env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
   console.log(`  ${B}${O}Claude Code Lens${R} ${DIM}(cc-tap)${R}   ${DIM}—  your ~/.claude/ at a glance${R}`)
   console.log(`  ${DIM}Theodo fork of ${R}${upstream}${DIM} · originally made with ♥ by ${R}${author}`)
   console.log()
-  if (process.env.CC_LENS_DEMO) {
+  if (env.CC_LENS_DEMO) {
     console.log(`  ${B}${O}● DEMO MODE${R}  ${DIM}— fictional sample data. Your real ~/.claude/ is not read.${R}`)
     console.log(`  ${DIM}Run ${R}${O2}npx cc-tap${R}${DIM} (no --demo) to see your own data.${R}`)
   } else {
     console.log(`  ${DIM}Config dir:${R}  ${O2}${configDir}${R}`)
-    if (process.env.CLAUDE_CONFIG_DIR) {
+    if (env.CLAUDE_CONFIG_DIR) {
       console.log(`  ${DIM}             (from CLAUDE_CONFIG_DIR)${R}`)
     }
   }
   console.log()
 }
 
-function findFreePort(port = 3000, host = '127.0.0.1') {
+function findFreePort(port = 3000, host = LOOPBACK) {
   return new Promise((resolve) => {
     const server = net.createServer()
     server.unref()
@@ -121,12 +129,17 @@ function prepareDemoData() {
   return demoDir
 }
 
+function browserOpenerCommand(url) {
+  if (process.platform === 'darwin') return ['open', [url]]
+  if (process.platform === 'win32')  return ['rundll32', ['url.dll,FileProtocolHandler', url]]
+  return ['xdg-open', [url]]
+}
+
 function openBrowser(url) {
-  const cmd =
-    process.platform === 'darwin' ? `open "${url}"` :
-    process.platform === 'win32'  ? `start "" "${url}"` :
-                                    `xdg-open "${url}"`
-  exec(cmd)
+  const [command, commandArgs] = browserOpenerCommand(url)
+  const opener = spawn(command, commandArgs, { stdio: 'ignore', detached: true })
+  opener.on('error', () => console.log(`  ${O}!${R}  Could not open a browser; visit ${B}${url}${R} yourself.`))
+  opener.unref()
 }
 
 function parseArgs(argv) {
@@ -153,18 +166,22 @@ function requireStandaloneBuild() {
   }
 }
 
+function spawnServer({ env, port, hostname, stdin }) {
+  return spawn(process.execPath, [...SERVER_NODE_FLAGS, SERVER_JS], {
+    cwd: path.dirname(SERVER_JS),
+    stdio: [stdin, 'pipe', 'pipe'],
+    env: { ...env, PORT: String(port), HOSTNAME: hostname, NODE_ENV: 'production' },
+  })
+}
+
 async function startSilentServer() {
   const port = await findFreePort(49500)
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER_JS], {
-    cwd: path.dirname(SERVER_JS),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PORT: String(port), HOSTNAME: '127.0.0.1', NODE_ENV: 'production' },
-  })
-  const url = `http://127.0.0.1:${port}${readBasePath(STANDALONE)}`
+  const child = spawnServer({ env: process.env, port, hostname: LOOPBACK, stdin: 'ignore' })
+  const url = `http://${LOOPBACK}:${port}${readBasePath(STANDALONE)}`
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start within 30s')), 30_000)
     function check(d) {
-      if (/Local:|ready|started server|listening on/i.test(d.toString())) {
+      if (SERVER_READY.test(d.toString())) {
         clearTimeout(timer)
         resolve()
       }
@@ -188,7 +205,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 120_000) {
 }
 
 async function runPush(args) {
-  printBanner()
+  printBanner(process.env)
   requireStandaloneBuild()
 
   const to = args.to
@@ -236,7 +253,7 @@ async function runPush(args) {
 }
 
 async function runDigest(args) {
-  printBanner()
+  printBanner(process.env)
   requireStandaloneBuild()
 
   const days = Number(args.days) >= 1 ? Math.floor(Number(args.days)) : 7
@@ -304,16 +321,14 @@ async function main() {
     return
   }
 
-  if (args.demo) {
-    const demoDir = prepareDemoData()
-    process.env.CLAUDE_CONFIG_DIR = demoDir
-    process.env.CC_LENS_DEMO = '1'
-  }
+  const serverEnv = args.demo
+    ? { ...process.env, CLAUDE_CONFIG_DIR: prepareDemoData(), CC_LENS_DEMO: '1' }
+    : process.env
 
-  printBanner()
+  printBanner(serverEnv)
   requireStandaloneBuild()
 
-  const hostname = (typeof args.host === 'string' && args.host) || process.env.CC_LENS_HOST || '127.0.0.1'
+  const hostname = resolveBindHost(args, process.env)
   const port     = await findFreePort(Number(args.port ?? process.env.PORT) || 3000, hostname)
   const url      = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}${readBasePath(STANDALONE)}`
   const landing  = openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
@@ -322,15 +337,11 @@ async function main() {
   console.log(`  ${DIM}Starting server on${R} ${O2}${B}${url}${R}`)
   console.log(`  ${DIM}Inspector proxy is launched on demand from the dashboard.${R}\n`)
 
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER_JS], {
-    cwd: path.dirname(SERVER_JS),
-    stdio: [process.platform === 'win32' ? 'ignore' : 'inherit', 'pipe', 'pipe'],
-    env: { ...process.env, PORT: String(port), HOSTNAME: hostname, NODE_ENV: 'production' },
-  })
+  const child = spawnServer({ env: serverEnv, port, hostname, stdin: process.platform === 'win32' ? 'ignore' : 'inherit' })
 
   let opened = false
   function checkReady(text) {
-    if (!opened && /Local:|ready|started server|listening on/i.test(text)) {
+    if (!opened && SERVER_READY.test(text)) {
       opened = true
       console.log(`\n  ${O}✓${R}  Opening ${B}${url}${landing}${R} in your browser…\n`)
       openBrowser(`${url}${landing}`)
@@ -342,21 +353,21 @@ async function main() {
 
   function restoreTerminal() {
     try { if (process.stdin.isTTY) process.stdin.setRawMode(false) } catch {}
-    try { if (process.stdout.isTTY) process.stdout.write('\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1006l') } catch {}
+    try { if (process.stdout.isTTY) process.stdout.write(SHOW_CURSOR + DISABLE_BRACKETED_PASTE + DISABLE_MOUSE_TRACKING + DISABLE_SGR_MOUSE_FORMAT) } catch {}
     try { spawnSync('stty', ['sane'], { stdio: 'inherit' }) } catch {}
   }
 
-  let exiting = false
-  function shutdown(signal) {
-    if (exiting) return
-    exiting = true
+  let signalForwarded = false
+  function forwardSignal(signal) {
+    if (signalForwarded) return
+    signalForwarded = true
     try { child.kill(signal) } catch {}
   }
 
   child.on('exit', (code) => { restoreTerminal(); process.exit(code ?? 0) })
 
-  process.on('SIGINT',  () => shutdown('SIGINT'))
-  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT',  () => forwardSignal('SIGINT'))
+  process.on('SIGTERM', () => forwardSignal('SIGTERM'))
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

@@ -84,22 +84,15 @@ export function getCapture(requestId: string): CaptureDetail | null {
     }
   } catch {}
 
-  let response_body: unknown = null
   let response_text: string | null = null
   if (row.response_body_path) {
     try {
       const resAbs = path.join(PAYLOADS_DIR, row.response_body_path)
       if (fs.existsSync(resAbs)) {
-        const buf = zlib.gunzipSync(fs.readFileSync(resAbs))
-        response_text = buf.toString('utf8')
-        if (!summary.is_streaming) {
-          try {
-            response_body = JSON.parse(response_text)
-          } catch {}
-        }
+        response_text = zlib.gunzipSync(fs.readFileSync(resAbs)).toString('utf8')
       }
     } catch {}
   }
 
-  return { summary, request_body, response_body, response_text }
+  return { summary, request_body, response_text }
 }

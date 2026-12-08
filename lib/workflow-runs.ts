@@ -133,11 +133,11 @@ export function recordPhases(r?: WorkflowRecordSummary): WorkflowPhase[] {
   const fromProgress = (r.workflowProgress ?? [])
     .filter((e): e is WorkflowProgressPhase => e.type === 'workflow_phase' && typeof (e as WorkflowProgressPhase).index === 'number')
   const out: WorkflowPhase[] = fromProgress.length > 0
-    ? fromProgress.map(p => ({ index: p.index, title: p.title, detail: declared.find(d => d.title === p.title)?.detail }))
-    : declared.map((d, i) => ({ index: i + 1, title: d.title, detail: d.detail }))
+    ? fromProgress.map(p => ({ number: p.index, title: p.title, detail: declared.find(d => d.title === p.title)?.detail }))
+    : declared.map((d, i) => ({ number: i + 1, title: d.title, detail: d.detail }))
   return out
-    .map(p => (p.detail === undefined ? { index: p.index, title: p.title } : p))
-    .sort((a, b) => a.index - b.index)
+    .map(p => (p.detail === undefined ? { number: p.number, title: p.title } : p))
+    .sort((a, b) => a.number - b.number)
 }
 
 export function normalizeAgentState(p: WorkflowProgressAgent): WorkflowAgentState {

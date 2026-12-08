@@ -104,8 +104,8 @@ export interface SessionMetrics {
   cache_read_input_tokens: number
   cache_creation_input_tokens: number
   user_message_count: number
-  assistant_message_count: number
-  tool_calls: number
+  orchestrator_assistant_message_count: number
+  orchestrator_tool_calls: number
   duration_minutes: number
   agents_tokens: number
   agents_cost: number
@@ -119,7 +119,7 @@ export interface SessionSlice extends SessionMetrics {
   partial: boolean
 }
 
-export interface UnpricedModel {
+export interface FallbackPricedModel {
   model: string
   priced_as: string
 }
@@ -127,7 +127,7 @@ export interface UnpricedModel {
 export interface SessionWithFacet extends SessionMeta {
   facet?: Facet
   estimated_cost: number
-  unpriced_models?: UnpricedModel[]
+  unpriced_models?: FallbackPricedModel[]
   slug?: string
   ai_title?: string
   version?: string
@@ -153,7 +153,7 @@ export interface SessionsResponse {
 
 export interface UsageWindow {
   reset: number
-  start: number
+  inferred_start: number
   first_hit_at: number
   sessions: number
 }
@@ -501,28 +501,32 @@ export interface AgentRun {
   usage: TurnUsage
   estimated_cost: number
   outcome: AgentOutcome
-  nudges: string[]
+  continued_at: string[]
   launch_tool_use_id?: string
   launch_turn_uuid?: string
   children_count: number
-  workflow_id?: string
-  workflow_index?: number
-  workflow_phase?: string
-  workflow_phase_index?: number
-  workflow_state?: WorkflowAgentState
-  workflow_error?: string
-  workflow_attempt?: number
-  workflow_attempt_reason?: string
-  workflow_tool_calls?: number
-  workflow_result_preview?: string
+  workflow?: AgentWorkflowMembership
   queued_at?: string
   has_transcript?: boolean
+}
+
+export interface AgentWorkflowMembership {
+  id: string
+  index?: number
+  phase?: string
+  phase_number?: number
+  state?: WorkflowAgentState
+  error?: string
+  attempt?: number
+  attempt_reason?: string
+  tool_calls?: number
+  result_preview?: string
 }
 
 export type WorkflowAgentState = 'done' | 'error' | 'blocked' | 'cached' | 'running' | 'queued'
 
 export interface WorkflowPhase {
-  index: number
+  number: number
   title: string
   detail?: string
 }
@@ -593,19 +597,17 @@ export interface WorkflowRunDetail {
   journal: WorkflowJournalEntry[]
 }
 
-export type ContextEventType = 'compact' | 'clear' | 'rewind'
-
-export interface ContextEvent {
-  type: ContextEventType
+interface ContextEventBase {
   timestamp: string
   uuid: string
-  trigger?: 'auto' | 'manual'
-  pre_tokens?: number
-  post_tokens?: number
-  duration_ms?: number
-  rewound_to_uuid?: string
-  discarded_turns?: number
 }
+
+export type ContextEvent =
+  | (ContextEventBase & { type: 'compact'; trigger: 'auto' | 'manual'; pre_tokens?: number; post_tokens?: number; duration_ms?: number })
+  | (ContextEventBase & { type: 'clear' })
+  | (ContextEventBase & { type: 'rewind'; rewound_to_uuid: string; discarded_turns: number })
+
+export type ContextEventType = ContextEvent['type']
 
 export interface AgentTimeline {
   session_id: string

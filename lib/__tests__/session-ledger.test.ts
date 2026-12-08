@@ -53,7 +53,7 @@ describe('sliceSession', () => {
     const s: LedgeredSession = { session: meta(T0 - 1, T0 + 3600_000 + 1), ledger: b.build() }
     const slice = sliceSession(s, { from: T0, to: T0 + 3600_000 })!
     expect(slice.input_tokens).toBe(110)
-    expect(slice.assistant_message_count).toBe(2)
+    expect(slice.orchestrator_assistant_message_count).toBe(2)
     expect(slice.user_message_count).toBe(1)
   })
 
@@ -77,9 +77,9 @@ describe('sliceSession', () => {
     expect(slice.input_tokens).toBe(200)
     expect(slice.output_tokens).toBe(20)
     expect(slice.cache_read_input_tokens).toBe(2000)
-    expect(slice.tool_calls).toBe(4)
+    expect(slice.orchestrator_tool_calls).toBe(4)
     expect(slice.user_message_count).toBe(2)
-    expect(slice.assistant_message_count).toBe(2)
+    expect(slice.orchestrator_assistant_message_count).toBe(2)
     expect(slice.model_usage[MODEL].inputTokens).toBe(200)
     expect(slice.estimated_cost).toBeCloseTo(estimateTotalCostFromModel(MODEL, slice.model_usage[MODEL]), 10)
     expect(slice.agents_tokens).toBe(0)
@@ -91,8 +91,8 @@ describe('sliceSession', () => {
     expect(slice.input_tokens).toBe(200 + 100)
     expect(slice.cache_creation_input_tokens).toBe(1000)
     expect(slice.agents_tokens).toBe(2 * (50 + 5 + 500))
-    expect(slice.assistant_message_count).toBe(2)
-    expect(slice.tool_calls).toBe(4)
+    expect(slice.orchestrator_assistant_message_count).toBe(2)
+    expect(slice.orchestrator_tool_calls).toBe(4)
     expect(slice.model_usage['claude-haiku-4-5'].inputTokens).toBe(100)
     expect(slice.agents_cost).toBeCloseTo(estimateTotalCostFromModel('claude-haiku-4-5', slice.model_usage['claude-haiku-4-5']), 10)
     expect(slice.estimated_cost).toBeGreaterThan(slice.agents_cost)
@@ -148,8 +148,8 @@ describe('ledgerMetrics', () => {
       ...s.session,
       input_tokens: m.input_tokens, output_tokens: m.output_tokens,
       cache_read_input_tokens: m.cache_read_input_tokens, cache_creation_input_tokens: m.cache_creation_input_tokens,
-      user_message_count: m.user_message_count, assistant_message_count: m.assistant_message_count,
-      tool_counts: { Bash: m.tool_calls },
+      user_message_count: m.user_message_count, assistant_message_count: m.orchestrator_assistant_message_count,
+      tool_counts: { Bash: m.orchestrator_tool_calls },
       model_usage: m.model_usage, agent_model_usage: m.agent_model_usage,
       estimated_cost: m.estimated_cost,
     }
@@ -182,7 +182,7 @@ function slice(extra: Partial<SessionSlice>): SessionSlice {
   return {
     from: T0, to: T0 + 60 * MIN, partial: false,
     input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
-    user_message_count: 0, assistant_message_count: 0, tool_calls: 0, duration_minutes: 0,
+    user_message_count: 0, orchestrator_assistant_message_count: 0, orchestrator_tool_calls: 0, duration_minutes: 0,
     agents_tokens: 0, agents_cost: 0, model_usage: {}, estimated_cost: 0,
     ...extra,
   }
