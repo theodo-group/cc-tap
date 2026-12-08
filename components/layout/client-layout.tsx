@@ -1,17 +1,16 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useSidebar } from '@/components/layout/sidebar-context'
 import { WrappedPromoBanner } from '@/components/wrapped/promo'
 
 export function ClientLayout({ children, demo = false, bundle = false }: { children: React.ReactNode; demo?: boolean; bundle?: boolean }) {
-  const { collapsed } = useSidebar()
   const pathname = usePathname()
   return (
     <main
+      data-sidebar-follower
       className={[
         'flex-1 min-h-screen overflow-x-hidden bg-background pb-16 md:pb-0',
-        collapsed ? 'md:ml-14' : 'md:ml-56',
+        'md:ml-56 rail:md:ml-14',
       ].join(' ')}
     >
       {demo && (

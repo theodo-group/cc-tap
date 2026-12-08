@@ -74,7 +74,7 @@ A CSS transition retargets from wherever it is; a keyframe animation restarts fr
 
 Keyframes are for one-shot entrances that nothing interrupts (the section stagger, Radix overlays through `tw-animate-css`) and for loops.
 
-A preference read after hydration, such as the collapsed sidebar, must not animate into place on load. Enable its transition only after the stored value has been applied.
+A stored preference that changes layout, such as the collapsed sidebar, is applied before first paint: the inline script in `app/layout.tsx` sets `data-sidebar` on `<html>`, and the `rail:` variant styles everything that differs when collapsed. Do not read such a preference after hydration and animate into place, and do not switch collapsed layout with a React conditional, which the server cannot render correctly.
 
 ## JavaScript-driven motion
 
