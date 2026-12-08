@@ -34,7 +34,7 @@ and agreement with the implementation; they do not require a new application bui
 
 ## Project Structure
 
-Data flow, boundaries and code standards are in [ARCHITECTURE.md](ARCHITECTURE.md); domain terms in [GLOSSARY.md](GLOSSARY.md).
+Data flow, boundaries and code standards are in [ARCHITECTURE.md](ARCHITECTURE.md); domain terms in [GLOSSARY.md](GLOSSARY.md); motion rules in [ANIMATION.md](ANIMATION.md).
 
 - `app/`: Next.js app routes and API routes
 - `components/`: shared UI and dashboard components

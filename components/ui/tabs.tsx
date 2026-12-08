@@ -56,8 +56,6 @@ function TabsList({
     const indicator = indicatorRef.current
     if (!list || !indicator) return
 
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
     const move = (animate: boolean) => {
       const active = list.querySelector<HTMLElement>(
         '[data-slot="tabs-trigger"][data-state="active"]'
@@ -66,12 +64,29 @@ function TabsList({
         indicator.style.opacity = "0"
         return
       }
-      indicator.style.transitionProperty =
-        animate && !reduce ? "transform, width, height" : "none"
+      const x = active.offsetLeft
+      const y = active.offsetTop
+      const w = active.offsetWidth
+      const h = active.offsetHeight
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      const wasHidden = indicator.style.opacity !== "1"
+      const prev = indicator.getBoundingClientRect()
+      const listRect = list.getBoundingClientRect()
+      indicator.style.transitionProperty = "none"
       indicator.style.opacity = "1"
-      indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`
-      indicator.style.width = `${active.offsetWidth}px`
-      indicator.style.height = `${active.offsetHeight}px`
+      indicator.style.transformOrigin = "0 0"
+      indicator.style.width = `${w}px`
+      indicator.style.height = `${h}px`
+      if (!animate || reduce || wasHidden || prev.width === 0 || prev.height === 0) {
+        indicator.style.transform = `translate(${x}px, ${y}px) scale(1)`
+        return
+      }
+      const fromX = prev.left - listRect.left
+      const fromY = prev.top - listRect.top
+      indicator.style.transform = `translate(${fromX}px, ${fromY}px) scale(${prev.width / w}, ${prev.height / h})`
+      void indicator.offsetWidth
+      indicator.style.transitionProperty = "transform"
+      indicator.style.transform = `translate(${x}px, ${y}px) scale(1)`
     }
 
     move(false)
@@ -101,7 +116,7 @@ function TabsList({
           className="pointer-events-none absolute left-0 top-0 z-0 rounded-md bg-background opacity-0 shadow-sm dark:bg-input/30 dark:border dark:border-input"
           style={{
             transitionDuration: "250ms",
-            transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+            transitionTimingFunction: "var(--ease-out)",
           }}
         />
       )}
@@ -118,7 +133,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring text-muted-foreground hover:text-foreground relative z-10 inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring text-muted-foreground hover:text-foreground relative z-10 inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
         "dark:data-[state=active]:text-foreground data-[state=active]:text-foreground",
         "after:bg-foreground after:absolute after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",

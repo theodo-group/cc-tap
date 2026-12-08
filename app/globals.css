@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant rail (&:is([data-sidebar=collapsed] [data-sidebar-follower], [data-sidebar=collapsed] [data-sidebar-follower] *));
 
 @theme inline {
   @keyframes accordion-down {
@@ -96,6 +97,12 @@
   --color-terminal-red: #f87171;
   --color-terminal-dim: #9ca3af;
   --color-terminal-surface: #0f1117;
+}
+
+@theme {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
@@ -247,20 +254,14 @@
 }
 
 :root {
-  --page-enter-dur: 320ms;
-  --page-enter-distance: 8px;
-  --page-enter-blur: 3px;
-  --page-enter-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --stagger-dur: 480ms;
-  --stagger-step: 45ms;
-  --stagger-distance: 12px;
-  --stagger-blur: 3px;
-  --stagger-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --num-dur: 560ms;
-  --num-distance: 10px;
-  --num-start-scale: 0.86;
-  --num-blur: 4px;
-  --num-ease: cubic-bezier(0.34, 1.56, 0.5, 1);
+  --stagger-dur: 300ms;
+  --stagger-step: 40ms;
+  --stagger-distance: 8px;
+  --num-dur: 400ms;
+  --num-distance: 6px;
+  --num-start-scale: 0.96;
+  --num-blur: 2px;
+  --toast-enter-dur: 250ms;
   --icon-swap-dur: 250ms;
   --icon-swap-blur: 2px;
   --icon-swap-start-scale: 0.25;
@@ -272,46 +273,25 @@
   --shimmer-ease: linear;
 }
 
-@keyframes t-page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(var(--page-enter-distance));
-    filter: blur(var(--page-enter-blur));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-.t-page-enter {
-  animation: t-page-enter var(--page-enter-dur) var(--page-enter-ease) both;
+@keyframes t-fade-in {
+  from { opacity: 0; }
 }
 
 @keyframes t-stagger-in {
   from {
     opacity: 0;
     transform: translateY(var(--stagger-distance));
-    filter: blur(var(--stagger-blur));
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
   }
 }
 .t-stagger-group > * {
-  animation: t-stagger-in var(--stagger-dur) var(--stagger-ease) both;
+  animation: t-stagger-in var(--stagger-dur) var(--ease-out) backwards;
 }
 .t-stagger-group > *:nth-child(1) { animation-delay: calc(var(--stagger-step) * 0); }
 .t-stagger-group > *:nth-child(2) { animation-delay: calc(var(--stagger-step) * 1); }
 .t-stagger-group > *:nth-child(3) { animation-delay: calc(var(--stagger-step) * 2); }
 .t-stagger-group > *:nth-child(4) { animation-delay: calc(var(--stagger-step) * 3); }
 .t-stagger-group > *:nth-child(5) { animation-delay: calc(var(--stagger-step) * 4); }
-.t-stagger-group > *:nth-child(6) { animation-delay: calc(var(--stagger-step) * 5); }
-.t-stagger-group > *:nth-child(7) { animation-delay: calc(var(--stagger-step) * 6); }
-.t-stagger-group > *:nth-child(8) { animation-delay: calc(var(--stagger-step) * 7); }
-.t-stagger-group > *:nth-child(n + 9) { animation-delay: calc(var(--stagger-step) * 8); }
+.t-stagger-group > *:nth-child(n + 6) { animation-delay: calc(var(--stagger-step) * 5); }
 
 @keyframes t-num-pop {
   from {
@@ -319,16 +299,11 @@
     transform: translateY(var(--num-distance)) scale(var(--num-start-scale));
     filter: blur(var(--num-blur));
   }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
 }
 .t-num {
   display: inline-block;
   transform-origin: left center;
-  animation: t-num-pop var(--num-dur) var(--num-ease) both;
+  animation: t-num-pop var(--num-dur) var(--ease-out) backwards;
 }
 
 .t-icon-swap {
@@ -404,33 +379,30 @@
   animation: t-skeleton-sweep 1.6s linear infinite;
 }
 
-@media (hover: hover) {
-  [data-slot="card"] {
-    transition:
-      border-color 250ms var(--page-enter-ease),
-      box-shadow 250ms var(--page-enter-ease),
-      transform 250ms var(--page-enter-ease);
-  }
-  [data-slot="card"]:hover {
-    border-color: color-mix(in oklab, var(--border) 55%, var(--foreground) 14%);
-    box-shadow: 0 8px 24px -12px color-mix(in oklab, var(--foreground) 28%, transparent);
-    transform: translateY(-2px);
-  }
-}
-
-@keyframes t-toast-in {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
 .t-toast {
-  animation: t-toast-in 250ms var(--page-enter-ease) both;
-  transition:
-    opacity 200ms ease,
-    transform 200ms var(--page-enter-ease);
+  display: grid;
+  grid-template-rows: 1fr;
+  transition-property: opacity, transform, grid-template-rows;
+  transition-duration: var(--toast-enter-dur);
+  transition-timing-function: var(--ease-out);
+}
+@starting-style {
+  .t-toast {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
 }
 .t-toast.is-leaving {
+  grid-template-rows: 0fr;
   opacity: 0;
   transform: translateY(10px) scale(0.98);
+  transition-duration: var(--toast-exit-dur);
+}
+.t-toast-row {
+  min-height: 0;
+}
+.t-toast.is-leaving .t-toast-row {
+  overflow: hidden;
 }
 
 ::view-transition-old(root),
@@ -444,29 +416,54 @@
 html.theme-transition,
 html.theme-transition * {
   transition:
-    background-color 320ms var(--page-enter-ease),
-    border-color 320ms var(--page-enter-ease),
-    color 320ms var(--page-enter-ease) !important;
+    background-color 320ms var(--ease-out),
+    border-color 320ms var(--ease-out),
+    color 320ms var(--ease-out) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-page-enter,
   .t-stagger-group > *,
-  .t-num,
+  .t-num {
+    animation-name: t-fade-in !important;
+  }
+  *,
+  ::before,
+  ::after {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+  }
+  .animate-ping,
+  .animate-pulse,
   .t-shimmer::before,
-  .t-skeleton {
+  .t-skeleton,
+  .cctap-wrap,
+  .cctap-handle,
+  .cctap-stream,
+  .cctap-flow,
+  .cctap-splash,
+  .cctap-ripple,
+  .cctap-splash-l,
+  .cctap-splash-r {
     animation: none !important;
   }
-  [data-slot="card"],
-  .t-icon-swap .t-icon,
-  .t-toast {
-    transition: none !important;
+  .cctap-handle {
+    transform: rotate(90deg);
   }
   .t-toast {
-    animation: none !important;
+    transition-property: opacity !important;
   }
-  [data-slot="card"]:hover {
+  .t-toast.is-leaving {
+    grid-template-rows: 1fr !important;
     transform: none !important;
+  }
+  .t-icon-swap .t-icon {
+    transition: none !important;
   }
   ::view-transition-old(root),
   ::view-transition-new(root) {

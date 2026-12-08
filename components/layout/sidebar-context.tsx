@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useState, useSyncExternalStore } from 'react'
 
 interface SidebarContextType {
   collapsed: boolean
@@ -16,26 +16,36 @@ const SidebarContext = createContext<SidebarContextType>({
   setMobileOpen: () => {},
 })
 
+const STORAGE_KEY = 'cc-sidebar-collapsed'
+
+const collapsedListeners = new Set<() => void>()
+
+function currentCollapsed(): boolean {
+  return document.documentElement.dataset.sidebar === 'collapsed'
+}
+
+function serverCollapsed(): boolean {
+  return false
+}
+
+function subscribeToCollapsed(listener: () => void) {
+  collapsedListeners.add(listener)
+  return () => { collapsedListeners.delete(listener) }
+}
+
+function chooseCollapsed(next: boolean) {
+  if (next) document.documentElement.dataset.sidebar = 'collapsed'
+  else delete document.documentElement.dataset.sidebar
+  try { localStorage.setItem(STORAGE_KEY, String(next)) } catch {}
+  collapsedListeners.forEach(listener => listener())
+}
+
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false)
+  const collapsed = useSyncExternalStore(subscribeToCollapsed, currentCollapsed, serverCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      try {
-        setCollapsed(localStorage.getItem('cc-sidebar-collapsed') === 'true')
-      } catch {}
-    }, 0)
-
-    return () => window.clearTimeout(id)
-  }, [])
-
   function toggle() {
-    setCollapsed(prev => {
-      const next = !prev
-      try { localStorage.setItem('cc-sidebar-collapsed', String(next)) } catch {}
-      return next
-    })
+    chooseCollapsed(!collapsed)
   }
 
   return (

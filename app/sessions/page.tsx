@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import { SessionTable } from '@/components/sessions/session-table'
 import { TimeWindowFilter, FIVE_HOURS_MS, type TimeWindowMode } from '@/components/sessions/time-window-filter'
+import { Skeleton } from '@/components/ui/skeleton'
 import { windowFromSearch, windowToSearch, type TimeWindow } from '@/lib/time-window'
 import type { SessionsResponse } from '@/types/claude'
 import { pluralize } from '@/lib/decode'
@@ -55,7 +56,7 @@ function SessionsPageInner() {
         {isLoading && !data && (
           <div className="space-y-2">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-10 bg-muted rounded animate-pulse" />
+              <Skeleton key={i} className="h-10 rounded" />
             ))}
           </div>
         )}

@@ -1,0 +1,127 @@
+# Animation
+
+How motion works in Claude Code Lens, and the rules a change to it must follow. The app is a dashboard people read for minutes at a time and navigate many times a day, so the default is crisp and quiet: motion explains a change or confirms an action, and otherwise stays out of the way.
+
+The rules come from Emil Kowalski's animation guidance ([emilkowal.ski](https://emilkowal.ski/), [skills](https://github.com/emilkowalski/skills)), narrowed to what this codebase uses: CSS transitions and keyframes, Tailwind 4 utilities, `tw-animate-css` for Radix overlays, and a few `requestAnimationFrame` loops. There is no JavaScript animation library, and adding one needs a reason CSS cannot meet.
+
+## Decide whether it animates
+
+An animation needs a purpose: showing where something came from, indicating a state change, confirming an action, or softening a change that would otherwise jar. "It looks nice" is not a purpose on something seen all day.
+
+| How often the user sees it | Decision |
+| --- | --- |
+| Hundreds of times a day: keyboard shortcuts, the ⌘K palette, `g` navigation | No animation |
+| Tens of times a day: hover, row highlight, route changes, tooltips in a group | Colour or opacity only, or nothing |
+| Occasionally: sheets, dialogs, toasts, popovers | Standard animation |
+| Rarely: Wrapped, the logo easter egg, first-run moments | Delight is allowed |
+
+Consequences that are already in the code and must stay:
+
+- The ⌘K palette opens and closes instantly.
+- A route change plays one entrance, the section stagger, and nothing at page level.
+- Only the first tooltip in a group animates; the next ones appear instantly.
+- Hover moves nothing. A card reacts to hover only when the whole card is a link, and then with border and shadow, not position.
+- An entrance plays when an element mounts, never again when polled data changes its value. Do not key an animated element on its value.
+
+## Easing
+
+Tokens live in the `@theme` block of `app/globals.css`. Use the utility or the variable; do not type a `cubic-bezier` in a component.
+
+| Token | Utility | Use for |
+| --- | --- | --- |
+| `--ease-out` | `ease-out` | Anything entering, leaving, or responding to the user. The default. |
+| `--ease-in-out` | `ease-in-out` | Something already on screen that moves or morphs to a new place |
+| `--ease-drawer` | `ease-drawer` | Sheets and drawers |
+| `ease` (built in) | `ease` | Hover and colour changes |
+| `linear` | `ease-linear` | Constant motion: spinners, skeleton sweeps, progress |
+
+Never use `ease-in` on interface motion: it delays the first frames, which are the ones the user is watching.
+
+## Duration
+
+| Element | Duration |
+| --- | --- |
+| Press feedback | 100–160ms |
+| Tooltips, small popovers | 125–200ms |
+| Dropdowns, selects, tabs indicator, sidebar | 150–250ms |
+| Sheets, dialogs | 200–350ms to open, shorter to close |
+| Toasts | 200–400ms |
+| Section stagger | 300ms per item, 40ms between items, last item starts by 200ms |
+
+Interface motion stays under 300ms unless it is a sheet, dialog or toast. Exits are faster than entrances. A stagger is decoration: it must never delay interaction, and its total must stay well under half a second.
+
+## What to animate
+
+Animate `transform` (including `translate`, `scale`, `rotate`) and `opacity`. They are composited and do not re-lay out the page.
+
+- Do not animate `width`, `height`, `margin`, `padding`, `top`, `left`, or grid tracks. The page beside the element is re-laid out on every frame, and every chart with a `ResponsiveContainer` re-renders with it. The sidebar is the reference: the `aside` keeps its width and slides with `translate`, and the main content changes margin once without a transition.
+- A bar that fills is a full-width element moved with `translateX(-(100 - n)%)` inside an `overflow-hidden` track, as in `components/ui/progress.tsx`. Do not transition `width`.
+- An indicator that changes size uses FLIP: set the final size at once, invert with a transform, then transition the transform only. See the tabs indicator in `components/ui/tabs.tsx`.
+- Measured height is the accepted exception, for content that must collapse so its neighbours glide (a leaving toast, an accordion).
+- Never write `transition-all` or `transition: all`. List the properties.
+- `clip-path` is allowed for reveals. `box-shadow` repaints every frame; keep it to small elements and short durations.
+- Keep animated `filter: blur()` at a few pixels and off large containers.
+
+### Leave nothing behind
+
+An element with a `transform` or `filter`, even `translateY(0)` or `blur(0)`, becomes the containing block for every `position: fixed` descendant. A keyframe animation with `animation-fill-mode: both` or `forwards` and a `to` frame leaves that transform in place forever, and fixed children such as the replay search button and chart hover cards are then positioned against the wrapper instead of the viewport.
+
+Entrance keyframes therefore declare only a `from` frame and use `animation-fill-mode: backwards`, so the element ends in its natural style.
+
+## Interruptibility
+
+A CSS transition retargets from wherever it is; a keyframe animation restarts from the beginning. Anything the user can reverse or trigger repeatedly (the sidebar, toggles, tabs, toasts) uses transitions. Use `@starting-style` for an entrance that needs no JavaScript.
+
+Keyframes are for one-shot entrances that nothing interrupts (the section stagger, Radix overlays through `tw-animate-css`) and for loops.
+
+A stored preference that changes layout, such as the collapsed sidebar, is applied before first paint: the inline script in `app/layout.tsx` sets `data-sidebar` on `<html>`, and the `rail:` variant styles everything that differs when collapsed. Do not read such a preference after hydration and animate into place, and do not switch collapsed layout with a React conditional, which the server cannot render correctly.
+
+## JavaScript-driven motion
+
+- Predetermined motion belongs in CSS, which keeps running while the main thread is busy loading a route.
+- A `requestAnimationFrame` loop writes to the DOM through a ref (`textContent`, `style.transform`). It does not call `setState` every frame. `components/ui/animated-number.tsx` is the reference.
+- Do not drive a child's transform through a CSS variable set on a parent; every descendant recalculates style on each frame. Set the transform on the element that moves.
+- Recharts animations are off (`isAnimationActive={false}`) on charts that redraw on hover, drag or polling.
+
+## Physicality
+
+- Nothing appears from `scale(0)`. Enter from `scale(0.95–0.98)` with `opacity: 0`.
+- Popovers, selects and tooltips scale from their trigger: keep the `origin-(--radix-…-content-transform-origin)` class the primitives ship with. Dialogs are centred and keep a centre origin.
+- Buttons give press feedback with `active:scale-[0.97]`. Text links do not.
+
+## Accessibility
+
+`prefers-reduced-motion: reduce` means fewer and gentler animations, not none: keep opacity and colour fades, remove movement and scale, stop decorative loops. Spinners keep spinning because they signal loading.
+
+- CSS is handled centrally in the reduced-motion block at the end of the motion section of `app/globals.css`. A new animation class is added to that block in the same change.
+- Tailwind transitions on movement carry `motion-reduce:transition-none`.
+- JavaScript checks `window.matchMedia('(prefers-reduced-motion: reduce)')` at the moment it animates, not once at mount.
+- Hover effects that move or scale sit behind `@media (hover: hover)` so a tap on a touch screen does not trigger them.
+
+## Shared building blocks
+
+Reuse these before writing new motion.
+
+| Need | Use |
+| --- | --- |
+| Sections entering on a page | `t-stagger-group` on the container |
+| A headline number entering | `AnimatedNumber` for numeric values, `t-num` for preformatted text |
+| Loading placeholder | `Skeleton` (`t-skeleton`). Not `animate-pulse` on a `bg-muted` box. |
+| Loading text | `ShimmerText` |
+| Swapping two icons in place | `t-icon-swap` with `data-state` |
+| Transient confirmation | `useToast` |
+| Side panel | `Sheet` |
+| Progress | `Progress`, or the `translateX` fill pattern above |
+| Busy indicator | `Loader2` with `animate-spin` |
+| Live indicator | `animate-ping` dot |
+
+## Before opening a pull request
+
+- [ ] The animation has a purpose from the first section, and its frequency allows it.
+- [ ] Easing comes from a token, and the duration fits the table.
+- [ ] Only `transform` and `opacity` animate, or the exception is one this document names.
+- [ ] No `transition-all`, no `ease-in`, no `scale(0)`.
+- [ ] No transform or filter remains once an entrance ends.
+- [ ] Reversible or repeated motion uses a transition, not keyframes.
+- [ ] Reduced motion is handled, and movement is gone under it.
+- [ ] Checked at 10% speed in the DevTools Animations panel, and on a chart-heavy page (Overview, a long session) with CPU throttling.

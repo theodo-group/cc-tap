@@ -8,6 +8,7 @@ import { TopBar } from '@/components/layout/top-bar'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { MemoryEntry, MemoryType } from '@/lib/claude-reader'
 import { projectDisplayName, projectShortPath, formatRelativeDate } from '@/lib/decode'
 
@@ -281,12 +282,12 @@ export default function MemoryPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-20 bg-muted rounded-lg animate-pulse" />
+                <Skeleton key={i} className="h-20 rounded-lg" />
               ))}
             </div>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="h-32 bg-muted rounded-xl animate-pulse" />
+                <Skeleton key={i} className="h-32 rounded-xl" />
               ))}
             </div>
           </div>

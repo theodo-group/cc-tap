@@ -59,7 +59,7 @@ export function StatCard({ title, value, numericValue, format, description, tren
           {numericValue !== undefined ? (
             <AnimatedNumber value={numericValue} format={format} />
           ) : (
-            <span key={value} className="t-num">{value}</span>
+            <span className="t-num">{value}</span>
           )}
         </p>
         {description && (

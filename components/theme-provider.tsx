@@ -106,7 +106,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         },
         {
           duration: 480,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          easing: getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() || 'ease-out',
           pseudoElement: '::view-transition-new(root)',
         }
       )

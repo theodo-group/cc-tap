@@ -78,8 +78,8 @@ export function SessionSidebar({ replay, meta }: Props) {
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
-                  className={`h-full rounded-full ${bg} opacity-70 transition-all`}
-                  style={{ width: `${Math.max(2, pct(val))}%` }}
+                  className={`h-full w-full rounded-full ${bg} opacity-70 transition-transform duration-300 ease-out`}
+                  style={{ transform: `translateX(-${100 - Math.min(100, Math.max(2, pct(val)))}%)` }}
                 />
               </div>
             </div>
