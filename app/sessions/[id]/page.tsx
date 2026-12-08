@@ -26,7 +26,8 @@ import { WorkflowDetailsSheet } from '@/components/sessions/agents/workflow-deta
 import { ContextTab } from '@/components/sessions/context/context-tab'
 import { TimeWindowBar } from '@/components/sessions/time-window-bar'
 import { inWindow, intersectsWindow, windowFromSearch, windowToSearch, type TimeWindow } from '@/lib/time-window'
-import { turnAtTime, flashTurn } from '@/lib/turn-at-time'
+import { turnAtTime, flashTurn, turnSelector } from '@/lib/turn-at-time'
+import { waitForElement } from '@/lib/wait-for-element'
 import { ReplaySearch } from '@/components/sessions/replay/replay-search'
 import { useReplaySearch } from '@/components/sessions/replay/use-replay-search'
 import { REPLAY_HIGHLIGHTS } from '@/lib/replay-highlight'
@@ -36,6 +37,8 @@ const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
 type ReplayResponse = ReplayData
+
+const JUMP_TARGET_MOUNT_TIMEOUT_MS = 2000
 
 function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -125,20 +128,13 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
 
   const jumpRef = useRef<string | null>(null)
   useEffect(() => {
-    if (tab !== 'replay' || !jumpRef.current) return
+    if (tab !== 'replay' || !listRoot || !jumpRef.current) return
     const uuid = jumpRef.current
     jumpRef.current = null
     let undo: (() => void) | undefined
-    let frame = 0
-    const deadline = performance.now() + 2000
-    const look = () => {
-      const el = document.getElementById(`turn-${uuid}`)
-      if (el) { undo = flashTurn(el); return }
-      if (performance.now() < deadline) frame = requestAnimationFrame(look)
-    }
-    frame = requestAnimationFrame(look)
-    return () => { cancelAnimationFrame(frame); undo?.() }
-  }, [tab])
+    const stopWaiting = waitForElement(listRoot, turnSelector(uuid), JUMP_TARGET_MOUNT_TIMEOUT_MS, el => { undo = flashTurn(el) })
+    return () => { stopWaiting(); undo?.() }
+  }, [tab, listRoot])
   const jumpToTurn = (uuid: string) => {
     jumpRef.current = uuid
     const idx = replayData?.turns.findIndex(t => t.uuid === uuid) ?? -1

@@ -10,6 +10,7 @@ import {
   clearHighlights, paintHighlights, scrollRangeIntoView, termRanges,
   type HighlightNames,
 } from '@/lib/replay-highlight'
+import { turnSelector } from '@/lib/turn-at-time'
 import type { ReplayTurn } from '@/types/claude'
 
 const PAINT_DELAY_MS = 60
@@ -80,7 +81,7 @@ export function useReplaySearch(
   const onRenderedChange = useCallback((first: number, last: number) => setRendered([first, last]), [])
 
   const find = useCallback(
-    (uuid: string) => root?.querySelector<HTMLElement>(`[data-turn="${uuid}"]`) ?? null,
+    (uuid: string) => root?.querySelector<HTMLElement>(turnSelector(uuid)) ?? null,
     [root],
   )
 
