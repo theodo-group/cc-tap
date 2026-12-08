@@ -104,6 +104,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
   const onSelectAgent = useCallback((a: AgentRun, atMs?: number) => { setSelectedRun(null); setSelectedAt(atMs); setSelectedAgent(a) }, [])
   const onSelectWorkflow = useCallback((w: WorkflowRun) => { setSelectedAgent(null); setSelectedRun(w) }, [])
   const onOpenOrchestratorAt = useCallback((atMs: number) => setOrchestratorAt(atMs), [])
+  const drawerOpen = selectedAgent !== null || selectedRun !== null || orchestratorAt !== null
   const agentsById = useMemo(() => new Map((timeline?.agents ?? []).map(a => [a.id, a])), [timeline])
   const runById = useMemo(() => new Map((timeline?.workflows ?? []).map(w => [w.id, w])), [timeline])
   const runAgents = useMemo(() => {
@@ -376,6 +377,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
                 hits={search.hits}
                 current={search.position}
                 onStep={search.onStep}
+                ownsFindShortcut={!drawerOpen}
               />
               <div ref={setListRoot}>
                 <TurnList

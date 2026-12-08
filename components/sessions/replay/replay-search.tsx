@@ -19,15 +19,19 @@ interface Props {
   current: number
   onStep: (delta: number) => void
   placement?: 'floating' | 'sticky'
+  ownsFindShortcut?: boolean
 }
 
-export function ReplaySearch({ open, onOpenChange, query, onQueryChange, caseSensitive, onCaseSensitiveChange, exact, onExactChange, hits, current, onStep, placement = 'floating' }: Props) {
+export function keepSheetOpenOnSearchEscape(event: KeyboardEvent): void {
+  if (event.target instanceof Element && event.target.hasAttribute('data-replay-search-input')) event.preventDefault()
+}
+
+export function ReplaySearch({ open, onOpenChange, query, onQueryChange, caseSensitive, onCaseSensitiveChange, exact, onExactChange, hits, current, onStep, placement = 'floating', ownsFindShortcut = true }: Props) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'f' || !(e.metaKey || e.ctrlKey)) return
-      if (placement === 'floating' && document.querySelector('[role="dialog"][data-state="open"]')) return
+      if (!ownsFindShortcut || e.key !== 'f' || !(e.metaKey || e.ctrlKey)) return
       e.preventDefault()
       const input = inputRef.current
       const picked = selectedText(input)
@@ -38,7 +42,7 @@ export function ReplaySearch({ open, onOpenChange, query, onQueryChange, caseSen
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onQueryChange, onOpenChange, placement])
+  }, [onQueryChange, onOpenChange, ownsFindShortcut])
 
   const wasOpen = useRef(open)
   useEffect(() => {
@@ -89,13 +93,13 @@ export function ReplaySearch({ open, onOpenChange, query, onQueryChange, caseSen
       </Button>
       <Input
         ref={inputRef}
+        data-replay-search-input
         value={query}
         onChange={e => onQueryChange(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter') { e.preventDefault(); onStep(e.shiftKey ? -1 : 1) }
           if (e.key === 'Escape') {
             e.preventDefault()
-            e.stopPropagation()
             if (query) onQueryChange(''); else onOpenChange(false)
           }
         }}
