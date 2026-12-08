@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant rail (&:is([data-sidebar=collapsed] [data-sidebar-follower], [data-sidebar=collapsed] [data-sidebar-follower] *));
 
 @theme inline {
   @keyframes accordion-down {
