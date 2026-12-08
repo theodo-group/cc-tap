@@ -1,6 +1,5 @@
 import fs from 'fs/promises'
 import path from 'path'
-import os from 'os'
 import type {
   TeamExportPayload,
   TeamAnalytics,
@@ -10,18 +9,12 @@ import type {
   SessionMeta,
   ModelUsage,
 } from '@/types/claude'
+import { statePath } from '@/lib/state-dir'
 import { estimateTotalCostFromModel, estimateCostFromUsage, cacheEfficiency, sessionCost } from '@/lib/pricing'
 
-/**
- * Zero-infra team mode: every member drops a redacted .cclens-team.json into
- * a shared folder (git repo, Drive, NFS — anything that syncs files), and
- * this reader aggregates whatever is in that folder. No server, no accounts.
- */
 export function teamDir(): string {
-  return (
-    process.env.CC_LENS_TEAM_DIR ??
-    path.join(process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens'), 'team')
-  )
+  const override = process.env.CC_LENS_DEMO ? undefined : process.env.CC_LENS_TEAM_DIR
+  return override ?? statePath('team')
 }
 
 function isTeamExport(obj: unknown): obj is TeamExportPayload {
@@ -80,12 +73,20 @@ function mergeModelUsage(target: Record<string, ModelUsage>, source?: Record<str
   }
 }
 
-/** Identity key for deduping multiple exports from the same person/machine */
 function memberKey(e: TeamExportPayload): string {
   return `${e.member.name}::${e.member.machine ?? ''}`
 }
 
-/** Server name from an MCP tool key: "mcp__linear__create_issue" → "linear" */
+function latestExportPerMember(exports: TeamExportPayload[]): TeamExportPayload[] {
+  const latest = new Map<string, TeamExportPayload>()
+  for (const e of exports) {
+    const key = memberKey(e)
+    const existing = latest.get(key)
+    if (!existing || e.exportedAt > existing.exportedAt) latest.set(key, e)
+  }
+  return [...latest.values()]
+}
+
 function mcpServerName(toolName: string): string | null {
   if (!toolName.startsWith('mcp__')) return null
   const rest = toolName.slice(5)
@@ -95,14 +96,7 @@ function mcpServerName(toolName: string): string | null {
 
 export async function getTeamAnalytics(dir = teamDir()): Promise<TeamAnalytics> {
   const { exports, errors } = await readTeamExports(dir)
-
-  // Latest export wins per member+machine; people re-export and old files linger
-  const latest = new Map<string, TeamExportPayload>()
-  for (const e of exports) {
-    const key = memberKey(e)
-    const existing = latest.get(key)
-    if (!existing || e.exportedAt > existing.exportedAt) latest.set(key, e)
-  }
+  const latestExports = latestExportPerMember(exports)
 
   const members: TeamMemberSummary[] = []
   const dailyMap = new Map<string, TeamDailyPoint>()
@@ -115,8 +109,7 @@ export async function getTeamAnalytics(dir = teamDir()): Promise<TeamAnalytics> 
   let totalMessages = 0
   let totalCacheSavings = 0
 
-  for (const exp of latest.values()) {
-    // Dedupe sessions within one export defensively
+  for (const exp of latestExports) {
     const seen = new Set<string>()
     const sessions = exp.sessions.filter(s => {
       if (seen.has(s.session_id)) return false
@@ -248,7 +241,7 @@ export async function getTeamAnalytics(dir = teamDir()): Promise<TeamAnalytics> 
   return {
     source_dir: dir,
     member_count: new Set(members.map(m => m.member.name)).size,
-    export_count: latest.size,
+    export_count: latestExports.length,
     total_cost: totalCost,
     total_sessions: totalSessions,
     total_messages: totalMessages,

@@ -1,7 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
 
-// Point user overrides at a path that doesn't exist so the developer's real
-// ~/.cc-lens/pricing.json can't leak into assertions
 const previousConfigDir = process.env.CC_LENS_CONFIG_DIR
 process.env.CC_LENS_CONFIG_DIR = '/nonexistent-cc-lens-test'
 
@@ -15,7 +13,7 @@ import {
   getPricing,
   hasKnownPricing,
   pricedAs,
-  unpricedModels,
+  fallbackPricedModels,
   FALLBACK_MODEL,
   estimateCostFromUsage,
   estimateTotalCostFromModel,
@@ -35,7 +33,6 @@ describe('getPricing', () => {
   })
 
   it('prices the Claude 5 generation directly instead of via prefix or fallback', () => {
-    // Fable 5.1 has a reduced cache-read rate; must not inherit Fable 5's $1.00
     expect(getPricing('claude-fable-5-1').cacheRead * MTOK).toBeCloseTo(0.25)
     expect(getPricing('claude-fable-5-1').input * MTOK).toBeCloseTo(10)
     expect(getPricing('claude-fable-5').cacheRead * MTOK).toBeCloseTo(1)
@@ -46,7 +43,6 @@ describe('getPricing', () => {
   })
 
   it('prices the 5.5 releases on their own entries, not through the 5 prefix', () => {
-    // Opus 5.5 is cheaper than Opus 5; the claude-opus-5 prefix would charge $5 / $25
     expect(getPricing('claude-opus-5-5').input * MTOK).toBeCloseTo(4)
     expect(getPricing('claude-opus-5-5').output * MTOK).toBeCloseTo(20)
     expect(getPricing('claude-opus-5-5').cacheRead * MTOK).toBeCloseTo(0.2)
@@ -56,10 +52,8 @@ describe('getPricing', () => {
   })
 
   it('resolves date-suffixed IDs to the most specific prefix', () => {
-    // claude-opus-4-5-20251101 must hit the 4.5 entry ($5), not legacy claude-opus-4
     expect(getPricing('claude-opus-4-5-20251101').input * MTOK).toBeCloseTo(5)
     expect(getPricing('claude-haiku-4-5-20251001').input * MTOK).toBeCloseTo(1)
-    // claude-fable-5-1-* must hit the 5.1 entry ($0.25 cache read), not claude-fable-5 ($1.00)
     expect(getPricing('claude-fable-5-1-20260901').cacheRead * MTOK).toBeCloseTo(0.25)
     expect(getPricing('claude-fable-5-20260601').cacheRead * MTOK).toBeCloseTo(1)
     expect(getPricing('claude-opus-5-20260801').input * MTOK).toBeCloseTo(5)
@@ -67,7 +61,6 @@ describe('getPricing', () => {
   })
 
   it('resolves legacy Opus 4 date-suffixed IDs to legacy rates', () => {
-    // claude-opus-4-20250514 is legacy $15/$75 — must NOT match claude-opus-4-7 etc.
     expect(getPricing('claude-opus-4-20250514').input * MTOK).toBeCloseTo(15)
     expect(getPricing('claude-opus-4-20250514').output * MTOK).toBeCloseTo(75)
   })
@@ -85,7 +78,6 @@ describe('hasKnownPricing', () => {
   })
 
   it('is false for a release that only borrows a prefix entry', () => {
-    // claude-opus-5-9 matches claude-opus-5 by prefix, but that entry prices Opus 5
     expect(hasKnownPricing('claude-opus-5-9')).toBe(false)
     expect(hasKnownPricing('claude-sonnet-6')).toBe(false)
     expect(hasKnownPricing('claude-opus-4-20250514')).toBe(true)
@@ -93,14 +85,14 @@ describe('hasKnownPricing', () => {
   })
 })
 
-describe('unpricedModels', () => {
+describe('fallbackPricedModels', () => {
   it('lists only the models charged at another entry, skipping <synthetic>', () => {
     const u = { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 }
-    expect(unpricedModels({ 'claude-opus-5-5': u, 'claude-opus-5-9': u, 'claude-sonnet-6': u, '<synthetic>': u })).toEqual([
+    expect(fallbackPricedModels({ 'claude-opus-5-5': u, 'claude-opus-5-9': u, 'claude-sonnet-6': u, '<synthetic>': u })).toEqual([
       { model: 'claude-opus-5-9', priced_as: 'claude-opus-5' },
       { model: 'claude-sonnet-6', priced_as: FALLBACK_MODEL },
     ])
-    expect(unpricedModels(undefined)).toEqual([])
+    expect(fallbackPricedModels(undefined)).toEqual([])
   })
 })
 
@@ -114,7 +106,6 @@ describe('pricedAs', () => {
 })
 
 describe('1-hour cache writes', () => {
-  // A main-thread turn: Claude Code writes it to the 1-hour cache
   const usage: TurnUsage = {
     input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: MTOK,
     cache_creation: { ephemeral_5m_input_tokens: 250_000, ephemeral_1h_input_tokens: 750_000 },
@@ -220,7 +211,6 @@ describe('estimateCostFromUsage', () => {
       cache_creation_input_tokens: MTOK,
       cache_read_input_tokens: MTOK,
     })
-    // 5 + 25 + 6.25 + 0.50
     expect(cost).toBeCloseTo(36.75)
   })
 
@@ -239,7 +229,7 @@ describe('estimateTotalCostFromModel', () => {
       costUSD: 0,
       webSearchRequests: 0,
     })
-    expect(cost).toBeCloseTo(18) // 3 + 15
+    expect(cost).toBeCloseTo(18)
   })
 })
 
@@ -253,14 +243,12 @@ describe('cacheEfficiency', () => {
       costUSD: 0,
       webSearchRequests: 0,
     })
-    expect(result.savedUSD).toBeCloseTo(4.5) // (5 - 0.5) per MTok
+    expect(result.savedUSD).toBeCloseTo(4.5)
     expect(result.hitRate).toBeCloseTo(0.5)
     expect(result.wouldHavePaidUSD).toBeCloseTo(10)
   })
 
   it('prices cache-creation tokens at the input rate in the no-cache baseline', () => {
-    // Regression: the counterfactual must bill cache-creation tokens at the input
-    // rate, not the higher cache-write rate (see issue #12 in lib/pricing.ts).
     const result = cacheEfficiency('claude-opus-4-8', {
       inputTokens: 0,
       outputTokens: 0,
@@ -269,9 +257,7 @@ describe('cacheEfficiency', () => {
       costUSD: 0,
       webSearchRequests: 0,
     })
-    // baseline = (0 + 9M + 1M) * $5/MTok = $50  (would be $51.25 at cache-write rate)
     expect(result.wouldHavePaidUSD).toBeCloseTo(50)
-    // savings = 9M * ($5 - $0.50)/MTok = $40.50
     expect(result.savedUSD).toBeCloseTo(40.5)
   })
 

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { formatCost, formatTokens, formatDuration, formatRelativeDate } from '@/lib/decode'
+import { formatCost, formatTokens, formatDuration, formatRelativeDate, pluralize } from '@/lib/decode'
 import type { TeamAnalytics, TeamFeatureAdoption } from '@/types/claude'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +26,7 @@ const IDLE_AFTER_DAYS = 14
 
 const FEATURES: Array<{ key: keyof TeamFeatureAdoption; label: string; hint: string }> = [
   { key: 'plan_mode', label: 'Plan mode', hint: 'Sessions that entered plan mode before editing' },
-  { key: 'agents',    label: 'Agents',    hint: 'Sessions that delegated work to subagents or tasks' },
+  { key: 'agents',    label: 'Agents',    hint: 'Sessions that delegated work to sub-agents or tasks' },
   { key: 'skills',    label: 'Skills',    hint: 'Sessions that invoked a skill' },
   { key: 'mcp',       label: 'MCP',       hint: 'Sessions using MCP servers' },
   { key: 'web',       label: 'Web',       hint: 'Sessions using web search or fetch' },
@@ -125,7 +125,6 @@ export default function TeamPage() {
               </Alert>
             )}
 
-            {/* Hero cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -146,7 +145,7 @@ export default function TeamPage() {
                   <CardDescription className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Sessions</CardDescription>
                   <CardTitle className="text-3xl font-bold tabular-nums">{data.total_sessions.toLocaleString()}</CardTitle>
                 </CardHeader>
-                <CardContent><p className="text-xs text-muted-foreground">{data.total_messages.toLocaleString()} messages</p></CardContent>
+                <CardContent><p className="text-xs text-muted-foreground">{data.total_messages.toLocaleString()} {pluralize(data.total_messages, 'message')}</p></CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2">
@@ -157,7 +156,6 @@ export default function TeamPage() {
               </Card>
             </div>
 
-            {/* Cost over time by member */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Cost over time by member</CardTitle>
@@ -198,7 +196,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* Member table */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Members</CardTitle>
@@ -256,7 +253,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* Feature adoption */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -299,7 +295,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* MCP governance */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -335,7 +330,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* Version skew */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -363,7 +357,6 @@ export default function TeamPage() {
           </>
         )}
 
-        {/* Managed version interest */}
         <Card className="border-dashed">
           <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
             <div>

@@ -8,15 +8,14 @@ import { Separator } from '@/components/ui/separator'
 import { formatDurationMs } from '@/lib/decode'
 import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { AgentTranscript } from './agent-transcript'
+import { keepSheetOpenOnSearchEscape } from '@/components/sessions/replay/replay-search'
 import { ExternalLink, MessageSquare } from 'lucide-react'
 
 interface Props {
   sessionId: string
   timeline: AgentTimeline
-  /** Time under the pointer when the orchestrator bar was clicked; null keeps the sheet closed */
   atMs: number | null
   onClose(): void
-  /** Open the Replay tab at the turn in progress at this time */
   onJumpToTime?(timeMs: number): void
 }
 
@@ -29,7 +28,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-/** The orchestrator's own conversation, in the same drawer as a sub-agent */
 export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpToTime }: Props) {
   const start = new Date(timeline.start).getTime()
   const end = new Date(timeline.end).getTime()
@@ -37,13 +35,13 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
 
   return (
     <Sheet open={atMs !== null} onOpenChange={open => { if (!open) onClose() }}>
-      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl">
+      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl" onEscapeKeyDown={keepSheetOpenOnSearchEscape}>
         {atMs !== null && (
           <>
             <SheetHeader>
               <SheetTitle className="pr-6">Orchestrator</SheetTitle>
               <SheetDescription className="flex flex-wrap gap-1.5 pt-1">
-                <Badge variant="secondary">main session</Badge>
+                <Badge variant="secondary">top-level agent</Badge>
                 <Badge variant="outline">at {formatClock(atMs)}</Badge>
               </SheetDescription>
             </SheetHeader>
@@ -53,7 +51,7 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
               <Row label="End">{formatDayClock(end)}</Row>
               <Row label="Duration">{formatDurationMs(end - start)}</Row>
               <Row label="Human prompts">{timeline.orchestrator.prompts.length}</Row>
-              <Row label="Agents launched">{topLevel}{timeline.agents.length > topLevel ? ` (+${timeline.agents.length - topLevel} sub-agents)` : ''}</Row>
+              <Row label="Agents launched">{topLevel}{timeline.agents.length > topLevel ? ` (+${timeline.agents.length - topLevel} nested)` : ''}</Row>
             </div>
 
             {onJumpToTime && (
@@ -70,7 +68,6 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
               <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 <MessageSquare className="h-3.5 w-3.5" /> Conversation
               </h3>
-              {/* Keyed by time so a new click scrolls again */}
               <AgentTranscript key={atMs} sessionId={sessionId} scrollToMs={atMs} />
             </div>
           </>

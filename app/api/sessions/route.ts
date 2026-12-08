@@ -1,13 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getAllSessionRecords, type ParsedSession } from '@/lib/claude-reader'
 import { sessionPrices } from '@/lib/pricing'
-import { sliceSession, summarizeRange } from '@/lib/session-ledger'
+import { sliceSession, summarizeWindow } from '@/lib/session-ledger'
 import { windowFromSearch } from '@/lib/time-window'
 import type { SessionSlice, SessionWithFacet, SessionsResponse } from '@/types/claude'
 
 export const dynamic = 'force-dynamic'
 
-/** Public shape of a parsed session */
 function toSessionWithFacet(p: ParsedSession): SessionWithFacet {
   return {
     ...p,
@@ -21,11 +20,6 @@ function toSessionWithFacet(p: ParsedSession): SessionWithFacet {
   }
 }
 
-/**
- * GET /api/sessions            → every session
- * GET /api/sessions?from&to    → sessions overlapping [from, to] (ISO or ms),
- *                                each with a `slice` of the turns inside it
- */
 export async function GET(req: NextRequest) {
   const records = await getAllSessionRecords()
   const window = windowFromSearch(req.nextUrl.search)
@@ -48,7 +42,7 @@ export async function GET(req: NextRequest) {
   const body: SessionsResponse = {
     sessions,
     total: sessions.length,
-    range: summarizeRange(window, slices),
+    window_summary: summarizeWindow(window, slices),
   }
   return NextResponse.json(body)
 }

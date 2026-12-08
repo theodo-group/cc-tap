@@ -7,6 +7,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  type TooltipContentProps,
 } from 'recharts'
 import type { ModelUsage } from '@/types/claude'
 import { formatTokens } from '@/lib/decode'
@@ -32,13 +33,11 @@ const MODEL_COLORS = [
 function shortModelName(model: string): string {
   const label = modelLabel(model)
   if (label) return label
-  // Generic fallback
   const parts = model.split('-')
   return parts.slice(0, 3).join('-')
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CustomTooltip({ active, payload }: any) {
+function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   const { name, value } = payload[0]
   return (

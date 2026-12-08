@@ -6,9 +6,12 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ClipboardList } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
+
+const PREVIEW_LINES = 12
 
 interface PlanFile {
   name: string
@@ -30,36 +33,29 @@ function extractTitle(content: string): string | null {
   return null
 }
 
-// Minimal markdown renderer — handles headings, bold, code, lists, hr, plain text
 function MarkdownLine({ line }: { line: string }) {
-  // h1
   if (/^#\s/.test(line))
     return (
       <p className="text-foreground font-bold text-base font-mono mt-4 mb-1 first:mt-0 leading-snug tracking-tight">
         {line.replace(/^#\s/, '')}
       </p>
     )
-  // h2
   if (/^##\s/.test(line))
     return (
       <p className="text-primary font-bold text-sm font-mono mt-3 mb-1 leading-snug">
         {line.replace(/^##\s/, '')}
       </p>
     )
-  // h3
   if (/^###\s/.test(line))
     return (
       <p className="text-foreground font-semibold text-sm font-mono mt-2 mb-0.5 leading-snug">
         {line.replace(/^###\s/, '')}
       </p>
     )
-  // hr
   if (/^---+$/.test(line.trim()))
     return <hr className="border-border my-3" />
-  // empty
   if (!line.trim())
     return <div className="h-2" />
-  // bullet list
   if (/^[-*]\s/.test(line))
     return (
       <p className="text-foreground/95 text-sm font-mono leading-relaxed flex gap-2">
@@ -67,7 +63,6 @@ function MarkdownLine({ line }: { line: string }) {
         <InlineMarkdown text={line.replace(/^[-*]\s/, '')} />
       </p>
     )
-  // numbered list
   if (/^\d+\.\s/.test(line)) {
     const [num, ...rest] = line.split(/\.\s(.+)/)
     return (
@@ -77,7 +72,6 @@ function MarkdownLine({ line }: { line: string }) {
       </p>
     )
   }
-  // code block marker — handled at block level, fallback
   if (line.startsWith('```'))
     return <span className="text-muted-foreground/60 text-xs font-mono">{line}</span>
 
@@ -89,9 +83,6 @@ function MarkdownLine({ line }: { line: string }) {
 }
 
 function InlineMarkdown({ text }: { text: string }) {
-  // Bold + italic: ***text***
-  // Bold: **text**
-  // Inline code: `text`
   const parts = text.split(/(`[^`]+`|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*)/)
   return (
     <>
@@ -167,9 +158,8 @@ function PlanCard({ plan }: { plan: PlanFile }) {
   const title = extractTitle(plan.content)
   const words = wordCount(plan.content)
 
-  // Preview: first 8 non-empty lines
-  const previewContent = plan.content.split('\n').slice(0, 12).join('\n')
-  const hasMore = plan.content.split('\n').length > 12
+  const previewContent = plan.content.split('\n').slice(0, PREVIEW_LINES).join('\n')
+  const hasMore = plan.content.split('\n').length > PREVIEW_LINES
 
   return (
     <div
@@ -179,7 +169,6 @@ function PlanCard({ plan }: { plan: PlanFile }) {
       ].join(' ')}
     >
 
-      {/* Header — always visible */}
       <button
         type="button"
         aria-expanded={expanded}
@@ -198,7 +187,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
           )}
           <div className="flex flex-wrap items-center gap-4 pl-7">
             <span className="font-mono text-xs text-muted-foreground/60">{formatDate(plan.mtime)}</span>
-            <span className="font-mono text-xs text-muted-foreground/60">{lines.length} lines</span>
+            <span className="font-mono text-xs text-muted-foreground/60">{lines.length} {pluralize(lines.length, 'line')}</span>
             <span className="font-mono text-xs text-muted-foreground/60">{words} words</span>
           </div>
         </div>
@@ -211,7 +200,6 @@ function PlanCard({ plan }: { plan: PlanFile }) {
         />
       </button>
 
-      {/* Preview (collapsed) */}
       {!expanded && (
         <div className="px-5 pb-5 md:px-6 border-t border-border/60 bg-muted/25 dark:bg-muted/10">
           <div className="pt-4 rounded-lg">
@@ -225,7 +213,6 @@ function PlanCard({ plan }: { plan: PlanFile }) {
         </div>
       )}
 
-      {/* Full content (expanded) */}
       {expanded && (
         <div className="px-5 pb-6 md:px-6 border-t border-primary/15 bg-muted/25 dark:bg-muted/10">
           <div className="pt-5 max-h-[min(70vh,56rem)] overflow-y-auto rounded-lg pr-1">
@@ -267,7 +254,6 @@ export default function PlansPage() {
 
         {data && (
           <>
-            {/* Search + count */}
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
               <div className="flex-1 border border-border rounded-lg bg-card w-full focus-within:border-primary/40 transition-colors">
                 <input
@@ -281,7 +267,7 @@ export default function PlansPage() {
                 <span className="text-[#fbbf24] font-bold">{filtered.length}</span>
                 {filtered.length !== plans.length && (
                   <span className="text-muted-foreground/60"> of {plans.length}</span>
-                )} plans
+                )} {pluralize(plans.length, 'plan')}
               </p>
             </div>
 

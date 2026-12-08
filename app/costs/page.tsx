@@ -9,8 +9,8 @@ import { CostByProjectChart } from '@/components/costs/cost-by-project-chart'
 import { ModelTokenTable } from '@/components/costs/model-token-table'
 import { CacheEfficiencyPanel } from '@/components/costs/cache-efficiency-panel'
 import { BudgetAlertBanner } from '@/components/costs/budget-alert-banner'
-import { UnpricedModelsAlert } from '@/components/costs/unpriced-models-alert'
-import { formatCost } from '@/lib/decode'
+import { FallbackPricedModelsAlert } from '@/components/costs/fallback-priced-models-alert'
+import { formatCost, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import type { CostAnalytics } from '@/types/claude'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -53,9 +53,8 @@ export default function CostsPage() {
 
         {data && (
           <>
-            <UnpricedModelsAlert models={data.models} />
+            <FallbackPricedModelsAlert models={data.models} />
 
-            {/* Hero stat cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -71,7 +70,7 @@ export default function CostsPage() {
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {data.sessions_estimated === 0
                       ? 'Reported by Claude Code'
-                      : `${data.sessions - data.sessions_estimated} of ${data.sessions} sessions reported by Claude Code, ${data.sessions_estimated} estimated from the rate table`}
+                      : `${data.sessions - data.sessions_estimated} of ${data.sessions} ${pluralize(data.sessions, 'session')} reported by Claude Code, ${data.sessions_estimated} estimated from the rate table`}
                   </p>
                 </CardContent>
               </Card>
@@ -105,7 +104,6 @@ export default function CostsPage() {
               </Card>
             </div>
 
-            {/* Cost over time */}
             {data.daily.length > 0 && (
               <Card>
                 <CardHeader>
@@ -118,7 +116,6 @@ export default function CostsPage() {
               </Card>
             )}
 
-            {/* Cost by project */}
             {data.by_project.length > 0 && (
               <Card>
                 <CardHeader>
@@ -131,7 +128,6 @@ export default function CostsPage() {
               </Card>
             )}
 
-            {/* Per-model table */}
             <Card>
               <CardHeader>
                 <CardTitle>Per-Model Token Breakdown</CardTitle>
@@ -142,7 +138,6 @@ export default function CostsPage() {
               </CardContent>
             </Card>
 
-            {/* Cache efficiency */}
             <Card>
               <CardHeader>
                 <CardTitle>Cache Efficiency</CardTitle>
@@ -153,7 +148,6 @@ export default function CostsPage() {
               </CardContent>
             </Card>
 
-            {/* Pricing reference */}
             <Card>
               <CardHeader>
                 <CardTitle>Pricing Reference</CardTitle>

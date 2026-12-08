@@ -22,19 +22,16 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    // Only allow .md files
     if (!file.endsWith('.md')) {
       return NextResponse.json({ error: 'Only .md files allowed' }, { status: 400 })
     }
 
-    // Prevent path traversal — slug and file must be plain names (no slashes or dots)
     if (/[/\\]/.test(projectSlug) || /[/\\]/.test(file)) {
       return NextResponse.json({ error: 'Invalid path' }, { status: 400 })
     }
 
     const filePath = claudePath('projects', projectSlug, 'memory', file)
 
-    // Ensure the resolved path stays within <config-dir>/projects/
     const allowedRoot = claudePath('projects')
     if (!filePath.startsWith(allowedRoot + path.sep)) {
       return NextResponse.json({ error: 'Path outside allowed directory' }, { status: 403 })

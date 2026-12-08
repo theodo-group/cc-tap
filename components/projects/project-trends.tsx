@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useId } from 'react'
 import type React from 'react'
 import {
   Area,
@@ -10,6 +11,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from 'recharts'
 import { formatCost, formatDuration, formatTokens } from '@/lib/decode'
 import type { ProjectTrend } from '@/types/claude'
@@ -65,8 +67,7 @@ function movementScore(value: number | null): number {
   return value === null ? 999 : value
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function TrendTooltip({ active, payload, label }: any) {
+function TrendTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-2 text-[12px] shadow-sm">
@@ -82,6 +83,7 @@ function TrendTooltip({ active, payload, label }: any) {
 
 function TrendSparkline({ project, metric }: { project: ProjectTrend; metric: MetricKey }) {
   const config = METRICS.find(m => m.key === metric)!
+  const gradientId = useId()
   const chartData = project.series.map(point => ({
     date: point.date.slice(5),
     value: point[metric],
@@ -91,7 +93,7 @@ function TrendSparkline({ project, metric }: { project: ProjectTrend; metric: Me
     <ResponsiveContainer width="100%" height={58}>
       <AreaChart data={chartData} margin={{ top: 6, right: 0, bottom: 0, left: 0 }}>
         <defs>
-          <linearGradient id={`grad-${project.slug}-${metric}`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%" stopColor={config.color} stopOpacity={0.24} />
             <stop offset="95%" stopColor={config.color} stopOpacity={0} />
           </linearGradient>
@@ -101,7 +103,7 @@ function TrendSparkline({ project, metric }: { project: ProjectTrend; metric: Me
           dataKey="value"
           stroke={config.color}
           strokeWidth={1.8}
-          fill={`url(#grad-${project.slug}-${metric})`}
+          fill={`url(#${gradientId})`}
           dot={false}
           activeDot={false}
         />

@@ -3,33 +3,30 @@
 import { useMemo } from 'react'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { formatCost } from '@/lib/decode'
-import { modelLabel } from '@/lib/model-label'
+import { modelLabel, modelShortId } from '@/lib/model-label'
 import type { DailyCost } from '@/types/claude'
 
 const MODEL_COLORS: Record<string, string> = {
-  'claude-fable-5-2':       '#f472b6',
-  'claude-fable-5-1':       '#ec4899',
-  'claude-fable-5':         '#a21caf',
-  'claude-opus-5-5':        '#b91c1c',
-  'claude-opus-5':          '#ef4444',
-  'claude-opus-4-8':        '#fb923c',
-  'claude-opus-4-7':        '#f97316',
-  'claude-opus-4-6':        '#d97706',
-  'claude-opus-4-5-20251101': '#a78bfa',
-  'claude-sonnet-5-5':      '#1e40af',
-  'claude-sonnet-5':        '#2563eb',
-  'claude-sonnet-4-6':      'var(--viz-sky)',
-  'claude-haiku-4-5':       '#34d399',
+  'claude-fable-5.2':  '#f472b6',
+  'claude-fable-5.1':  '#ec4899',
+  'claude-fable-5':    '#a21caf',
+  'claude-opus-5.5':   '#b91c1c',
+  'claude-opus-5':     '#ef4444',
+  'claude-opus-4.8':   '#fb923c',
+  'claude-opus-4.7':   '#f97316',
+  'claude-opus-4.6':   '#d97706',
+  'claude-opus-4.5':   '#a78bfa',
+  'claude-sonnet-5.5': '#1e40af',
+  'claude-sonnet-5':   '#2563eb',
+  'claude-sonnet-4.6': 'var(--viz-sky)',
+  'claude-haiku-4.5':  '#34d399',
 }
 
-// Longest key first so claude-fable-5-1-* takes the 5.1 colour, not Fable 5's
-const MODEL_COLOR_KEYS = Object.keys(MODEL_COLORS).sort((a, b) => b.length - a.length)
+const UNKNOWN_MODEL_COLOR = '#7a8494'
 
 function colorForModel(m: string): string {
-  for (const key of MODEL_COLOR_KEYS) {
-    if (m === key || m.startsWith(`${key}-`)) return MODEL_COLORS[key]
-  }
-  return '#7a8494'
+  const id = modelShortId(m)
+  return (id && MODEL_COLORS[id]) ?? UNKNOWN_MODEL_COLOR
 }
 
 function shortModel(m: string): string {
@@ -54,7 +51,7 @@ export function CostOverTimeChart({ daily, window, onWindowChange }: Props) {
     const models = [...modelSet]
     return {
       data: sliced.map(d => ({
-        date: d.date.slice(5), // MM-DD
+        date: d.date.slice(5),
         ...Object.fromEntries(models.map(m => [m, d.costs[m] ?? 0])),
         total: d.total,
       })),

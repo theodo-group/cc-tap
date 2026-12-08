@@ -63,7 +63,7 @@ function CommandSnippet({ port }: { port: number }) {
             await navigator.clipboard.writeText(cmd)
             setCopied(true)
             setTimeout(() => setCopied(false), 1500)
-          } catch { /* */ }
+          } catch {}
         }}
         aria-label="Copy connect command"
       >
@@ -123,7 +123,6 @@ export function LiveTail() {
   )
   const [userSelectedId, setUserSelectedId] = useState<string | null>(null)
 
-  // Default selection = first (newest) capture
   const captures = list?.captures ?? []
   const selectedId =
     userSelectedId && captures.some(c => c.request_id === userSelectedId)
@@ -140,7 +139,6 @@ export function LiveTail() {
     await mutateStatus()
   }
 
-  // No data yet → show full-width empty state with proxy controls
   if (isLoading) {
     return <Skeleton className="h-32 mx-4 mt-4" />
   }
@@ -152,12 +150,9 @@ export function LiveTail() {
     )
   }
 
-  // Have data → side-by-side: tail (left) + drilldown (right)
   return (
     <div className="flex h-full min-h-0">
-      {/* Left pane: tail */}
       <div className="w-[36%] min-w-[320px] max-w-[480px] shrink-0 overflow-y-auto border-r border-border">
-        {/* Header strip showing proxy state inline */}
         <div className="sticky top-0 z-10 border-b border-border bg-background/95 px-3 py-2 backdrop-blur">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -220,7 +215,6 @@ export function LiveTail() {
         </ul>
       </div>
 
-      {/* Right pane: drilldown */}
       <div className="flex-1 min-w-0 overflow-y-auto px-4 py-4">
         {detailLoading && !detail ? (
           <div className="space-y-3">

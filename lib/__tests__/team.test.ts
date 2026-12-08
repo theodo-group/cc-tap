@@ -58,7 +58,6 @@ describe('redactSession', () => {
     expect(r.project_path).toBe('payments-api')
     expect(r.user_response_times).toEqual([])
     expect(r.user_message_timestamps).toEqual([])
-    // Aggregates survive
     expect(r.input_tokens).toBe(1_000_000)
     expect(r.tool_counts).toEqual({ Bash: 5 })
   })
@@ -97,7 +96,6 @@ describe('getTeamAnalytics', () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cc-lens-team-'))
     await fs.writeFile(path.join(dir, 'alice.json'), JSON.stringify(makeExport('Alice')))
     await fs.writeFile(path.join(dir, 'bob.json'), JSON.stringify(makeExport('Bob', { cc_versions: ['2.1.55'] })))
-    // Older duplicate export from Alice — must lose to the newer one
     await fs.writeFile(
       path.join(dir, 'alice-old.json'),
       JSON.stringify(makeExport('Alice', { exportedAt: '2026-05-01T00:00:00.000Z', sessions: [] }))
@@ -116,8 +114,8 @@ describe('getTeamAnalytics', () => {
     expect(t.total_sessions).toBe(2)
 
     const alice = t.members.find(m => m.member.name === 'Alice')!
-    expect(alice.session_count).toBe(1) // newer export won over the empty old one
-    expect(alice.estimated_cost).toBeCloseTo(7.5) // 1M in ($5) + 100K out ($2.50)
+    expect(alice.session_count).toBe(1)
+    expect(alice.estimated_cost).toBeCloseTo(7.5)
     expect(alice.top_projects[0].name).toBe('payments-api')
   })
 
@@ -198,6 +196,6 @@ describe('getTeamAnalytics adoption and MCP inventory', () => {
     expect(servers.linear.total_calls).toBe(6)
     expect(servers.linear.members).toEqual(['Carol'])
     expect(servers.github.total_calls).toBe(1)
-    expect(t.mcp_servers[0].server).toBe('linear') // most-used first
+    expect(t.mcp_servers[0].server).toBe('linear')
   })
 })

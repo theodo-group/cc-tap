@@ -1,3 +1,5 @@
+import { pluralize } from '@/lib/decode'
+
 interface Props {
   current: number
   longest: number
@@ -28,7 +30,7 @@ export function StreakCard({ current, longest, totalActiveDays, mostActiveDay, m
         <div className="border border-border rounded p-3 bg-card">
           <p className="text-muted-foreground uppercase tracking-wider text-[12px] mb-1">Most Active Day</p>
           <p className="text-sm font-bold text-[#34d399]">{mostActiveDay}</p>
-          <p className="text-muted-foreground/60 text-[12px]">{mostActiveDayMsgs.toLocaleString()} messages</p>
+          <p className="text-muted-foreground/60 text-[12px]">{mostActiveDayMsgs.toLocaleString()} {pluralize(mostActiveDayMsgs, 'message')}</p>
         </div>
       )}
     </div>

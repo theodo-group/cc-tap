@@ -64,7 +64,6 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
     <Link href={`/projects/${project.slug}`} className="group block">
       <Card className="h-full gap-0 overflow-hidden py-0 transition-all duration-200 hover:border-primary/40 hover:shadow-md">
         <CardHeader className="gap-2.5 px-4 pt-4 pb-3">
-          {/* Title row */}
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="flex items-center gap-1 truncate text-[15px] font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
@@ -80,7 +79,6 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
             </span>
           </div>
 
-          {/* Language + feature badges */}
           <div className="flex flex-wrap items-center gap-1.5">
             {topLangs.map(([lang]) => (
               <Badge key={lang} variant="outline" className={`h-5 px-1.5 py-0 text-[11px] font-medium ${langColor(lang)}`}>
@@ -112,14 +110,12 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
         </CardHeader>
 
         <CardContent className="flex flex-col gap-3 px-4 pb-4">
-          {/* Key metrics strip */}
           <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-muted/30">
             <Metric label="Sessions" value={project.session_count.toLocaleString()} />
             <Metric label="Time" value={formatDuration(project.total_duration_minutes)} />
             <Metric label="Est. cost" value={formatCost(project.estimated_cost)} accent />
           </div>
 
-          {/* Tool distribution — single stacked bar + legend */}
           {topTools.length > 0 && (
             <div className="space-y-1.5">
               <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">

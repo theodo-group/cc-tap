@@ -1,44 +1,71 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { generate } from '../../bin/generate-sample.js'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import os from 'os'
+import path from 'path'
 
-const opts = { days: 2, seed: 1 }
-let root: string
+const previousConfigDir = process.env.CC_LENS_CONFIG_DIR
+process.env.CC_LENS_CONFIG_DIR = '/nonexistent-cc-lens-test'
 
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }))
+afterAll(() => {
+  if (previousConfigDir === undefined) delete process.env.CC_LENS_CONFIG_DIR
+  else process.env.CC_LENS_CONFIG_DIR = previousConfigDir
+})
 
-function claudeDir(): string {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tap-sample-'))
-  return path.join(root, '.claude')
-}
+import { getPricing } from '@/lib/pricing'
+import { FALLBACK_PRICED_MODEL, MODELS, assertSafeOutDir, generate, samplePricingFor } from '../../bin/generate-sample.js'
 
-describe('generate-sample', () => {
-  it('writes into a new dir, then regenerates over its own output', () => {
-    const dir = claudeDir()
-    generate(dir, opts)
-    expect(fs.existsSync(path.join(dir, 'stats-cache.json'))).toBe(true)
-    expect(() => generate(dir, opts)).not.toThrow()
+const MTOK = 1_000_000
+
+describe('demo dataset pricing', () => {
+  it.each([...MODELS, FALLBACK_PRICED_MODEL] as string[])('prices %s at the rates lib/pricing.ts uses', (model) => {
+    const sample = samplePricingFor(model)
+    const real = getPricing(model)
+    expect(sample.input).toBeCloseTo(real.input * MTOK)
+    expect(sample.output).toBeCloseTo(real.output * MTOK)
+    expect(sample.cacheWrite).toBeCloseTo(real.cacheWrite * MTOK)
+    expect(sample.cacheRead).toBeCloseTo(real.cacheRead * MTOK)
+  })
+})
+
+describe('generate output guard', () => {
+  const realClaude = path.join(os.homedir(), '.claude')
+  let tmp: string
+  beforeEach(() => { tmp = mkdtempSync(path.join(os.tmpdir(), 'generate-guard-')) })
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+
+  it('refuses the real ~/.claude, even when CLAUDE_CONFIG_DIR points elsewhere', () => {
+    expect(() => assertSafeOutDir(realClaude, {})).toThrow(/real Claude Code data/)
+    expect(() => assertSafeOutDir(realClaude, { CLAUDE_CONFIG_DIR: path.join(tmp, '.claude') })).toThrow(/real Claude Code data/)
   })
 
-  it('refuses to wipe a .claude dir it did not write', () => {
-    const dir = claudeDir()
-    fs.mkdirSync(dir)
-    fs.writeFileSync(path.join(dir, 'settings.json'), '{"model":"opus"}')
-    expect(() => generate(dir, opts)).toThrow(/did not write/)
-    expect(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).toBe('{"model":"opus"}')
+  it('refuses the active CLAUDE_CONFIG_DIR unless cc-tap generated it', () => {
+    const active = path.join(tmp, 'work', '.claude')
+    mkdirSync(active, { recursive: true })
+    expect(() => assertSafeOutDir(active, { CLAUDE_CONFIG_DIR: active })).toThrow(/real Claude Code data/)
+    expect(existsSync(active)).toBe(true)
+
+    writeFileSync(path.join(active, '.cc-tap-demo'), '1\n')
+    expect(() => assertSafeOutDir(active, { CLAUDE_CONFIG_DIR: active })).not.toThrow()
   })
 
-  it('still regenerates a dataset written before the marker existed', () => {
-    const dir = claudeDir()
-    generate(dir, opts)
-    fs.rmSync(path.join(dir, '.cc-lens-sample'))
-    expect(() => generate(dir, opts)).not.toThrow()
+  it('still requires a dir named .claude', () => {
+    expect(() => assertSafeOutDir(path.join(tmp, 'data'), {})).toThrow(/ending in ".claude"/)
+    expect(() => assertSafeOutDir(path.join(tmp, '.claude'), {})).not.toThrow()
   })
 
-  it('refuses a dir not named .claude', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tap-sample-'))
-    expect(() => generate(root, opts)).toThrow(/ending in ".claude"/)
+  it('refuses a non-empty .claude dir it did not write, such as a project\'s', () => {
+    const dir = path.join(tmp, 'repo', '.claude')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(dir, 'settings.json'), '{"model":"opus"}')
+    expect(() => generate(dir, { days: 2, seed: 1 })).toThrow(/did not write/)
+    expect(readFileSync(path.join(dir, 'settings.json'), 'utf8')).toBe('{"model":"opus"}')
+  })
+
+  it('regenerates over its own output, including datasets from before the marker', () => {
+    const dir = path.join(tmp, '.claude')
+    generate(dir, { days: 2, seed: 1 })
+    expect(() => generate(dir, { days: 2, seed: 1 })).not.toThrow()
+    rmSync(path.join(dir, '.cc-tap-demo'))
+    expect(() => generate(dir, { days: 2, seed: 1 })).not.toThrow()
   })
 })

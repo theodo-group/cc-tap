@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
-import { formatDayClock } from '@/lib/time-scale'
+import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { WORKFLOW_STATE_LABEL, isBlocked, isWorkflowFailure, sortWorkflowAgents } from '@/lib/workflow-agents'
 import { OUTCOME_COLORS, WORKFLOW_STATE_COLORS } from './agent-flame-chart'
 import { AlertTriangle, ExternalLink, Workflow as WorkflowIcon } from 'lucide-react'
@@ -22,7 +22,6 @@ const fetcher = (url: string) =>
 interface Props {
   sessionId: string
   run: WorkflowRun | null
-  /** The run's agents, in phase order */
   agents: AgentRun[]
   onClose(): void
   onOpenAgent(agent: AgentRun): void
@@ -64,16 +63,15 @@ function Capped({ value }: { value: CappedText }) {
   )
 }
 
-/** One agent as a chip that opens its drawer */
 function AgentChip({ agent, onOpen }: { agent: AgentRun; onOpen(a: AgentRun): void }) {
-  const state = agent.workflow_state
+  const state = agent.workflow?.state
   const color = state ? WORKFLOW_STATE_COLORS[state] : OUTCOME_COLORS[agent.outcome]
   return (
     <Badge asChild variant="outline" className={isBlocked(agent) ? 'border-dashed' : undefined}>
-      <button type="button" onClick={() => onOpen(agent)} title={agent.workflow_error ?? agent.workflow_result_preview ?? agent.description} className="max-w-full cursor-pointer hover:bg-accent">
+      <button type="button" onClick={() => onOpen(agent)} title={agent.workflow?.error ?? agent.workflow?.result_preview ?? agent.description} className="max-w-full cursor-pointer hover:bg-accent">
         <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
         <span className="truncate">{agent.description}</span>
-        {agent.has_transcript !== false && <span className="text-muted-foreground">· {formatDurationMs(agent.duration_ms)}</span>}
+        {agent.has_transcript !== false && <span className="text-muted-foreground">· {formatClock(new Date(agent.start).getTime())}–{formatClock(new Date(agent.end).getTime())} · {formatDurationMs(agent.duration_ms)}</span>}
       </button>
     </Badge>
   )
@@ -91,9 +89,9 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
   const sorted = useMemo(() => sortWorkflowAgents(agents), [agents])
   const failures = useMemo(() => sorted.filter(isWorkflowFailure), [sorted])
   const byPhase = useMemo(() => {
-    const phases = [...(w?.phases ?? [])].sort((a, b) => a.index - b.index)
-    const groups = phases.map(p => ({ phase: p, agents: sorted.filter(a => a.workflow_phase_index === p.index) }))
-    const other = sorted.filter(a => a.workflow_phase_index === undefined || !phases.some(p => p.index === a.workflow_phase_index))
+    const phases = [...(w?.phases ?? [])].sort((a, b) => a.number - b.number)
+    const groups = phases.map(p => ({ phase: p, agents: sorted.filter(a => a.workflow?.phase_number === p.number) }))
+    const other = sorted.filter(a => a.workflow?.phase_number === undefined || !phases.some(p => p.number === a.workflow?.phase_number))
     return { groups, other }
   }, [w, sorted])
 
@@ -128,6 +126,7 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
                 {failed > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {failed} failed</span>}
                 {w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {w.blocked_count} blocked</span>}
                 {w.running_count > 0 && <span style={{ color: OUTCOME_COLORS.running }}> · {w.running_count} running</span>}
+                {w.queued_count > 0 && <span style={{ color: WORKFLOW_STATE_COLORS.queued }}> · {w.queued_count} queued</span>}
               </Row>
               {w.total_tokens != null && <Row label="Tokens">{formatTokens(w.total_tokens)}</Row>}
               {w.total_tool_calls != null && <Row label="Tool calls">{w.total_tool_calls}</Row>}
@@ -163,14 +162,14 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
                   <ul className="space-y-1.5 text-sm">
                     {failures.map(a => (
                       <li key={a.id} className="flex items-start gap-2">
-                        <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: WORKFLOW_STATE_COLORS[a.workflow_state ?? 'error'] }} />
+                        <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: WORKFLOW_STATE_COLORS[a.workflow?.state ?? 'error'] }} />
                         <div className="min-w-0">
                           <button type="button" className="text-left font-medium hover:underline" onClick={() => onOpenAgent(a)}>
-                            {a.workflow_phase_index !== undefined && <span className="mr-1 text-muted-foreground">P{a.workflow_phase_index}</span>}
+                            {a.workflow?.phase_number !== undefined && <span className="mr-1 text-muted-foreground">P{a.workflow?.phase_number}</span>}
                             {a.description}
-                            <span className="ml-1 text-xs text-muted-foreground">· {WORKFLOW_STATE_LABEL[a.workflow_state ?? 'error']}</span>
+                            <span className="ml-1 text-xs text-muted-foreground">· {WORKFLOW_STATE_LABEL[a.workflow?.state ?? 'error']}</span>
                           </button>
-                          {a.workflow_error && <p className="line-clamp-2 text-xs text-muted-foreground" title={a.workflow_error}>{a.workflow_error}</p>}
+                          {a.workflow?.error && <p className="line-clamp-2 text-xs text-muted-foreground" title={a.workflow?.error}>{a.workflow?.error}</p>}
                         </div>
                       </li>
                     ))}
@@ -186,20 +185,20 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
                 Phases · {w.phases.length || 'none declared'}
               </h3>
               {byPhase.groups.map(({ phase, agents: own }) => {
-                const done = own.filter(a => a.workflow_state === 'done' || a.workflow_state === 'cached').length
+                const done = own.filter(a => a.workflow?.state === 'done' || a.workflow?.state === 'cached').length
                 const bad = own.filter(isWorkflowFailure).length
-                const span = own.length > 0
-                  ? Math.max(...own.map(a => new Date(a.end).getTime())) - Math.min(...own.map(a => new Date(a.start).getTime()))
-                  : 0
+                const spanStart = own.length > 0 ? Math.min(...own.map(a => new Date(a.start).getTime())) : 0
+                const spanEnd = own.length > 0 ? Math.max(...own.map(a => new Date(a.end).getTime())) : 0
+                const span = spanEnd - spanStart
                 return (
-                  <div key={phase.index}>
+                  <div key={phase.number}>
                     <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                      <span className="font-medium">P{phase.index} · {phase.title}</span>
+                      <span className="font-medium">P{phase.number} · {phase.title}</span>
                       <span className="text-xs text-muted-foreground">
                         {own.length} agent{own.length === 1 ? '' : 's'}
                         {done > 0 && <span style={{ color: OUTCOME_COLORS.completed }}> · {done} done</span>}
                         {bad > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {bad} failed</span>}
-                        {span > 0 && <> · {formatDurationMs(span)}</>}
+                        {span > 0 && <> · {formatClock(spanStart)}–{formatClock(spanEnd)} · {formatDurationMs(span)}</>}
                       </span>
                     </div>
                     {phase.detail && <p className="text-xs text-muted-foreground">{phase.detail}</p>}
@@ -223,7 +222,6 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
 
             <Separator />
 
-            {/* Keyed by run so the sections start collapsed for a new run */}
             <div key={w.id} className="space-y-3 pb-6">
               <h3 className="px-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Run details</h3>
               {detailError && (

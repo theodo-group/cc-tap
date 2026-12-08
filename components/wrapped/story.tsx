@@ -9,15 +9,9 @@ import { ARCHETYPE_NAMES, compact, hourLabel, money, pct, wrappedCopy } from '@/
 import { rankSlideMs } from '@/lib/rank-reveal'
 import { sound } from '@/components/wrapped/sound'
 import { RankSlide } from '@/components/wrapped/rank-slide'
-import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
+import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, cue, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
 import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, type ArtColors, type ArtName } from '@/components/wrapped/art'
-
-// The year, one screen at a time. Each slide opens on a teaser line, then
-// reveals its number, then lands a punchline; the player auto-advances like a
-// story, cuts between slides with a different transition each time, and ends
-// on the share card.
-
-// ─── Themes ─────────────────────────────────────────────────────────────────
+import { pluralize } from '@/lib/decode'
 
 interface Theme {
   bg: string
@@ -103,8 +97,6 @@ function Bars({ rows, startAt }: { rows: Array<{ name: string; share: number; va
   )
 }
 
-// ─── Bespoke slides ─────────────────────────────────────────────────────────
-
 function IntroSlide({ year }: { year: number }) {
   return (
     <div className="wr-body">
@@ -122,7 +114,7 @@ function ToolsSlide({ data, punch }: { data: WrappedData; punch: string }) {
     <>
       <Teaser>Your weapon of choice?</Teaser>
       <div className="wr-body">
-        <div className="wr-in" style={delay(t)}><span className="wr-kicker">toolbox · {compact(data.tool_calls)} calls</span></div>
+        <div className="wr-in" style={delay(t)}><span className="wr-kicker">toolbox · {compact(data.tool_calls)} {pluralize(data.tool_calls, 'call')}</span></div>
         <div className="wr-big-text wr-slam" style={delay(t + 200)}>{data.top_tools[0]?.name}</div>
         <Bars startAt={t + 900} rows={data.top_tools.map(tool => ({ name: tool.name, share: tool.share, value: compact(tool.calls) }))} />
         <Punch at={t + 2900}>{punch}</Punch>
@@ -217,14 +209,11 @@ function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
   const t = AFTER_TEASER
   const days = data.longest_streak_days
   const cells = Math.min(days, 60)
-  // Every cell lit within about 1.6 s, however long the streak is.
   const step = cells > 0 ? Math.min(90, 1600 / cells) : 0
-  // A rising run of pops while the days light up: at most a dozen, so a long
-  // streak does not turn into a buzz.
   useEffect(() => {
     const pops = Math.min(cells, 12)
     const timers = Array.from({ length: pops }, (_, i) =>
-      later(() => sound.play('pop', i), AFTER_TEASER + 350 + (i * cells * step) / pops))
+      cue('pop', { at: AFTER_TEASER + 350 + (i * cells * step) / pops, n: i }))
     return () => timers.forEach(cancel => cancel())
   }, [cells, step])
   return (
@@ -259,7 +248,6 @@ function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
 
 function ProjectsSlide({ data, punch }: { data: WrappedData; punch: string }) {
   const t = AFTER_TEASER
-  // Third place first: the favorite is the last thing to land.
   const order = data.top_projects.map((p, i) => ({ ...p, rank: i + 1 })).reverse()
   const step = 1000
   return (
@@ -293,7 +281,7 @@ function ModelsSlide({ data, punch }: { data: WrappedData; punch: string }) {
         <div className="wr-in" style={delay(t)}><span className="wr-kicker">favorite model</span></div>
         <div className="wr-big-text wr-slam" style={delay(t + 200)}>{data.models[0]?.label}</div>
         <Bars startAt={t + 900} rows={data.models.map(m => ({ name: m.label, share: m.share, value: pct(m.share) }))} />
-        <div className="wr-detail wr-in" style={delay(t + 1900)}>Share of your API value, by model.</div>
+        <div className="wr-detail wr-in" style={delay(t + 1900)}>Share of your estimated cost, by model.</div>
         <Punch at={t + 2900}>{punch}</Punch>
       </div>
     </>
@@ -322,7 +310,7 @@ function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors
   }, [phase])
 
   useEffect(() => {
-    if (phase === 'done') sound.play('reveal')
+    if (phase === 'done') return cue('reveal')
   }, [phase])
 
   return (
@@ -354,21 +342,15 @@ function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors
   )
 }
 
-// ─── Slide list ─────────────────────────────────────────────────────────────
-
 interface Slide {
   id: string
   theme: ThemeName
   transition: Transition
   pattern?: Pattern
-  /** Which side the illustration sits on (content takes the other) */
   side?: 'left' | 'right'
   art?: ArtName
-  /** Extra motion for the illustration */
   artClass?: string
-  /** Overrides the theme's accent, e.g. with the rank color */
   accent?: string
-  /** ms before auto-advance; null holds until the viewer moves on */
   duration: number | null
   node: React.ReactNode
 }
@@ -385,7 +367,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           kicker="sessions"
           value={data.sessions}
           label={`sessions in ${data.year}`}
-          detail={`${data.messages.toLocaleString('en-US')} messages across ${data.active_days} active days.`}
+          detail={`${data.messages.toLocaleString('en-US')} ${pluralize(data.messages, 'message')} across ${data.active_days} active ${pluralize(data.active_days, 'day')}.`}
           punch={copy.volume}
         />
       ),
@@ -398,7 +380,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           kicker="time at the keyboard"
           value={data.active_hours}
           label="hours with Claude at work"
-          detail={`Spread over ${data.active_days} days${data.first_day ? `, starting ${shortDate(data.first_day)}` : ''}.`}
+          detail={`Spread over ${data.active_days} ${pluralize(data.active_days, 'day')}${data.first_day ? `, starting ${shortDate(data.first_day)}` : ''}.`}
           punch={copy.time}
         />
       ),
@@ -422,10 +404,10 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
       node: (
         <StatSlide
           teaser="What would that cost at API prices?"
-          kicker="api value"
+          kicker="cost"
           value={data.total_cost}
           format={money}
-          label="of API value"
+          label="estimated cost"
           detail={`${pct(data.cache_hit_rate)} cache hit rate. An estimate at list prices, not your bill.`}
           punch={copy.cost}
         />
@@ -454,9 +436,9 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           teaser="You did not do this alone."
           kicker="delegation"
           value={data.agents.count}
-          label="sub-agents dispatched"
+          label="agents dispatched"
           detail={[
-            `Across ${data.agents.sessions.toLocaleString('en-US')} sessions`,
+            `Across ${data.agents.sessions.toLocaleString('en-US')} ${pluralize(data.agents.sessions, 'session')}`,
             data.mcp_sessions > 0 ? `MCP tools in ${data.mcp_sessions.toLocaleString('en-US')}` : null,
           ].filter(Boolean).join(' · ') + '.'}
           punch={copy.agents}
@@ -471,7 +453,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           kicker="the marathon"
           value={data.biggest_session.messages}
           label="messages in a single session"
-          detail={`${data.biggest_session.project}, ${shortDate(data.biggest_session.date)}.${data.compacted_sessions > 0 ? ` ${data.compacted_sessions.toLocaleString('en-US')} sessions ran long enough to compact.` : ''}`}
+          detail={`${data.biggest_session.project}, ${shortDate(data.biggest_session.date)}.${data.compacted_sessions > 0 ? ` ${data.compacted_sessions.toLocaleString('en-US')} ${pluralize(data.compacted_sessions, 'session')} ran long enough to compact.` : ''}`}
           punch={copy.marathon}
         />
       ),
@@ -482,7 +464,6 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
     },
     {
       id: 'rank', theme: 'dark', transition: 'zoom', pattern: 'grid', side: 'right', accent: RANK_COLORS[data.mastery.rank],
-      // Auto-advance is held while the gate is closed, so its wait is not counted.
       duration: rankSlideMs(data.mastery.rank, AFTER_TEASER),
       node: <RankSlide data={data} />,
     },
@@ -490,8 +471,6 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
   ]
   return slides.filter((s): s is Slide => s !== null)
 }
-
-// ─── Player ─────────────────────────────────────────────────────────────────
 
 function Layer({ slide, position, total, year }: { slide: Slide; position: number; total: number; year: number }) {
   const theme: Theme = THEMES[slide.theme]
@@ -501,7 +480,6 @@ function Layer({ slide, position, total, year }: { slide: Slide; position: numbe
     '--wr-fg': theme.fg,
     '--wr-accent': slide.accent ?? theme.accent,
     '--wr-shadow': theme.shadow,
-    // Where the illustration, its disc and the radial patterns are centered.
     '--wr-cx': side === 'right' ? '76%' : '24%',
     '--wr-fade': side === 'right' ? '100deg' : '260deg',
   } as React.CSSProperties
@@ -526,15 +504,63 @@ function Layer({ slide, position, total, year }: { slide: Slide; position: numbe
 
 interface Nav {
   index: number
-  /** The slide being covered while the next one transitions in */
   prev: number | null
+}
+
+function StoryProgress({ slides, index, isHeld, onElapsed, onSelect }: {
+  slides: Slide[]
+  index: number
+  isHeld: () => boolean
+  onElapsed: () => void
+  onSelect: (index: number) => void
+}) {
+  const duration = slides[index].duration
+  const [progress, setProgress] = useState({ index, value: 0 })
+
+  useEffect(() => {
+    if (duration === null) return
+    let raf = 0
+    let elapsed = 0
+    let prev = storyClock.now()
+    const tick = () => {
+      const now = storyClock.now()
+      if (!isHeld()) elapsed += now - prev
+      prev = now
+      const value = Math.min(1, elapsed / duration)
+      setProgress(p => (p.index === index && p.value === value ? p : { index, value }))
+      if (value >= 1) { onElapsed(); return }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [index, duration, isHeld, onElapsed])
+
+  const current = duration === null ? 1 : progress.index === index ? progress.value : 0
+
+  return (
+    <div className="flex gap-1.5 px-4 pt-3 sm:px-6">
+      {slides.map((s, i) => (
+        <button
+          key={s.id}
+          type="button"
+          aria-label={`Go to screen ${i + 1}`}
+          onClick={() => onSelect(i)}
+          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"
+        >
+          <span
+            className="absolute inset-0 origin-left rounded-full bg-[#fbbf24]"
+            style={{ transform: `scaleX(${i < index ? 1 : i === index ? current : 0})` }}
+          />
+        </button>
+      ))}
+    </div>
+  )
 }
 
 export function WrappedStory({
   data, recap, onClose, startAt = 'intro',
 }: {
   data: WrappedData
-  /** The last slide: the share card and its controls */
   recap: React.ReactNode
   onClose: () => void
   startAt?: 'intro' | 'recap'
@@ -543,8 +569,6 @@ export function WrappedStory({
   const last = slides.length - 1
   const [nav, setNav] = useState<Nav>({ index: startAt === 'recap' ? last : 0, prev: null })
   const [paused, setPaused] = useState(false)
-  const barRef = useRef<HTMLSpanElement | null>(null)
-  // Pausing stops the story clock, which everything on screen runs on, and the sound with it.
   const pausedRef = useRef(false)
   useEffect(() => {
     pausedRef.current = paused
@@ -552,10 +576,6 @@ export function WrappedStory({
     sound.setPaused(paused)
   }, [paused])
   useEffect(() => () => { storyClock.setPaused(false); sound.setPaused(false) }, [])
-  // A hidden tab gets no frames while real time runs on: without a pause,
-  // everything due in the meantime would fire at once on the way back. The
-  // clock is stopped here, not only through state, so no hidden time leaks in.
-  // A story that was playing picks up again when the tab comes back.
   useEffect(() => {
     let resumeOnReturn = false
     const onVisibility = () => {
@@ -566,24 +586,20 @@ export function WrappedStory({
       }
       if (pausedRef.current) return
       resumeOnReturn = true
-      storyClock.setPaused(true)
-      sound.setPaused(true)
       setPaused(true)
     }
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
   const [audio, setAudio] = useState(() => ({ muted: sound.muted, unlocked: sound.unlocked }))
-  // Browsers keep a page silent until the viewer clicks or presses a key.
-  // The sound button is left out: it decides for itself, from the state it was
-  // showing when it was pressed, whether the press means "on" or "mute".
-  const unlockSound = useCallback((e?: { target: EventTarget | null }) => {
-    if (e?.target instanceof Element && e.target.closest('[data-sound-toggle]')) return
+  const soundToggleRef = useRef<HTMLButtonElement | null>(null)
+  const unlockSound = useCallback(({ target }: { target: EventTarget | null }) => {
+    const soundToggleDecidesItself = target instanceof Node && soundToggleRef.current?.contains(target)
+    if (soundToggleDecidesItself) return
     sound.unlock()
     setAudio(a => (a.unlocked === sound.unlocked ? a : { ...a, unlocked: sound.unlocked }))
   }, [])
   const toggleSound = useCallback(() => {
-    // Still locked: this press is the gesture that turns sound on, never a mute.
     const wasPlaying = sound.unlocked && !sound.muted
     sound.unlock()
     sound.setMuted(wasPlaying)
@@ -595,6 +611,7 @@ export function WrappedStory({
   }, [])
   const heldRef = useRef(false)
   const hold = useCallback((held: boolean) => { heldRef.current = held }, [])
+  const isHeld = useCallback(() => heldRef.current, [])
 
   const index = Math.min(nav.index, last)
   const slide = slides[index]
@@ -608,38 +625,19 @@ export function WrappedStory({
   }, [last])
 
   useEffect(() => {
-    sound.play('whoosh')
     sound.scene(slide.id)
     sound.duck(1)
-    if (slide.id === 'intro' || slide.id === 'archetype' || slide.id === 'rank' || slide.id === 'recap') return
-    return later(() => sound.play('slam'), AFTER_TEASER + 200)
+    const whoosh = cue('whoosh')
+    if (slide.id === 'intro' || slide.id === 'archetype' || slide.id === 'rank' || slide.id === 'recap') return whoosh
+    const slam = cue('slam', { at: AFTER_TEASER + 200 })
+    return () => { whoosh(); slam() }
   }, [slide.id])
 
-  // The covered slide stays mounted until the transition over it has finished.
   useEffect(() => {
     return later(() => setNav(n => (n.prev === null ? n : { ...n, prev: null })), 950)
   }, [nav.index])
 
-  // Counted on story time, so a pause holds the progress segment along with
-  // the slide; a slide waiting for the viewer holds it on its own.
-  useEffect(() => {
-    const duration = slide.duration
-    if (duration === null) return
-    let raf = 0
-    let elapsed = 0
-    let prev = storyClock.now()
-    const tick = () => {
-      const now = storyClock.now()
-      if (!heldRef.current) elapsed += now - prev
-      prev = now
-      const p = Math.min(1, elapsed / duration)
-      if (barRef.current) barRef.current.style.transform = `scaleX(${p})`
-      if (p >= 1) { go(index + 1); return }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [index, slide.duration, go])
+  const next = useCallback(() => go(index + 1), [go, index])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -669,32 +667,11 @@ export function WrappedStory({
     go((e.clientX - rect.left) / rect.width < 0.3 ? index - 1 : index + 1)
   }
 
-  // Covered slide first, incoming slide on top. Keyed by slide, so the one
-  // being covered keeps its finished state instead of replaying.
   const layers = nav.prev !== null && nav.prev !== index && slides[nav.prev] ? [nav.prev, index] : [index]
 
   return createPortal(
     <div className={`wr-root ${paused ? 'wr-paused' : ''}`} onPointerDownCapture={unlockSound} role="dialog" aria-modal="true" aria-label={`Claude Code Wrapped ${data.year}`}>
-      <div className="flex gap-1.5 px-4 pt-3 sm:px-6">
-        {slides.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            aria-label={`Go to screen ${i + 1}`}
-            onClick={() => go(i)}
-            className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"
-          >
-            {/* Keyed by state: the clock writes to this node's style directly, so a
-                segment that stops being active must remount to drop that width. */}
-            <span
-              key={i === index ? 'active' : i < index ? 'done' : 'todo'}
-              ref={i === index ? barRef : undefined}
-              className="absolute inset-0 origin-left rounded-full bg-[#fbbf24]"
-              style={{ transform: `scaleX(${i < index || (i === index && s.duration === null) ? 1 : 0})` }}
-            />
-          </button>
-        ))}
-      </div>
+      <StoryProgress slides={slides} index={index} isHeld={isHeld} onElapsed={next} onSelect={go} />
 
       <div className="flex min-h-0 flex-1 p-3 sm:p-5">
         <div className="wr-stage" onClick={onStageClick}>
@@ -720,7 +697,7 @@ export function WrappedStory({
           <button
             type="button"
             className="wr-ctl"
-            data-sound-toggle
+            ref={soundToggleRef}
             style={audio.unlocked ? undefined : { width: 'auto', padding: '0 .9rem', gap: '.4rem' }}
             aria-label={audio.muted || !audio.unlocked ? 'Turn sound on' : 'Mute'}
             onClick={toggleSound}

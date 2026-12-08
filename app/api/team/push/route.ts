@@ -7,15 +7,6 @@ import type { TeamExportPayload, SessionMeta } from '@/types/claude'
 
 export const dynamic = 'force-dynamic'
 
-// Hub mode: members POST their team export here instead of copying files into
-// a shared folder by hand. The receiving instance writes into the same team
-// dir the /team page reads, so push and file-drop coexist.
-//
-// Auth: pushes must carry CC_LENS_TEAM_TOKEN as a bearer token. The endpoint
-// fails closed — if no token is configured, pushes are rejected unless
-// CC_LENS_TEAM_INSECURE_LOCAL=1 explicitly opts into tokenless mode (only
-// sensible on localhost or a trusted LAN/VPN).
-
 function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'member'
 }
@@ -55,8 +46,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'payload too large' }, { status: 413 })
   }
 
-  // Defense in depth: re-run the allowlist redaction on the hub side so a
-  // hand-crafted payload can't smuggle extra fields into the team store.
   const redaction = body.redaction === 'titles' ? 'titles' : 'metrics'
   const payload: TeamExportPayload = {
     kind: 'cclens-team-export',

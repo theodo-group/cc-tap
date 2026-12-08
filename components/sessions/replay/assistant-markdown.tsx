@@ -9,9 +9,6 @@ interface Props {
   className?: string
 }
 
-/**
- * Renders Claude assistant text as GitHub-flavored markdown with app-consistent styling.
- */
 export function AssistantMarkdown({ content, className }: Props) {
   return (
     <div className={cn('assistant-md text-sm text-foreground/90', className)}>

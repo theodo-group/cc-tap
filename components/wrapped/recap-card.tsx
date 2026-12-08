@@ -3,10 +3,10 @@
 import type { WrappedData } from '@/lib/wrapped'
 import { compact, hourLabel, money } from '@/lib/wrapped'
 import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, Radar } from '@/components/wrapped/art'
+import { pluralize } from '@/lib/decode'
 
-// The share card. Pure SVG with system fonts only, so the PNG export (SVG drawn
-// onto a canvas) looks exactly like what is on screen. One accent color, taken
-// from the mastery rank, on a dark ground.
+// Pure SVG with system fonts only, so the PNG export (SVG drawn onto a canvas)
+// looks exactly like what is on screen.
 
 const CARD_W = 1080
 const CARD_H = 1350
@@ -37,13 +37,11 @@ export function RecapCard({
 
   const ledger: Array<[string, string]> = [
     ['sessions', data.sessions.toLocaleString('en-US')],
-    ['longest streak', `${data.longest_streak_days} days`],
+    ['longest streak', `${data.longest_streak_days} ${pluralize(data.longest_streak_days, 'day')}`],
     ['hours with Claude', data.active_hours.toLocaleString('en-US')],
     data.top_skill ? ['favorite skill', `/${clip(data.top_skill.name, 17)}`] : ['favorite tool', tool ? clip(tool.name, 18) : '—'],
   ]
 
-  // One letter leaves room for its title beside it; SS and SSS take the
-  // width, so the title and score move underneath.
   const glyph = m.rank.length === 1
     ? { size: 350, y: 508, spacing: 0, titleX: 312, titleY: 400, titleSize: 54, scoreX: 314, scoreY: 446 }
     : m.rank.length === 2
@@ -98,12 +96,9 @@ export function RecapCard({
           {name ? `${clip(name, 22)}’s year in the terminal` : 'My year in the terminal'}
         </text>
 
-        {/* Mastery rank: the big letter and the radar that explains it. No scale is
-            shown: nobody should learn from a card how high the ranks go. */}
         <text x={LEFT} y="236" fill={CREAM} fillOpacity="0.6" fontSize="22" fontWeight="700" letterSpacing="4" fontFamily={MONO}>
           MASTERY RANK
         </text>
-        {/* The same extruded letter as the reveal: a stack of darker copies. */}
         {Array.from({ length: 12 }, (_, i) => (
           <text key={i} x={LEFT - 10 + (12 - i) * 1.5} y={glyph.y + (12 - i) * 1.5} fill={EXTRUDE} fontSize={glyph.size} fontWeight="900" letterSpacing={glyph.spacing} fontFamily={SANS}>
             {m.rank}
@@ -134,7 +129,7 @@ export function RecapCard({
 
         {[
           { x: LEFT, label: 'TOKENS', value: compact(data.total_tokens), sub: 'in and out, cache included' },
-          { x: 540, label: 'API VALUE', value: money(data.total_cost), sub: 'at list prices' },
+          { x: 540, label: 'ESTIMATED COST', value: money(data.total_cost), sub: 'at list prices' },
         ].map(hero => (
           <g key={hero.label}>
             <text x={hero.x} y="842" fill={CREAM} fillOpacity="0.6" fontSize="22" fontWeight="700" letterSpacing="4" fontFamily={MONO}>

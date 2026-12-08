@@ -13,7 +13,7 @@ import { PeakHoursChart } from '@/components/overview/peak-hours-chart'
 import { OverviewConversationTable } from '@/components/overview/conversation-table'
 import { LiveSessionsPanel } from '@/components/overview/live-sessions-panel'
 import { StatCard } from '@/components/overview/stat-card'
-import { formatTokens, formatBytes, formatCost } from '@/lib/decode'
+import { formatTokens, formatBytes, formatCost, pathToSlug, pluralize } from '@/lib/decode'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -23,8 +23,6 @@ import type { StatsCache, DailyActivity } from '@/types/claude'
 import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
 import { format, subDays } from 'date-fns'
 import { useTheme } from '@/components/theme-provider'
-
-// ─── Types ────────────────────────────────────────────────────────────────────
 
 interface ApiResponse {
   stats: StatsCache
@@ -55,8 +53,6 @@ const fetcher = (url: string) =>
     return r.json()
   })
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
 function toDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
@@ -65,8 +61,12 @@ function isoDay(date: Date): string {
   return toDay(date).toISOString().slice(0, 10)
 }
 
+function inclusiveDayCount(from: Date, to: Date): number {
+  return Math.max(1, Math.round((toDay(to).getTime() - toDay(from).getTime()) / 86_400_000) + 1)
+}
+
 function previousRange(from: Date, to: Date): { from: Date; to: Date } {
-  const days = Math.max(1, Math.round((toDay(to).getTime() - toDay(from).getTime()) / 86_400_000) + 1)
+  const days = inclusiveDayCount(from, to)
   const prevTo = new Date(toDay(from))
   prevTo.setDate(prevTo.getDate() - 1)
   const prevFrom = new Date(prevTo)
@@ -83,13 +83,9 @@ function filterActivityByRange(dailyActivity: DailyActivity[], from: Date, to: D
   return dailyActivity.filter(d => inRange(d.date, from, to))
 }
 
-/** The API already prices each session (orchestrator + sub-agents); reuse it
- *  rather than re-deriving so every page shows the same figure. */
-function sessionCost(session: SessionWithFacet): number {
+function estimatedCostOf(session: SessionWithFacet): number {
   return session.estimated_cost ?? 0
 }
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export function OverviewClient() {
   const { theme } = useTheme()
@@ -111,9 +107,8 @@ export function OverviewClient() {
   const projectCount = projects.length
 
   const usingCustom = !!(customRange.from && customRange.to)
-  // +1 so the range is inclusive of both endpoints (same-day selection = 1 day)
   const chartDays = usingCustom
-    ? Math.ceil((customRange.to!.getTime() - customRange.from!.getTime()) / (24 * 60 * 60 * 1000)) + 1
+    ? inclusiveDayCount(customRange.from!, customRange.to!)
     : datePreset === '7d' ? 7 : datePreset === '30d' ? 30 : 90
   const effectiveDateFrom = usingCustom
     ? format(customRange.from!, 'MM/dd/yyyy')
@@ -122,8 +117,6 @@ export function OverviewClient() {
     ? format(customRange.to!, 'MM/dd/yyyy')
     : format(new Date(), 'MM/dd/yyyy')
 
-  // Error has to be checked before the loading skeleton: on a failed first
-  // load `data` stays undefined forever, which would pin us on the skeleton.
   if (error) {
     return (
       <div className="px-6 py-6 text-destructive text-sm font-mono">
@@ -132,7 +125,6 @@ export function OverviewClient() {
     )
   }
 
-  // ── Loading ──────────────────────────────────────────────────────────────
   if (isLoading || !data || !data.computed) {
     return (
       <div className="px-6 py-6 space-y-6">
@@ -190,8 +182,8 @@ export function OverviewClient() {
       0
     )
 
-    const totalCost = rangeSessions.reduce((sum, s) => sum + sessionCost(s), 0)
-    const previousCost = previousSessions.reduce((sum, s) => sum + sessionCost(s), 0)
+    const totalCost = rangeSessions.reduce((sum, s) => sum + estimatedCostOf(s), 0)
+    const previousCost = previousSessions.reduce((sum, s) => sum + estimatedCostOf(s), 0)
     const totalCacheSavings = rangeSessions.reduce((sum, s) => sum + s.cache_savings, 0)
     const modelUsage = rangeSessions.reduce<Record<string, NonNullable<SessionWithFacet['model_usage']>[string]>>((acc, session) => {
       for (const [model, usage] of Object.entries(session.model_usage ?? {})) {
@@ -224,7 +216,7 @@ export function OverviewClient() {
       rangeSessions.reduce((acc, session) => {
         const projectPath = session.project_path || 'Unknown'
         const existing = acc.get(projectPath) ?? {
-          slug: projectPath.replace(/\//g, '-'),
+          slug: pathToSlug(projectPath),
           project_path: projectPath,
           display_name: projectPath.split(/[\\/]/).filter(Boolean).pop() || 'Unknown',
           session_count: 0,
@@ -249,7 +241,7 @@ export function OverviewClient() {
         existing.session_count += 1
         existing.total_messages += (session.user_message_count ?? 0) + (session.assistant_message_count ?? 0)
         existing.total_duration_minutes += session.duration_minutes ?? 0
-        existing.estimated_cost += sessionCost(session)
+        existing.estimated_cost += estimatedCostOf(session)
         existing.input_tokens += session.input_tokens ?? 0
         existing.output_tokens += session.output_tokens ?? 0
         existing.uses_mcp = existing.uses_mcp || session.uses_mcp
@@ -306,7 +298,7 @@ export function OverviewClient() {
         const day = d.date.slice(0, 10)
         return rangeSessions
           .filter(s => s.start_time.slice(0, 10) === day)
-          .reduce((sum, s) => sum + sessionCost(s), 0)
+          .reduce((sum, s) => sum + estimatedCostOf(s), 0)
       }),
       modelUsage,
       hourCounts,
@@ -333,12 +325,11 @@ export function OverviewClient() {
   return (
     <div className="t-stagger-group space-y-4 bg-background px-4 py-6 md:px-6">
 
-      {/* ── Page header ───────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Overview</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {projectCount} projects · {formatBytes(computed.storageBytes)} stored
+            {projectCount} {pluralize(projectCount, 'project')} · {formatBytes(computed.storageBytes)} stored
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -361,7 +352,6 @@ export function OverviewClient() {
         </div>
       </div>
 
-      {/* ── Bento: stat cards + headline charts ───────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Sessions"
@@ -392,7 +382,7 @@ export function OverviewClient() {
           accentColor={inputBlue}
         />
         <StatCard
-          title="Estimated Cost"
+          title="Cost"
           value={`$${rangeMetrics.totalCost.toFixed(2)}`}
           numericValue={rangeMetrics.totalCost}
           format={formatCost}
@@ -402,7 +392,6 @@ export function OverviewClient() {
           accentColor="#34d399"
         />
 
-        {/* Usage over time — headline chart */}
         <Card className="sm:col-span-2 lg:col-span-3">
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
@@ -417,7 +406,7 @@ export function OverviewClient() {
                   )}
                 </div>
                 <CardDescription>
-                  Messages and sessions — last {chartDays} days
+                  Messages and sessions — last {chartDays} {pluralize(chartDays, 'day')}
                 </CardDescription>
               </div>
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
@@ -435,7 +424,6 @@ export function OverviewClient() {
           </CardContent>
         </Card>
 
-        {/* Model distribution */}
         <Card className="sm:col-span-2 lg:col-span-1">
           <CardHeader>
             <div className="flex items-start justify-between gap-3">
@@ -454,10 +442,8 @@ export function OverviewClient() {
         </Card>
       </div>
       
-      {/* ── Live sessions ─────────────────────────────────────────────────── */}
       <LiveSessionsPanel />
       
-      {/* ── Secondary charts row ──────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -502,7 +488,6 @@ export function OverviewClient() {
         </Card>
       </div>
 
-      {/* ── Token breakdown ───────────────────────────────────────────────── */}
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-3">
@@ -555,7 +540,6 @@ export function OverviewClient() {
         </CardContent>
       </Card>
 
-      {/* ── Recent sessions ───────────────────────────────────────────────── */}
       <Card className="gap-0">
         <CardHeader className="border-b [.border-b]:pb-4">
           <div className="flex items-start justify-between gap-3">

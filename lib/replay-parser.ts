@@ -9,16 +9,18 @@ import type {
 import { requestCost } from '@/lib/pricing'
 import { readJSONLLines } from '@/lib/jsonl'
 import { findRewinds } from '@/lib/agent-timeline'
-import { responseKey, responsesOf } from '@/lib/response-usage'
+import { responseUsageByLastLine } from '@/lib/response-usage'
+import type { TranscriptLine } from '@/lib/transcript-line'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyLine = Record<string, any>
+function latestAiTitle(lines: TranscriptLine[]): string | undefined {
+  return lines.findLast(l => l.type === 'ai-title' && l.aiTitle)?.aiTitle
+}
 
 export async function parseSessionReplay(
   jsonlPath: string,
   sessionId: string,
 ): Promise<ReplayData> {
-  const lines: AnyLine[] = []
+  const lines: TranscriptLine[] = []
   await readJSONLLines(jsonlPath, line => lines.push(line))
 
   const turns: ReplayTurn[] = []
@@ -26,30 +28,21 @@ export async function parseSessionReplay(
   const summaries: SummaryEvent[] = []
 
   let slug: string | undefined
-  let aiTitle: string | undefined
   let version: string | undefined
   let gitBranch: string | undefined
   let totalCost = 0
-  // A response is written as one line per content block, each repeating its
-  // usage: the response's usage (the per-field max over its lines) goes on its
-  // last line, the others carry none, so every sum over turns counts it once.
-  const responses = responsesOf(lines)
+  const usageByLine = responseUsageByLastLine(lines)
 
-  // Build a map of turn_duration events keyed by parentUuid
   const turnDurations: Map<string, number> = new Map()
   for (const l of lines) {
     if (l.type === 'system' && l.subtype === 'turn_duration' && l.parentUuid) {
       turnDurations.set(l.parentUuid, l.durationMs ?? 0)
     }
-    // Grab metadata from any line
     if (!slug && l.slug)       slug = l.slug
-    // ai-title lines repeat as the title is refined; the last one wins
-    if (l.type === 'ai-title' && l.aiTitle) aiTitle = l.aiTitle
     if (!version && l.version) version = l.version
     if (!gitBranch && l.gitBranch && l.gitBranch !== 'HEAD') gitBranch = l.gitBranch
   }
 
-  // Track previous assistant timestamp for response-time calculation
   const timestamps: Map<string, number> = new Map()
   for (const l of lines) {
     if (l.uuid && l.timestamp) timestamps.set(l.uuid, new Date(l.timestamp).getTime())
@@ -58,13 +51,11 @@ export async function parseSessionReplay(
   let turnIndex = 0
 
   for (const [lineIndex, l] of lines.entries()) {
-    // ─── Summary event
     if (l.type === 'summary') {
       summaries.push({ uuid: l.uuid ?? '', summary: l.summary ?? '', leaf_uuid: l.leafUuid ?? '' })
       continue
     }
 
-    // ─── Compaction boundary
     if (l.type === 'system' && l.subtype === 'compact_boundary') {
       const meta = l.compactMetadata ?? {}
       compactions.push({
@@ -73,12 +64,10 @@ export async function parseSessionReplay(
         trigger: meta.trigger ?? 'auto',
         pre_tokens: meta.preTokens ?? 0,
         turn_index: turnIndex,
-        summary: summaries.length > 0 ? summaries[summaries.length - 1].summary : undefined,
       })
       continue
     }
 
-    // ─── User turn
     if (l.type === 'user') {
       const msg = l.message ?? {}
       const content = msg.content
@@ -92,7 +81,7 @@ export async function parseSessionReplay(
           if (c.type === 'text') text += c.text ?? ''
           if (c.type === 'tool_result') {
             const resultContent = Array.isArray(c.content)
-              ? c.content.map((x: AnyLine) => x.text ?? '').join('')
+              ? c.content.map(x => x.text ?? '').join('')
               : (typeof c.content === 'string' ? c.content : '')
             tool_results.push({
               tool_use_id: c.tool_use_id ?? '',
@@ -101,6 +90,12 @@ export async function parseSessionReplay(
             })
           }
         }
+      }
+
+      const compaction = compactions.at(-1)
+      if (l.isCompactSummary && compaction && compaction.summary === undefined) {
+        compaction.summary = text.trim()
+        continue
       }
 
       turns.push({
@@ -116,13 +111,9 @@ export async function parseSessionReplay(
       continue
     }
 
-    // ─── Assistant turn
     if (l.type === 'assistant') {
       const msg = l.message ?? {}
-      const key = responseKey(l)
-      const usage = (key === null
-        ? msg.usage
-        : responses.last.get(key) === lineIndex ? responses.usage.get(key) : undefined) as TurnUsage | undefined
+      const usage = usageByLine.get(lineIndex) as TurnUsage | undefined
       const model = msg.model as string | undefined
       const content = msg.content ?? []
 
@@ -175,11 +166,10 @@ export async function parseSessionReplay(
     }
   }
 
-  // Flag turns that a later rewind dropped from the conversation
   const discarded = new Set(findRewinds(lines).flatMap(r => r.discarded_uuids))
   if (discarded.size > 0) {
     for (const t of turns) if (discarded.has(t.uuid)) t.discarded = true
   }
 
-  return { session_id: sessionId, slug, ai_title: aiTitle, version, git_branch: gitBranch, turns, compactions, summaries, total_cost: totalCost }
+  return { session_id: sessionId, slug, ai_title: latestAiTitle(lines), version, git_branch: gitBranch, turns, compactions, summaries, total_cost: totalCost }
 }

@@ -22,7 +22,6 @@ function computeStreaks(dates: Set<string>): { current: number; longest: number 
     }
   }
 
-  // Current streak (from today backwards)
   const today = new Date().toISOString().slice(0, 10)
   let current = 0
   const d = new Date(today)
@@ -99,8 +98,7 @@ export async function GET() {
     ? mergeDailyActivity(stats.dailyActivity ?? [], dailyFromSessions)
     : dailyFromSessions
 
-  // Day-of-week counts from session timestamps
-  const dowCounts: number[] = [0, 0, 0, 0, 0, 0, 0] // Sun=0..Sat=6
+  const dowCounts: number[] = [0, 0, 0, 0, 0, 0, 0]
   const activeDates = new Set<string>()
 
   for (const s of sessions) {
@@ -113,7 +111,6 @@ export async function GET() {
 
   const streaks = computeStreaks(activeDates)
 
-  // Most active day
   let mostActiveDay = ''
   let mostActiveMsgs = 0
   for (const da of dailyActivity) {

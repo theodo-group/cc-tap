@@ -1,12 +1,8 @@
 import type { SessionMeta } from '@/types/claude'
-import { sessionCost } from '@/lib/pricing'
-import { projectDisplayName } from '@/lib/decode'
+import { isSyntheticModel, sessionCost } from '@/lib/pricing'
+import { projectDisplayName, pluralize } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import { toolDisplayName } from '@/lib/tool-categories'
-
-// The year in review, as numbers and as copy. Everything here is an aggregate:
-// no prompt text and no path beyond a project folder name, because the result
-// ends up on a card people post in public.
 
 export type WrappedSession = Pick<
   SessionMeta,
@@ -25,18 +21,14 @@ export interface Archetype {
   id: ArchetypeId
   name: string
   tagline: string
-  /** The number that earned it */
   proof: string
 }
 
 export type RankId = 'F' | 'E' | 'D' | 'C' | 'B' | 'A' | 'S' | 'SS' | 'SSS' | 'G'
 
-export const RANKS: RankId[] = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'G']
-
 export interface MasteryAxis {
   key: 'volume' | 'consistency' | 'delegation' | 'toolbox' | 'efficiency'
   label: string
-  /** 0..1 */
   value: number
 }
 
@@ -44,7 +36,6 @@ export interface Mastery {
   rank: RankId
   title: string
   line: string
-  /** 0..100, the mean of the axes */
   score: number
   axes: MasteryAxis[]
 }
@@ -54,13 +45,10 @@ export interface WrappedData {
   sessions: number
   messages: number
   active_days: number
-  /** Distinct (day, hour) slots with activity. A transcript's user lines include
-   *  tool results, so these timestamps measure activity, not typed prompts. */
   active_hours: number
   longest_streak_days: number
   first_day: string | null
   total_cost: number
-  /** Every token billed: fresh input, output, cache writes and cache reads */
   total_tokens: number
   input_tokens: number
   output_tokens: number
@@ -70,19 +58,15 @@ export interface WrappedData {
   project_count: number
   top_projects: Array<{ name: string; sessions: number; share: number }>
   tool_calls: number
-  /** Distinct tools called at least once, MCP tools included */
   tool_variety: number
   top_tools: Array<{ name: string; calls: number; share: number }>
-  /** Shares of all tool calls, 0..1 */
   tool_mix: { edit: number; explore: number; shell: number; agent: number; mcp: number }
   models: Array<{ label: string; share: number }>
-  /** Messages per local hour of day */
   hours: number[]
   busiest_hour: number | null
   night_share: number
   morning_share: number
   weekend_share: number
-  /** Activity per day of the week, Monday first */
   weekdays: number[]
   busiest_day: { date: string; messages: number } | null
   biggest_session: { messages: number; project: string; date: string } | null
@@ -90,7 +74,6 @@ export interface WrappedData {
   mcp_sessions: number
   skill_calls: number
   top_skill: { name: string; calls: number } | null
-  /** Most invoked skills, plugin prefix dropped from the name */
   top_skills: Array<{ name: string; calls: number; share: number }>
   skill_variety: number
   compacted_sessions: number
@@ -113,9 +96,6 @@ export interface WrappedCopy {
   marathon: string
 }
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-/** Days since epoch for a yyyy-MM-dd string; avoids local/UTC mixing around DST. */
 function epochDay(day: string): number {
   return Math.floor(new Date(day + 'T00:00:00Z').getTime() / 86_400_000)
 }
@@ -175,8 +155,6 @@ export function money(usd: number): string {
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`
 
-// ─── Archetype ──────────────────────────────────────────────────────────────
-
 type Stats = Omit<WrappedData, 'archetype' | 'mastery'>
 
 export const ARCHETYPE_NAMES: Record<ArchetypeId, string> = {
@@ -193,82 +171,89 @@ export const ARCHETYPE_NAMES: Record<ArchetypeId, string> = {
   'pair-programmer': 'The Pair Programmer',
 }
 
-/** Each candidate scores value / threshold; the highest score at or above 1 wins,
- *  so the trait that stands out most from its own bar names the year. */
+interface ArchetypeCandidate extends Omit<Archetype, 'name'> {
+  value: number
+  bar: number
+}
+
+const candidateScore = (c: ArchetypeCandidate) => c.value / c.bar
+
 function pickArchetype(s: Stats): Archetype {
   const topShare = s.top_projects[0]?.share ?? 0
-  const candidates: Array<Omit<Archetype, 'name'> & { score: number }> = [
+  const candidates: ArchetypeCandidate[] = [
     {
-      id: 'night-owl', score: s.night_share / 0.25,
+      id: 'night-owl', value: s.night_share, bar: 0.25,
       tagline: 'The best ideas show up after everyone logs off.',
       proof: `${pct(s.night_share)} of your messages landed between 10 PM and 5 AM`,
     },
     {
-      id: 'early-bird', score: s.morning_share / 0.25,
+      id: 'early-bird', value: s.morning_share, bar: 0.25,
       tagline: 'First prompt before first coffee.',
       proof: `${pct(s.morning_share)} of your messages landed before 9 AM`,
     },
     {
       id: 'orchestrator',
-      score: s.sessions > 0 ? (s.agents.count / s.sessions) / 1.5 : 0,
+      value: s.sessions > 0 ? s.agents.count / s.sessions : 0, bar: 1.5,
       tagline: 'Why do it yourself when a fleet can?',
-      proof: `${s.agents.count.toLocaleString('en-US')} sub-agents dispatched`,
+      proof: `${s.agents.count.toLocaleString('en-US')} agents dispatched`,
     },
     {
-      id: 'weekend-warrior', score: s.weekend_share / 0.35,
+      id: 'weekend-warrior', value: s.weekend_share, bar: 0.35,
       tagline: 'Saturdays are for side projects.',
       proof: `${pct(s.weekend_share)} of your activity happened on a weekend`,
     },
     {
-      id: 'marathoner', score: s.longest_streak_days / 21,
+      id: 'marathoner', value: s.longest_streak_days, bar: 21,
       tagline: 'Consistency is a superpower.',
       proof: `${s.longest_streak_days} days in a row without missing one`,
     },
     {
-      id: 'explorer', score: s.tool_mix.explore / 0.55,
+      id: 'explorer', value: s.tool_mix.explore, bar: 0.55,
       tagline: 'Read everything, then change one line.',
       proof: `${pct(s.tool_mix.explore)} of your tool calls were reading and searching`,
     },
     {
-      id: 'builder', score: s.tool_mix.edit / 0.3,
+      id: 'builder', value: s.tool_mix.edit, bar: 0.3,
       tagline: 'Less talk, more diff.',
       proof: `${pct(s.tool_mix.edit)} of your tool calls wrote code`,
     },
     {
-      id: 'shell-whisperer', score: s.tool_mix.shell / 0.4,
+      id: 'shell-whisperer', value: s.tool_mix.shell, bar: 0.4,
       tagline: 'If it has a CLI, you ran it.',
       proof: `${pct(s.tool_mix.shell)} of your tool calls were shell commands`,
     },
     {
       id: 'juggler',
-      score: topShare < 0.35 ? s.project_count / 12 : 0,
+      value: topShare < 0.35 ? s.project_count : 0, bar: 12,
       tagline: 'One repo is never enough.',
       proof: `${s.project_count} projects, none of them the clear favorite`,
     },
     {
       id: 'loyalist',
-      score: s.sessions >= 20 ? topShare / 0.7 : 0,
+      value: s.sessions >= 20 ? topShare : 0, bar: 0.7,
       tagline: 'One repo. All in.',
       proof: `${pct(topShare)} of your sessions went to ${s.top_projects[0]?.name ?? 'one project'}`,
     },
   ]
-  const best = candidates.sort((a, b) => b.score - a.score)[0]
-  if (best && best.score >= 1) {
-    const { score: _score, ...archetype } = best
-    void _score
-    return { ...archetype, name: ARCHETYPE_NAMES[archetype.id] }
+  const best = candidates.sort((a, b) => candidateScore(b) - candidateScore(a))[0]
+  if (best && candidateScore(best) >= 1) {
+    return { id: best.id, tagline: best.tagline, proof: best.proof, name: ARCHETYPE_NAMES[best.id] }
   }
   return {
     id: 'pair-programmer', name: ARCHETYPE_NAMES['pair-programmer'],
     tagline: 'A little of everything, always in good company.',
-    proof: `${s.sessions.toLocaleString('en-US')} sessions, no single habit running the show`,
+    proof: `${s.sessions.toLocaleString('en-US')} ${pluralize(s.sessions, 'session')}, no single habit running the show`,
   }
 }
 
-// ─── Mastery rank ───────────────────────────────────────────────────────────
+interface RankRow {
+  floor: number
+  rank: RankId
+  title: string
+  line: string
+}
 
-const RANK_TABLE: Array<{ floor: number; rank: RankId; title: string; line: string }> = [
-  // G needs every axis at its ceiling: it exists, but next to nobody gets it.
+const RANK_TABLE: RankRow[] = [
   { floor: 100, rank: 'G', title: 'GOAT', line: 'Off the chart. Are you sure you are not the model?' },
   { floor: 97, rank: 'SSS', title: 'Legend', line: 'People will ask for your settings file. Do not give it to them.' },
   { floor: 92, rank: 'SS', title: 'Maestro', line: 'You do not use Claude Code. You conduct it.' },
@@ -278,34 +263,35 @@ const RANK_TABLE: Array<{ floor: number; rank: RankId; title: string; line: stri
   { floor: 44, rank: 'C', title: 'Regular', line: 'A solid habit. A few tricks left to steal.' },
   { floor: 30, rank: 'D', title: 'Apprentice', line: 'You have the basics. Now let it off the leash.' },
   { floor: 0, rank: 'E', title: 'Tourist', line: 'You came, you prompted, you left.' },
-  // Nobody is graded F: it is only where the reveal starts its climb, so that
-  // everyone gets to watch the letter move at least once.
-  { floor: -1, rank: 'F', title: 'Hello, World', line: '' },
 ]
 
-/** The year whose Wrapped the app should be pushing on `now`, or null. The
- *  season runs from December 1st to January 15th: in January it is still
- *  last year's story that people have not seen yet. */
+const LOWEST_RANK = RANK_TABLE[RANK_TABLE.length - 1]
+
+const REVEAL_START: Pick<RankRow, 'rank' | 'title'> = { rank: 'F', title: 'Hello, World' }
+
+export const RANKS: RankId[] = [REVEAL_START.rank, ...RANK_TABLE.map(r => r.rank).reverse()]
+
 export function wrappedSeason(now: Date): number | null {
   if (now.getMonth() === 11) return now.getFullYear()
   if (now.getMonth() === 0 && now.getDate() <= 15) return now.getFullYear() - 1
   return null
 }
 
-/** The rank a 0..100 score earns. Never F: the lowest grade handed out is E. */
+function rankRowForScore(score: number): RankRow {
+  return RANK_TABLE.find(r => score >= r.floor) ?? LOWEST_RANK
+}
+
 export function rankForScore(score: number): RankId {
-  return RANK_TABLE.find(r => r.rank !== 'F' && score >= r.floor)?.rank ?? 'E'
+  return rankRowForScore(score).rank
 }
 
 export function rankTitle(rank: RankId): string {
+  if (rank === REVEAL_START.rank) return REVEAL_START.title
   return RANK_TABLE.find(r => r.rank === rank)?.title ?? ''
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0))
 
-/** A tongue-in-cheek grade from five habits, each scored 0..1 against a bar a
- *  heavy user reaches: how much, how regularly, how delegated, how wide a
- *  toolbox, how well the cache is used. */
 function gradeMastery(s: Stats): Mastery {
   const n = Math.max(1, s.sessions)
   const axes: MasteryAxis[] = [
@@ -322,11 +308,9 @@ function gradeMastery(s: Stats): Mastery {
     { key: 'efficiency', label: 'Efficiency', value: s.sessions > 0 ? clamp01((s.cache_hit_rate - 0.5) / 0.45) : 0 },
   ]
   const score = Math.round((axes.reduce((a, x) => a + x.value, 0) / axes.length) * 100)
-  const row = RANK_TABLE.find(r => r.rank === rankForScore(score))!
+  const row = rankRowForScore(score)
   return { rank: row.rank, title: row.title, line: row.line, score, axes }
 }
-
-// ─── Aggregation ────────────────────────────────────────────────────────────
 
 export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   const sessions = all.filter(s => s.start_time && s.start_time.startsWith(String(year)))
@@ -365,7 +349,7 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
     for (const [tool, calls] of Object.entries(s.tool_counts)) bump(tools, tool, calls)
     for (const [skill, calls] of Object.entries(s.skill_counts ?? {})) bump(skills, skillName(skill), calls)
     for (const [model, usage] of Object.entries(s.model_usage ?? {})) {
-      if (model === '<synthetic>') continue
+      if (isSyntheticModel(model)) continue
       bump(modelCost, model, sessionCost({ ...(s as SessionMeta), model_usage: { [model]: usage }, reported_cost: null }))
     }
     for (const h of s.message_hours) hours[h] = (hours[h] ?? 0) + 1
@@ -408,8 +392,7 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   const days = ranked(activityByDay)
   const topSkill = ranked(skills)[0]
   const skillCalls = Array.from(skills.values()).reduce((a, b) => a + b, 0)
-  // Everything sent as prompt context: fresh input, cache writes and cache reads.
-  const context = inputTok + cacheRead + cacheWrite
+  const context = inputTok + cacheRead
   const sortedDays = Array.from(new Set(sessionDays)).sort()
 
   const stats: Stats = {
@@ -459,15 +442,10 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   return { ...stats, archetype: pickArchetype(stats), mastery: gradeMastery(stats) }
 }
 
-// ─── Copy ───────────────────────────────────────────────────────────────────
-
-/** Stable per-person variety: the same year always reads the same, two people
- *  in the same tier usually do not get the same line. */
 function seedOf(d: WrappedData): number {
   return (d.year * 31 + d.sessions * 17 + d.messages * 7 + d.tool_calls) >>> 0
 }
 
-/** `plugin:skill` reads better as just `skill` on a slide. */
 function skillName(raw: string): string {
   return raw.split(':').pop() || raw
 }
@@ -476,7 +454,6 @@ function pick(seed: number, salt: number, lines: string[]): string {
   return lines[(seed + salt * 2654435761) % lines.length >>> 0] ?? lines[0]
 }
 
-/** First tier whose floor the value reaches; tiers are listed highest first. */
 function tier<T>(value: number, tiers: Array<[number, T]>): T {
   for (const [floor, v] of tiers) if (value >= floor) return v
   return tiers[tiers.length - 1][1]
@@ -645,7 +622,7 @@ export function wrappedCopy(d: WrappedData): WrappedCopy {
 export function shareCaption(d: WrappedData): string {
   return [
     `My ${d.year} with Claude Code: rank ${d.mastery.rank} (${d.mastery.title}), ${d.archetype.name}`,
-    `${d.sessions.toLocaleString('en-US')} sessions · ${compact(d.total_tokens)} tokens · ${d.longest_streak_days}-day streak`,
+    `${d.sessions.toLocaleString('en-US')} ${pluralize(d.sessions, 'session')} · ${compact(d.total_tokens)} tokens · ${d.longest_streak_days}-day streak`,
     '',
     'Get yours, it runs locally: npx cc-tap wrapped',
   ].join('\n')

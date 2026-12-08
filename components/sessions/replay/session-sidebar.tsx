@@ -1,6 +1,6 @@
 'use client'
 
-import { formatCost, formatTokens, formatDuration, projectDisplayName } from '@/lib/decode'
+import { formatCost, formatTokens, formatDuration, projectDisplayName, pluralize } from '@/lib/decode'
 import type { ReplayData, SessionMeta } from '@/types/claude'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
@@ -61,7 +61,6 @@ export function SessionSidebar({ replay, meta }: Props) {
 
   return (
     <div className="text-sm">
-      {/* Token breakdown */}
       <section>
         <SectionTitle>
           <span className="inline-flex items-center gap-1.5">
@@ -163,7 +162,7 @@ export function SessionSidebar({ replay, meta }: Props) {
         <div className="space-y-2">
           {replay.slug && (
             <div className="flex items-start gap-2">
-              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Slug</span>
+              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Session slug</span>
               <span className="break-all text-xs text-foreground/80">{replay.slug}</span>
             </div>
           )}
@@ -190,8 +189,8 @@ export function SessionSidebar({ replay, meta }: Props) {
           </div>
           {sidechainTurns > 0 && (
             <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Subagent</span>
-              <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">{sidechainTurns} turns</span>
+              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Sub-agent</span>
+              <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">{sidechainTurns} {pluralize(sidechainTurns, 'turn')}</span>
             </div>
           )}
           {meta && (

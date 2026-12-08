@@ -2,27 +2,24 @@ import path from 'path'
 import fs from 'fs'
 import zlib from 'zlib'
 import { DatabaseSync } from 'node:sqlite'
-import { configDir } from '@/lib/config'
 import type { CaptureRow, CaptureSummary, CaptureDetail, AnthropicRequestBody } from '@/types/inspector'
+import { statePath } from '@/lib/state-dir'
 
-const ROOT = configDir()
-const DB_PATH = path.join(ROOT, 'inspector.db')
-const PAYLOADS_DIR = path.join(ROOT, 'payloads')
+const dbPath = () => statePath('inspector.db')
+const payloadsDir = () => statePath('payloads')
 
 let _db: DatabaseSync | null = null
 
 function getDb(): DatabaseSync | null {
   if (_db) return _db
-  // A readOnly open on a missing file throws, so bail early and treat the
-  // inspector as absent until the proxy has created the DB.
-  if (!fs.existsSync(DB_PATH)) return null
-  _db = new DatabaseSync(DB_PATH, { readOnly: true })
+  if (!fs.existsSync(dbPath())) return null
+  _db = new DatabaseSync(dbPath(), { readOnly: true })
   _db.exec('PRAGMA journal_mode = WAL')
   return _db
 }
 
 export function inspectorAvailable(): boolean {
-  return fs.existsSync(DB_PATH)
+  return fs.existsSync(dbPath())
 }
 
 function rowToSummary(r: CaptureRow): CaptureSummary {
@@ -79,31 +76,22 @@ export function getCapture(requestId: string): CaptureDetail | null {
   const summary = rowToSummary(row)
   let request_body: AnthropicRequestBody | null = null
   try {
-    const reqAbs = path.join(PAYLOADS_DIR, row.request_body_path)
+    const reqAbs = path.join(payloadsDir(), row.request_body_path)
     if (fs.existsSync(reqAbs)) {
       const buf = zlib.gunzipSync(fs.readFileSync(reqAbs))
       request_body = JSON.parse(buf.toString('utf8')) as AnthropicRequestBody
     }
-  } catch { /* leave null */ }
+  } catch {}
 
-  let response_body: unknown = null
   let response_text: string | null = null
   if (row.response_body_path) {
     try {
-      const resAbs = path.join(PAYLOADS_DIR, row.response_body_path)
+      const resAbs = path.join(payloadsDir(), row.response_body_path)
       if (fs.existsSync(resAbs)) {
-        const buf = zlib.gunzipSync(fs.readFileSync(resAbs))
-        response_text = buf.toString('utf8')
-        if (!summary.is_streaming) {
-          try {
-            response_body = JSON.parse(response_text)
-          } catch {
-            // keep raw text
-          }
-        }
+        response_text = zlib.gunzipSync(fs.readFileSync(resAbs)).toString('utf8')
       }
-    } catch { /* leave null */ }
+    } catch {}
   }
 
-  return { summary, request_body, response_body, response_text }
+  return { summary, request_body, response_text }
 }

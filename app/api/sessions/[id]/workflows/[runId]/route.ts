@@ -12,7 +12,6 @@ const SCRIPT_MAX = 256_000
 const JSON_MAX = 64_000
 const JOURNAL_RESULT_MAX = 8_000
 
-/** The script the tool persisted for this run, only from the session's own scripts folder */
 async function readPersistedScript(jsonlPath: string, sessionId: string, scriptPath: string | undefined): Promise<string | undefined> {
   if (!scriptPath) return undefined
   const scriptsDir = path.join(sessionDir(jsonlPath, sessionId), 'workflows', 'scripts')
@@ -21,7 +20,6 @@ async function readPersistedScript(jsonlPath: string, sessionId: string, scriptP
   try { return await readFile(resolved, 'utf-8') } catch { return undefined }
 }
 
-/** Everything the run record and the journal hold about one Workflow run: script, args, result, logs */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string; runId: string }> }
@@ -45,7 +43,7 @@ export async function GET(
   }
 
   const script = record?.script ?? await readPersistedScript(jsonlPath, id, record?.scriptPath)
-  const startMs = typeof record?.startTime === 'number' ? record.startTime : undefined
+  const startMs = typeof record?.startedOrResumedAtMs === 'number' ? record.startedOrResumedAtMs : undefined
   const detail: WorkflowRunDetail = {
     id: runId,
     has_record: !!record,
@@ -64,7 +62,7 @@ export async function GET(
     total_tokens: record?.totalTokens,
     total_tool_calls: record?.totalToolCalls,
     start: startMs !== undefined ? new Date(startMs).toISOString() : undefined,
-    end: record?.timestamp,
+    end: record?.endedAt,
     duration_ms: record?.durationMs,
     journal: journal.map(e => ({
       type: e.type,

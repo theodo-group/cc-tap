@@ -30,8 +30,6 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? FALLBACK_SITE_URL
 const OG_DESCRIPTION =
   'See what you actually did with Claude Code — usage, costs, sessions, and tools, straight from your ~/.claude/. No cloud, no telemetry. npx cc-tap'
 
-// A malformed NEXT_PUBLIC_SITE_URL would otherwise throw at module load and
-// crash the whole app; fall back to the known-good URL instead.
 function resolveMetadataBase(): URL {
   try {
     return new URL(SITE_URL)
@@ -75,7 +73,7 @@ export default function RootLayout({
             <SidebarProvider>
               <div className="flex min-h-screen">
                 <Sidebar />
-                <ClientLayout demo={!!process.env.CC_LENS_DEMO}>{children}</ClientLayout>
+                <ClientLayout demo={!!process.env.CC_LENS_DEMO} bundle={!!process.env.CC_TAP_BUNDLE}>{children}</ClientLayout>
               </div>
               <BottomNav />
               <KeyboardNavProvider />

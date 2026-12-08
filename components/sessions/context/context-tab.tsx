@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import type { AgentRun, AgentTimeline, ReplayData } from '@/types/claude'
@@ -12,9 +13,9 @@ import { FILTER_COLORS } from '@/lib/tool-filters'
 import { formatTokens } from '@/lib/decode'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ORCHESTRATOR_KEY } from '@/components/sessions/agents/agent-flame-chart'
 import { Bot, Check, ChevronDown, ExternalLink, X } from 'lucide-react'
 
-const ORCHESTRATOR = '__orchestrator'
 const ORCHESTRATOR_COLOR = 'var(--viz-sky)'
 
 const fetcher = (url: string) =>
@@ -22,22 +23,16 @@ const fetcher = (url: string) =>
 
 interface Props {
   sessionId: string
-  /** The whole session, not the windowed view: the chart does its own filtering */
   replay: ReplayData
   timeline?: AgentTimeline
   window: TimeWindow | null
   onWindowChange(w: TimeWindow | null): void
-  /** Open the orchestrator drawer at this time */
   onOpenOrchestratorAt(timeMs: number): void
-  /** Open the agent drawer at this time */
   onOpenAgentAt(agent: AgentRun, timeMs: number): void
-  /** Open the Replay at the orchestrator turn in progress at this time */
   onJumpToTime(timeMs: number): void
-  /** Open the Replay at one exact turn */
   onJumpToTurn(uuid: string): void
 }
 
-/** Mode and axis live in the URL, so a shared link opens on the same view */
 function readParam<T extends string>(search: string, key: string, allowed: readonly T[], fallback: T): T {
   const v = new URLSearchParams(search).get(key)
   return (allowed as readonly string[]).includes(v ?? '') ? (v as T) : fallback
@@ -61,29 +56,20 @@ function Toggle({ active, onClick, children }: { active: boolean; onClick(): voi
 
 export function ContextTab({ sessionId, replay, timeline, window: win, onWindowChange, onOpenOrchestratorAt, onOpenAgentAt, onJumpToTime, onJumpToTurn }: Props) {
   const { data: limitData } = useSWR<{ limits: ContextLimits; fallback: number }>('/api/context-limits', fetcher, { revalidateOnFocus: false })
-  // Stable identity, so the series memos do not rebuild on every render
   const limits = useMemo(() => limitData?.limits ?? {}, [limitData])
 
-  const [mode, setMode] = useState<ContextMode>('tokens')
-  const [xAxis, setXAxis] = useState<ContextAxis>('turn')
-  // Read the URL once after mount; the server render has no access to the query string
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    setMode(readParam(window.location.search, 'ctx', ['tokens', 'pct', 'diff'] as const, 'tokens'))
-    setXAxis(readParam(window.location.search, 'cx', ['turn', 'time'] as const, 'turn'))
-  }, [])
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const searchParams = useSearchParams()
+  const [mode, setMode] = useState<ContextMode>(() => readParam(searchParams.toString(), 'ctx', ['tokens', 'pct', 'diff'] as const, 'tokens'))
+  const [xAxis, setXAxis] = useState<ContextAxis>(() => readParam(searchParams.toString(), 'cx', ['turn', 'time'] as const, 'turn'))
   const changeMode = useCallback((m: ContextMode) => { setMode(m); writeParam('ctx', m, m === 'tokens') }, [])
   const changeAxis = useCallback((x: ContextAxis) => { setXAxis(x); writeParam('cx', x, x === 'turn') }, [])
 
-  // ─── Agent curves, fetched only once picked
   const [picked, setPicked] = useState<string[]>([])
   const agents = useMemo(
     () => (timeline?.agents ?? []).filter(a => intersectsWindow(a.start, a.end, win)),
     [timeline, win],
   )
   const agentById = useMemo(() => new Map((timeline?.agents ?? []).map(a => [a.id, a])), [timeline])
-  // Drop a pick that the window has hidden, so its curve does not linger
   const active = useMemo(() => picked.filter(id => agents.some(a => a.id === id)), [picked, agents])
 
   const key = active.length ? `agent-replays:${sessionId}:${[...active].sort().join(',')}` : null
@@ -99,15 +85,13 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
     { revalidateOnFocus: false, keepPreviousData: true },
   )
 
-  // ─── Series, filtered to the window
   const orchestratorPoints = useMemo(() => buildContextSeries(replay.turns, limits), [replay, limits])
   const marks = useMemo(() => buildContextMarks(replay.compactions, replay.turns), [replay])
-  // The band describes the whole session's threshold, so it ignores the window
   const band = useMemo(() => autocompactBand(marks, orchestratorPoints), [marks, orchestratorPoints])
 
   const series = useMemo(() => {
     const out: ContextSeries[] = [{
-      key: ORCHESTRATOR,
+      key: ORCHESTRATOR_KEY,
       label: 'Orchestrator',
       color: ORCHESTRATOR_COLOR,
       points: pointsInWindow(orchestratorPoints, win?.from, win?.to),
@@ -139,7 +123,6 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
     )
   }, [series])
 
-  /** The turn that added the most, and the one that gave the most back */
   const jumps = useMemo(() => {
     const all = series.flatMap(s => deltaPoints(s.points))
     if (all.length === 0) return null
@@ -149,7 +132,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
   }, [series])
 
   const onPointClick = useCallback((seriesKey: string, point: { time: number }) => {
-    if (seriesKey === ORCHESTRATOR) onOpenOrchestratorAt(point.time)
+    if (seriesKey === ORCHESTRATOR_KEY) onOpenOrchestratorAt(point.time)
     else {
       const a = agentById.get(seriesKey)
       if (a) onOpenAgentAt(a, point.time)
@@ -157,7 +140,6 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
   }, [agentById, onOpenAgentAt, onOpenOrchestratorAt])
 
   const togglePick = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
-  /** Controlled, so a jump can shut the list behind it */
   const [pickerOpen, setPickerOpen] = useState(false)
 
   return (
@@ -172,8 +154,8 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
           )}
           {mode === 'diff' && jumps && (
             <span className="text-muted-foreground">
-              {' '}· biggest rise +{formatTokens(jumps.up.delta)} at turn {jumps.up.turn}
-              {jumps.down.delta < 0 && <> · biggest drop −{formatTokens(-jumps.down.delta)} at turn {jumps.down.turn}</>}
+              {' '}· biggest rise +{formatTokens(jumps.up.delta)} at turn {jumps.up.assistantOrdinal}
+              {jumps.down.delta < 0 && <> · biggest drop −{formatTokens(-jumps.down.delta)} at turn {jumps.down.assistantOrdinal}</>}
             </span>
           )}
           {visibleMarks.length > 0 && <span className="text-amber-500"> · {visibleMarks.length} compaction{visibleMarks.length === 1 ? '' : 's'}</span>}
@@ -183,7 +165,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
             <Toggle active={mode === 'tokens'} onClick={() => changeMode('tokens')}>Tokens</Toggle>
-            <Toggle active={mode === 'pct'} onClick={() => changeMode('pct')}>% of max</Toggle>
+            <Toggle active={mode === 'pct'} onClick={() => changeMode('pct')}>% of limit</Toggle>
             <Toggle active={mode === 'diff'} onClick={() => changeMode('diff')}>Diff</Toggle>
           </div>
           <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
@@ -224,8 +206,6 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
                         <span className="min-w-0 flex-1 truncate">{a.description}</span>
                         <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{a.turns}t</span>
                       </button>
-                      {/* The launching turn when the log records it, else the turn that was
-                          in progress when the agent started */}
                       <button
                         type="button"
                         className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"

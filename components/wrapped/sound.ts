@@ -1,6 +1,4 @@
-/** Sound for the Wrapped story, synthesized in the browser: no audio files.
- *
- *  Browsers only let a page make sound after the viewer has clicked or pressed
+/** Browsers only let a page make sound after the viewer has clicked or pressed
  *  a key, so nothing here creates an AudioContext until `unlock()` is called
  *  from such a gesture. Every call before that is a silent no-op, and the
  *  music simply starts as soon as the unlock happens. */
@@ -15,17 +13,13 @@ export type Sfx =
 interface ToneOpts {
   type?: OscillatorType
   freq: number
-  /** Glide to this frequency over the note */
   to?: number
   dur: number
   gain: number
   delay?: number
   attack?: number
-  /** Low-pass cutoff, when the raw wave is too bright */
   cutoff?: number
-  /** Hold the level and release at the end, like a bowed or sung note, instead of dying away like a struck one */
   sustain?: boolean
-  /** Vibrato depth in semitones, eased in after the note starts */
   vibrato?: number
 }
 
@@ -37,7 +31,6 @@ interface NoiseOpts {
   freq: number
   to?: number
   q?: number
-  /** Hold the level and cut it at the end */
   sustain?: boolean
 }
 
@@ -45,46 +38,27 @@ const TAIL_MS = 3000
 
 const semitones = (base: number, n: number) => base * 2 ** (n / 12)
 
-// ─── Music ──────────────────────────────────────────────────────────────────
-//
-// Synthwave: a minor key, a saw bass pulsing in eighth notes, a gated snare on
-// two and four, sixteenth-note arpeggios, wide detuned pads, a saw lead with an
-// echo, and electronic tom fills. One score, a different arrangement for every
-// slide; the key rises twice on the way to the finale, which resolves to the
-// relative major. Patterns are sixteen steps to the bar.
-
 const BPM = 108
-const STEP = 60 / BPM / 4 // one sixteenth note
-/** C3: every scene's notes are semitones from this, plus the scene's key. */
+const STEP = 60 / BPM / 4
 const ROOT = 130.81
-/** The finale's home note (E3): the reveal's notes and chord are tuned to it. */
 const FINALE = semitones(ROOT, 4)
 
-/** Four notes, low to high. */
 type Chord = [number, number, number, number]
 const Am9: Chord = [9, 12, 16, 23], Fmaj7: Chord = [5, 9, 12, 16], Cadd9: Chord = [0, 4, 7, 14]
 const Gadd9: Chord = [7, 11, 14, 21], Dm7: Chord = [2, 5, 9, 12]
 
 const PROGRESSIONS = {
-  /** i VI III VII */
   home: [Am9, Fmaj7, Cadd9, Gadd9],
-  /** i III VII VI */
   drive: [Am9, Cadd9, Gadd9, Fmaj7],
-  /** iv VI i VII */
   dark: [Dm7, Fmaj7, Am9, Gadd9],
-  /** VI VII i i: climbs and arrives */
   lift: [Fmaj7, Gadd9, Am9, Am9],
   hold: [Am9, Am9, Am9, Am9],
-  /** I V vi IV in the relative major */
   anthem: [Cadd9, Gadd9, Am9, Fmaj7],
 }
 
-/** A lead note: step in the eight-bar phrase, semitones above C4, length in steps. */
 type Note = [number, number, number]
 const at = (offset: number, notes: Note[]): Note[] => notes.map(([s, n, d]) => [s + offset, n, d])
 
-// The leads stay on A minor pentatonic (A C D E G), which sits well over every
-// chord above, so any lead can play over any progression.
 const CALL: Note[] = [[0, 16, 3], [3, 19, 3], [6, 21, 4], [10, 19, 2], [12, 16, 4], [16, 14, 3], [19, 16, 3], [22, 19, 6], [28, 16, 2], [30, 14, 2]]
 const HOOKS = {
   bounce: [
@@ -110,19 +84,14 @@ const HOOKS = {
 }
 
 interface Scene {
-  /** Semitones above A minor */
   key: number
   prog: keyof typeof PROGRESSIONS
-  /** `r` a bass note, `R` the same an octave up, `s` a note held until the next one */
   bass: string
-  /** Chord tones 0..3, low to high. `saw` is the bright sequencer, `bell` a soft FM-like chime. */
   arp?: { steps: string; wave: 'saw' | 'bell'; octave: number; gain: number }
   pad: number
   kick?: string
   snare?: string
-  /** `x` closed, `X` accented, `o` open */
   hat?: string
-  /** Electronic toms tumbling down at the end of every fourth bar */
   fill?: boolean
   hook?: { notes: keyof typeof HOOKS; gain: number; octave?: number }
   level: number
@@ -225,7 +194,6 @@ class WrappedSound {
   private echoBus: GainNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private mutedValue: boolean | null = null
-  private lastPlayed = new Map<string, number>()
 
   private wantMusic = false
   private musicTimer: ReturnType<typeof setInterval> | null = null
@@ -256,7 +224,6 @@ class WrappedSound {
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.03)
   }
 
-  /** Call from a click or key press. Safe to call any number of times. */
   unlock(): void {
     if (typeof window === 'undefined') return
     if (!this.ctx) {
@@ -278,7 +245,6 @@ class WrappedSound {
       this.musicBus = ctx.createGain()
       this.musicBus.gain.value = 0.7 * this.duckLevel
       this.musicBus.connect(this.master)
-      // A little room around everything: decaying noise as the impulse response.
       const hall = ctx.createConvolver()
       const length = Math.floor(ctx.sampleRate * 1.9)
       const impulse = ctx.createBuffer(2, length, ctx.sampleRate)
@@ -292,7 +258,6 @@ class WrappedSound {
       this.musicBus.connect(hall)
       this.sfxBus.connect(hall)
       hall.connect(wet).connect(this.master)
-      // The hook and the bells repeat a dotted eighth later, fading.
       this.echoBus = ctx.createGain()
       this.echoBus.connect(this.musicBus)
       const echo = ctx.createDelay(1)
@@ -310,9 +275,6 @@ class WrappedSound {
     if (this.ctx.state === 'suspended' && !this.paused) void this.ctx.resume()
   }
 
-  /** The audio graph only runs while a story is open and playing. Paused, it
-   *  freezes at once. Closed, it is left running long enough for the echo and
-   *  the room to die away, then suspended so nothing processes behind the page. */
   private sync(): void {
     if (!this.ctx) return
     if (this.idleTimer) clearTimeout(this.idleTimer)
@@ -329,8 +291,6 @@ class WrappedSound {
     this.paused = paused
     this.sync()
   }
-
-  // ─── Building blocks ──────────────────────────────────────────────────────
 
   private tone(bus: GainNode, o: ToneOpts): void {
     const ctx = this.ctx
@@ -412,18 +372,10 @@ class WrappedSound {
     src.stop(at + o.dur + 0.05)
   }
 
-  // ─── One-shots ────────────────────────────────────────────────────────────
-
-  /** `n` picks the pitch for `pop` (any small integer) and `step` (the rank's index). */
   play(name: Sfx, n = 0): void {
     const ctx = this.ctx
     const bus = this.sfxBus
     if (!ctx || !bus || ctx.state !== 'running') return
-    // The same cue twice in a few milliseconds is a double-fired effect, not a choice.
-    const key = `${name}:${n}`
-    const last = this.lastPlayed.get(key) ?? -1
-    if (ctx.currentTime - last < 0.03) return
-    this.lastPlayed.set(key, ctx.currentTime)
 
     switch (name) {
       case 'whoosh':
@@ -452,7 +404,6 @@ class WrappedSound {
         this.tone(bus, { freq: 56, to: 38, dur: 0.26, gain: 0.5, delay: 0.2 })
         break
       case 'step': {
-        // One note per rank, up a pentatonic scale, so the climb is a rising line.
         const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]
         const freq = semitones(FINALE * 2, scale[Math.min(n, scale.length - 1)])
         this.tone(bus, { type: 'sawtooth', freq, dur: 0.42, gain: 0.16, cutoff: 2200 })
@@ -484,9 +435,6 @@ class WrappedSound {
     }
   }
 
-  // ─── Sustained sounds ─────────────────────────────────────────────────────
-
-  /** The hold-to-reveal charge, 0..1: a tone that climbs as the ring fills. 0 stops it. */
   riser(charge: number): void {
     const ctx = this.ctx
     const bus = this.sfxBus
@@ -515,7 +463,6 @@ class WrappedSound {
     this.riserNodes.gain.gain.setTargetAtTime(0.04 + charge * 0.14, ctx.currentTime, 0.03)
   }
 
-  /** The rocket: a rumble that opens up with `level` 0..1. `null` cuts it. */
   engine(level: number | null): void {
     const ctx = this.ctx
     const bus = this.sfxBus
@@ -552,8 +499,6 @@ class WrappedSound {
     this.engineNodes.gain.gain.setTargetAtTime(0.16 + l * 0.26, ctx.currentTime, 0.1)
   }
 
-  // ─── Music ────────────────────────────────────────────────────────────────
-
   music(on: boolean): void {
     this.wantMusic = on
     if (on) this.startMusic()
@@ -561,7 +506,6 @@ class WrappedSound {
     this.sync()
   }
 
-  /** Music level, 0..1, for the moments that need the room: 0 is silence. */
   duck(level: number, seconds = 0.4): void {
     this.duckLevel = level
     if (this.ctx && this.musicBus) this.musicBus.gain.setTargetAtTime(0.7 * level, this.ctx.currentTime, seconds / 3)
@@ -574,8 +518,6 @@ class WrappedSound {
     this.duck(1)
   }
 
-  /** Switch the arrangement: a slide id, or `anthem` for the finale. The
-   *  change lands on the next beat, under a cymbal, so it never cuts a note. */
   scene(id: string): void {
     const next = SCENES[id] ? id : 'volume'
     if (next === this.sceneId && !this.pendingScene) return
@@ -596,8 +538,6 @@ class WrappedSound {
         if (this.pendingScene && this.stepIndex % 4 === 0) {
           this.sceneId = this.pendingScene
           this.pendingScene = null
-          // A slide lasts about half the melody: one slide gets the phrase,
-          // the next its answer. The finale always starts from the top.
           this.answer = SCENES[this.sceneId].prog === 'anthem' ? false : !this.answer
           this.stepIndex = this.answer ? 64 : 0
           this.crash(delay)
@@ -676,7 +616,6 @@ class WrappedSound {
       this.noise(bus, { dur: 0.012, gain: 0.08 * v, filter: 'highpass', freq: 3000, delay })
     }
     if (scene.snare?.[s] === 'x') {
-      // Gated: a loud, wide burst that is cut off instead of fading out.
       this.noise(bus, { dur: 0.24, gain: 0.19 * v, filter: 'bandpass', freq: 1300, q: 0.5, sustain: true, delay })
       this.noise(bus, { dur: 0.1, gain: 0.14 * v, filter: 'highpass', freq: 4000, delay })
       this.tone(bus, { type: 'triangle', freq: 210, to: 150, dur: 0.12, gain: 0.3 * v, delay })

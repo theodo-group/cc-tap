@@ -1,12 +1,11 @@
-import type { TurnUsage, ModelUsage, RateRow, SessionMeta, SessionPrices, UnpricedModel } from '@/types/claude'
+import type { TurnUsage, ModelUsage, RateRow, SessionMeta, SessionPrices, FallbackPricedModel } from '@/types/claude'
 import { parseModel } from '@/lib/model-label'
+import { statePath } from '@/lib/state-dir'
 
 interface ModelPricing {
   input: number
   output: number
-  /** 5-minute cache write, 1.25× input */
   cacheWrite: number
-  /** 1-hour cache write; 2× input when an entry does not name it */
   cacheWrite1h?: number
   cacheRead: number
   fast?: number
@@ -19,39 +18,27 @@ interface ModelPricing {
 // Users can override via ~/.cc-lens/pricing.json. Source: claude.com/pricing
 // as of 2026-11.
 const DEFAULT_PRICING_PER_MTOK: Record<string, ModelPricing> = {
-  // Fable 5.2 — $8 / $40, cache reads $0.20 (0.025× input), fast mode $16 / $80
   'claude-fable-5-2':  { input: 8.00,  output: 40.00, cacheWrite: 10.00, cacheRead: 0.20, fast: 2 },
   'claude-mythos-5-2': { input: 8.00,  output: 40.00, cacheWrite: 10.00, cacheRead: 0.20, fast: 2 },
-  // Fable 5.1 — $10 / $50, cache reads cut to $0.25 (vs 10% of input elsewhere)
   'claude-fable-5-1':  { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 0.25 },
-  // Fable 5 — $10 / $50
   'claude-fable-5':    { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 1.00 },
   'claude-mythos-5-1': { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 0.25 },
   'claude-mythos-5':   { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 1.00 },
-  // Opus 5.5 — $4 / $20, cache reads $0.20 (vs 10% of input elsewhere)
   'claude-opus-5-5':   { input: 4.00, output: 20.00, cacheWrite: 5.00,  cacheRead: 0.20, fast: 2 },
-  // Opus 5 — $5 / $25
   'claude-opus-5':     { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50, fast: 2 },
-  // Opus 4.x current generation — $5 / $25
   'claude-opus-4-8':   { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50, fast: 2 },
   'claude-opus-4-7':   { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50 },
   'claude-opus-4-6':   { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50 },
   'claude-opus-4-5':   { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50 },
-  // Opus 4.1 / 4.0 — legacy $15 / $75
   'claude-opus-4-1':   { input: 15.00, output: 75.00, cacheWrite: 18.75, cacheRead: 1.50 },
   'claude-opus-4':     { input: 15.00, output: 75.00, cacheWrite: 18.75, cacheRead: 1.50 },
-  // Sonnet 5.5 — $2 / $10
   'claude-sonnet-5-5': { input: 2.00, output: 10.00, cacheWrite: 2.50,  cacheRead: 0.10 },
-  // Sonnet 5 — $2 / $10
   'claude-sonnet-5':   { input: 2.00, output: 10.00, cacheWrite: 2.50,  cacheRead: 0.20 },
-  // Sonnet 4.x — $3 / $15
   'claude-sonnet-4-6': { input: 3.00, output: 15.00, cacheWrite: 3.75,  cacheRead: 0.30 },
   'claude-sonnet-4-5': { input: 3.00, output: 15.00, cacheWrite: 3.75,  cacheRead: 0.30 },
   'claude-sonnet-4':   { input: 3.00, output: 15.00, cacheWrite: 3.75,  cacheRead: 0.30 },
   'claude-haiku-5-5':  { input: 0.10, output:  0.50, cacheWrite: 0.125, cacheRead: 0.01, longPrompt: { tokens: 100_000, multiplier: 5 } },
-  // Haiku 4.5 — $1 / $5
   'claude-haiku-4-5':  { input: 1.00, output:  5.00, cacheWrite: 1.25,  cacheRead: 0.10 },
-  // Haiku 3.5 — retired, $0.80 / $4
   'claude-haiku-3-5':  { input: 0.80, output:  4.00, cacheWrite: 1.00,  cacheRead: 0.08 },
 }
 
@@ -88,20 +75,14 @@ function isValidEntry(v: unknown): v is ModelPricing {
   )
 }
 
-// Loads ~/.cc-lens/pricing.json if present. Server-side only; cached for
-// process lifetime. Values are merged into defaults, so a user can override
-// a single model or add new ones without restating the rest.
 function loadUserOverrides(): Record<string, ModelPricing> {
   if (typeof window !== 'undefined') return {}
   try {
-    // Use eval to keep these out of any client bundle that might import this
-    // file by accident. They only run server-side.
-    const os   = eval('require')('os')   as typeof import('os')
-    const path = eval('require')('path') as typeof import('path')
-    const fs   = eval('require')('fs')   as typeof import('fs')
+    // Use eval to keep fs out of any client bundle that might import this
+    // file by accident. It only runs server-side.
+    const fs = eval('require')('fs') as typeof import('fs')
 
-    const configDir = process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens')
-    const file = path.join(configDir, 'pricing.json')
+    const file = statePath('pricing.json')
     if (!fs.existsSync(file)) return {}
 
     const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
@@ -121,9 +102,6 @@ function loadUserOverrides(): Record<string, ModelPricing> {
 }
 
 let cachedPricing: Record<string, TokenPricing> | null = null
-// Table keys, longest first, so date-suffixed IDs resolve to the most specific
-// entry (claude-opus-4-5-20251101 → claude-opus-4-5, while
-// claude-opus-4-20250514 falls through to claude-opus-4's legacy rate).
 let cachedKeysLongestFirst: string[] = []
 function getPricingTable(): Record<string, TokenPricing> {
   if (cachedPricing) return cachedPricing
@@ -135,7 +113,6 @@ function getPricingTable(): Record<string, TokenPricing> {
   return perToken
 }
 
-/** The rate table with pricing.json merged in, which only the server can read */
 export function rateTable(): RateRow[] {
   return Object.entries(getPricingTable()).map(([model, p]) => ({
     model,
@@ -147,28 +124,18 @@ export function rateTable(): RateRow[] {
   }))
 }
 
-/** Exact match, or the key followed by a real suffix segment — so
- *  claude-opus-4-5-20251101 matches claude-opus-4-5, but a hypothetical
- *  claude-opus-4-50 does not. */
 function matchesPricingKey(model: string, key: string): boolean {
   return model === key || model.startsWith(`${key}-`)
 }
 
-/** Priced when no model is known: an unrecognised id, or a session whose assistant lines carry no model */
 export const FALLBACK_MODEL = 'claude-opus-4-8'
 
-/** The pricing entry whose rates this model is charged at: its own, the
- *  longest prefix entry, or FALLBACK_MODEL when nothing matches. */
 export function pricedAs(model: string): string {
   const table = getPricingTable()
   if (table[model]) return model
   return cachedKeysLongestFirst.find(key => matchesPricingKey(model, key)) ?? FALLBACK_MODEL
 }
 
-/** True when the table has an entry for this model's own release, so its
- *  cost is not an estimate. A prefix entry only counts when it names the
- *  same release: claude-opus-4-5-20251101 is claude-opus-4-5's, while
- *  claude-opus-5-5 merely borrows claude-opus-5's rates. */
 export function hasKnownPricing(model: string): boolean {
   const table = getPricingTable()
   if (table[model]) return true
@@ -181,10 +148,15 @@ export function hasKnownPricing(model: string): boolean {
   })
 }
 
-/** The models of a usage map that hasKnownPricing rejects, with the entry each was charged at */
-export function unpricedModels(usage: Record<string, ModelUsage> | undefined): UnpricedModel[] {
+const SYNTHETIC_MODEL = '<synthetic>'
+
+export function isSyntheticModel(model: string | undefined): boolean {
+  return model === SYNTHETIC_MODEL
+}
+
+export function fallbackPricedModels(usage: Record<string, ModelUsage> | undefined): FallbackPricedModel[] {
   return Object.keys(usage ?? {})
-    .filter(model => model !== '<synthetic>' && !hasKnownPricing(model))
+    .filter(model => !isSyntheticModel(model) && !hasKnownPricing(model))
     .map(model => ({ model, priced_as: pricedAs(model) }))
 }
 
@@ -192,7 +164,6 @@ function getPricing(model: string): TokenPricing {
   return getPricingTable()[pricedAs(model)]
 }
 
-/** A cache write, its 1-hour part at the 1-hour rate and the rest at the 5-minute one */
 function cacheWriteCost(p: TokenPricing, written: number, oneHour: number): number {
   const hour = Math.min(Math.max(oneHour, 0), written)
   return (written - hour) * p.cacheWrite + hour * p.cacheWrite1h
@@ -235,6 +206,11 @@ export interface CacheEfficiencyResult {
   wouldHavePaidUSD: number
 }
 
+function uncachedBaselineUSD(p: TokenPricing, usage: ModelUsage): number {
+  const promptTokens = usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens
+  return promptTokens * p.input + usage.outputTokens * p.output
+}
+
 export function cacheEfficiency(
   model: string,
   usage: ModelUsage,
@@ -246,15 +222,7 @@ export function cacheEfficiency(
   const hitRate = totalContext > 0
     ? usage.cacheReadInputTokens / totalContext
     : 0
-  // No-cache baseline: without prompt caching, the tokens that were written to
-  // cache would simply be sent as ordinary input on each call, billed at the
-  // input rate — not the (higher) cache-write rate. Pricing them at cacheWrite
-  // here would inflate the baseline by the ~25% write premium and understate
-  // the savings figure. See issue #12.
-  const wouldHavePaidUSD =
-    (usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens) * p.input +
-    usage.outputTokens * p.output
-  return { savedUSD, hitRate, wouldHavePaidUSD }
+  return { savedUSD, hitRate, wouldHavePaidUSD: uncachedBaselineUSD(p, usage) }
 }
 
 export function estimateTotalCostFromModel(model: string, usage: ModelUsage): number {
@@ -267,13 +235,10 @@ export function estimateTotalCostFromModel(model: string, usage: ModelUsage): nu
   )
 }
 
-/** A model's cost: the costUSD its usage carries (Claude Code's figure, or the
- *  table's already applied by the ledger), else the table's estimate */
 export function usageCost(model: string, usage: ModelUsage): number {
   return usage.costUSD > 0 ? usage.costUSD : estimateTotalCostFromModel(model, usage)
 }
 
-/** Plain token totals, the SessionMeta field names */
 export interface TokenTotals {
   input_tokens: number
   output_tokens: number
@@ -281,11 +246,6 @@ export interface TokenTotals {
   cache_creation_input_tokens?: number
 }
 
-/**
- * Price per-model usage. When nothing is attributed to a model, `totals`
- * (if given) are priced at the fallback model's rate, the best guess for
- * transcripts whose assistant lines carry no model name.
- */
 export function costOfUsage(modelUsage: Record<string, ModelUsage> | undefined, totals?: TokenTotals): number {
   if (modelUsage && Object.keys(modelUsage).length > 0) {
     let total = 0
@@ -303,12 +263,10 @@ export function costOfUsage(modelUsage: Record<string, ModelUsage> | undefined, 
   })
 }
 
-/** Whole-session cost: per-model usage when known, else the totals at the fallback rate */
 export function sessionCost(s: SessionMeta): number {
   return costOfUsage(s.model_usage, s)
 }
 
-/** The part of sessionCost() spent inside sub-agent transcripts */
 export function agentsCost(s: Pick<SessionMeta, 'agent_model_usage'>): number {
   return costOfUsage(s.agent_model_usage)
 }

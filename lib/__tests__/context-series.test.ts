@@ -28,8 +28,6 @@ describe('buildContextSeries', () => {
   })
 
   it('counts what was written to the cache, not only what was read', () => {
-    // A cold cache after a /login or a resume writes the whole prompt instead
-    // of reading it. The context did not shrink, so the reading must not either.
     const cold = buildContextSeries([
       turn({ timestamp: '2026-09-10T12:02:00.000Z', model: 'claude-opus-5', usage: usage(150_000, 0) }),
       turn({ timestamp: '2026-09-10T12:02:06.000Z', model: 'claude-opus-5', usage: usage(2, 0, 146_337) }),
@@ -40,9 +38,7 @@ describe('buildContextSeries', () => {
   })
 
   it('numbers a point by its place among the assistant turns, as the Replay does', () => {
-    // turns[0] is a user turn, so the two assistant turns are #1 and #2 —
-    // not 2 and 3, which is where they sit in the full list
-    expect(buildContextSeries(turns, T).map(p => p.turn)).toEqual([1, 2])
+    expect(buildContextSeries(turns, T).map(p => p.assistantOrdinal)).toEqual([1, 2])
   })
 
   it('counts an assistant turn it does not plot, so the numbers stay in step', () => {
@@ -52,7 +48,7 @@ describe('buildContextSeries', () => {
       turn({ timestamp: '2026-09-10T10:00:10.000Z', type: 'user' }),
       turn({ timestamp: '2026-09-10T10:00:20.000Z', model: 'claude-opus-5', usage: usage(0, 20) }),
     ], T)
-    expect(withGap.map(p => p.turn)).toEqual([1, 3])
+    expect(withGap.map(p => p.assistantOrdinal)).toEqual([1, 3])
   })
 
   it('measures the percentage against the model of that turn', () => {
@@ -114,14 +110,13 @@ describe('buildContextMarks', () => {
   })
 
   it('lands between the assistant turns it sits between, not on the full-list index', () => {
-    // user, assistant, user, assistant: index 3 has one assistant turn before it
     const list: ReplayTurn[] = [
       turn({ timestamp: '2026-09-10T10:00:00.000Z', type: 'user' }),
       turn({ timestamp: '2026-09-10T10:00:01.000Z', model: 'claude-opus-5', usage: usage(0, 1) }),
       turn({ timestamp: '2026-09-10T10:00:02.000Z', type: 'user' }),
       turn({ timestamp: '2026-09-10T10:00:03.000Z', model: 'claude-opus-5', usage: usage(0, 2) }),
     ]
-    expect(buildContextMarks([compactionAt(3)], list)[0].turn).toBe(1.5)
+    expect(buildContextMarks([compactionAt(3)], list)[0].assistantOrdinal).toBe(1.5)
   })
 })
 
@@ -138,7 +133,7 @@ describe('pointsInWindow', () => {
 
   it('keeps the points inside, ends included', () => {
     const kept = pointsInWindow(points, Date.parse('2026-09-10T10:00:00.000Z'), Date.parse('2026-09-10T11:00:00.000Z'))
-    expect(kept.map(p => p.turn)).toEqual([1, 2])
+    expect(kept.map(p => p.assistantOrdinal)).toEqual([1, 2])
   })
 })
 
@@ -156,7 +151,7 @@ describe('deltaPoints', () => {
   it('leaves out the first point, which has nothing to compare against', () => {
     const d = deltaPoints(points)
     expect(d).toHaveLength(points.length - 1)
-    expect(d[0].turn).toBe(points[1].turn)
+    expect(d[0].assistantOrdinal).toBe(points[1].assistantOrdinal)
   })
 
   it('keeps the rest of the point untouched', () => {
@@ -170,8 +165,6 @@ describe('deltaPoints', () => {
 })
 
 describe('synthetic turns', () => {
-  // Claude Code writes these locally — a usage limit, a missing credit — with
-  // every count at zero. A real assistant turn always reads a system prompt.
   const turns: ReplayTurn[] = [
     turn({ timestamp: '2026-09-10T10:00:00.000Z', model: 'claude-opus-5', usage: usage(0, 150_000) }),
     turn({ timestamp: '2026-09-10T11:00:00.000Z', model: '<synthetic>', usage: usage(0, 0), text: "You've hit your session limit" }),
@@ -183,7 +176,7 @@ describe('synthetic turns', () => {
   })
 
   it('keeps the real turns numbered as the Replay numbers them', () => {
-    expect(buildContextSeries(turns, T).map(p => p.turn)).toEqual([1, 3])
+    expect(buildContextSeries(turns, T).map(p => p.assistantOrdinal)).toEqual([1, 3])
   })
 
   it('bridges the gap in a diff, so no false drop and rise appear', () => {

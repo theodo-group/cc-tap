@@ -14,8 +14,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ChevronDown, ChevronRight, Snowflake, Hash, FileText, Wrench, Brain, MessageSquare, Sparkles, Download } from 'lucide-react'
 
-// ─── download helpers ────────────────────────────────────────────────────────
-
 function downloadBlob(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime })
   const url = URL.createObjectURL(blob)
@@ -27,8 +25,6 @@ function downloadBlob(filename: string, content: string, mime: string) {
   document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
-
-// ─── token estimate (chars/4) ───────────────────────────────────────────────
 
 function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4)
@@ -60,14 +56,10 @@ function fmtTokens(n: number): string {
   return `${Math.round(n / 1000)}k`
 }
 
-// ─── cache_control helpers ───────────────────────────────────────────────────
-
 function hasCacheControl(b: unknown): boolean {
   if (!b || typeof b !== 'object') return false
   return Boolean((b as { cache_control?: unknown }).cache_control)
 }
-
-// ─── small primitives ────────────────────────────────────────────────────────
 
 function CacheBreakpoint({ label }: { label?: string }) {
   return (
@@ -124,8 +116,6 @@ function Collapsible({
   )
 }
 
-// ─── system blocks ───────────────────────────────────────────────────────────
-
 function SystemBlocks({ system }: { system: AnthropicContentBlock[] | string | undefined }) {
   if (!system) return null
   const blocks: AnthropicContentBlock[] = Array.isArray(system)
@@ -171,8 +161,6 @@ function SystemBlocks({ system }: { system: AnthropicContentBlock[] | string | u
     </Card>
   )
 }
-
-// ─── tools ───────────────────────────────────────────────────────────────────
 
 function ToolsBlock({ tools }: { tools: AnthropicTool[] | undefined }) {
   if (!tools || tools.length === 0) return null
@@ -228,8 +216,6 @@ function ToolsBlock({ tools }: { tools: AnthropicTool[] | undefined }) {
     </Card>
   )
 }
-
-// ─── message blocks ──────────────────────────────────────────────────────────
 
 function ContentBlock({ block }: { block: AnthropicContentBlock }) {
   const cached = hasCacheControl(block)
@@ -315,8 +301,6 @@ function ContentBlock({ block }: { block: AnthropicContentBlock }) {
 function MessagesBlock({ messages }: { messages: AnthropicRequestBody['messages'] }) {
   if (!messages || messages.length === 0) return null
 
-  // Find the last cache_control breakpoint position so we can highlight where
-  // the cache cuts the message history.
   let lastCacheIdx = -1
   for (let i = messages.length - 1; i >= 0; i--) {
     const c = messages[i].content
@@ -381,8 +365,6 @@ function MessagesBlock({ messages }: { messages: AnthropicRequestBody['messages'
   )
 }
 
-// ─── header strip ────────────────────────────────────────────────────────────
-
 function MetaStrip({ detail }: { detail: CaptureDetail }) {
   const s = detail.summary
   const r = detail.request_body
@@ -406,14 +388,12 @@ function MetaStrip({ detail }: { detail: CaptureDetail }) {
   }
   const onDownloadResponse = () => {
     if (!detail.response_text) return
-    // Streaming responses are raw SSE text; non-streaming are JSON. Pick filename + mime accordingly.
     if (s.is_streaming) {
       downloadBlob(`response-${idShort}.sse.txt`, detail.response_text, 'text/event-stream')
     } else {
       downloadBlob(`response-${idShort}.json`, detail.response_text, 'application/json')
     }
   }
-  // Reassembled message — offered only for streaming responses that produced one.
   const assembled = useMemo(
     () => (s.is_streaming && detail.response_text ? assembleSseMessage(detail.response_text) : null),
     [s.is_streaming, detail.response_text],
@@ -472,8 +452,6 @@ function MetaStrip({ detail }: { detail: CaptureDetail }) {
   )
 }
 
-// ─── usage card ──────────────────────────────────────────────────────────────
-
 function UsageCard({ detail }: { detail: CaptureDetail }) {
   const s = detail.summary
   if (s.input_tokens == null && s.output_tokens == null) return null
@@ -517,8 +495,6 @@ function Stat({
   )
 }
 
-// ─── response card ───────────────────────────────────────────────────────────
-
 function PreBlock({ text }: { text: string }) {
   const clipped = text.length > 200_000 ? text.slice(0, 200_000) + '\n…[truncated]' : text
   return (
@@ -528,7 +504,6 @@ function PreBlock({ text }: { text: string }) {
   )
 }
 
-/** Pretty-printed SSE: one block per event, padding trimmed, pings collapsed. */
 function RawSseView({ events }: { events: SseEvent[] }) {
   const rows: React.ReactNode[] = []
   let pingRun = 0
@@ -572,7 +547,6 @@ function ResponseCard({ detail }: { detail: CaptureDetail }) {
     () => (streaming && text ? parseSseEvents(text) : []),
     [streaming, text],
   )
-  // Non-streaming responses are already JSON; pretty-print when parseable.
   const nonStreamPretty = useMemo(() => {
     if (streaming || !text) return null
     try { return JSON.stringify(JSON.parse(text), null, 2) } catch { return null }
@@ -584,7 +558,6 @@ function ResponseCard({ detail }: { detail: CaptureDetail }) {
     if (assembled) downloadBlob(`response-${idShort}.assembled.json`, JSON.stringify(assembled, null, 2), 'application/json')
   }
 
-  // Assembled is only meaningful for streaming responses that yielded a message.
   const showToggle = streaming && assembled !== null
   const showAssembled = streaming && view === 'assembled' && assembled !== null
 
@@ -640,8 +613,6 @@ function ResponseCard({ detail }: { detail: CaptureDetail }) {
     </Card>
   )
 }
-
-// ─── public component ───────────────────────────────────────────────────────
 
 export function AnatomyView({ detail }: { detail: CaptureDetail }) {
   const r = detail.request_body

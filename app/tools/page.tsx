@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { AlertTriangle, Wrench, Server, Zap, GitBranch, Target } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -46,7 +47,6 @@ export default function ToolsPage() {
 
         {data && (
           <>
-            {/* Hero stat cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -109,7 +109,6 @@ export default function ToolsPage() {
               </Card>
             </div>
 
-            {/* Category legend */}
             <div className="flex flex-wrap gap-2">
               {Object.entries(CATEGORY_COLORS).map(([cat, color]) => (
                 <Badge key={cat} variant="outline" className="gap-1.5">
@@ -119,7 +118,6 @@ export default function ToolsPage() {
               ))}
             </div>
 
-            {/* Tool ranking */}
             <Card>
               <CardHeader>
                 <div className="flex items-start justify-between">
@@ -135,7 +133,6 @@ export default function ToolsPage() {
               </CardContent>
             </Card>
 
-            {/* Skill (slash-command) usage */}
             {data.skills.length > 0 && (
               <Card>
                 <CardHeader>
@@ -156,7 +153,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* MCP server details */}
             {data.mcp_servers.length > 0 && (
               <Card>
                 <CardHeader>
@@ -174,7 +170,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* Feature adoption */}
             <Card>
               <CardHeader>
                 <CardTitle>Feature Adoption</CardTitle>
@@ -191,13 +186,12 @@ export default function ToolsPage() {
               </CardContent>
             </Card>
 
-            {/* Error analysis */}
             {data.total_errors > 0 && (
               <Card>
                 <CardHeader>
                   <CardTitle>Tool Error Analysis</CardTitle>
                   <CardDescription>
-                    {data.total_errors} errors ·{' '}
+                    {data.total_errors} {pluralize(data.total_errors, 'error')} ·{' '}
                     {((data.total_errors / data.total_tool_calls) * 100).toFixed(1)}% error rate
                   </CardDescription>
                 </CardHeader>
@@ -221,7 +215,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* Version history */}
             {data.versions.length > 0 && (
               <Card>
                 <CardHeader>
@@ -234,7 +227,6 @@ export default function ToolsPage() {
               </Card>
             )}
 
-            {/* Git branch analytics */}
             {data.branches.length > 0 && (
               <Card>
                 <CardHeader>
@@ -257,7 +249,7 @@ export default function ToolsPage() {
                           <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
                             <div className="h-full rounded-full bg-[#34d399]/50" style={{ width: `${width}%` }} />
                           </div>
-                          <span className="text-xs text-muted-foreground tabular-nums w-24 text-right">{turns.toLocaleString()} turns</span>
+                          <span className="text-xs text-muted-foreground tabular-nums w-24 text-right">{turns.toLocaleString()} {pluralize(turns, 'turn')}</span>
                         </div>
                       )
                     })}

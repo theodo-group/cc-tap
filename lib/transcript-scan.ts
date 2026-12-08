@@ -6,9 +6,8 @@ import { LedgerBuilder, NO_MODEL, termsFlags, type TurnLedger } from '@/lib/sess
 import { ResponseTracker, oneHourWrite, responseKey, type UsageFields } from '@/lib/response-usage'
 import { resultText } from '@/lib/tool-search'
 import { parseWorkflowLaunchText } from '@/lib/workflow-runs'
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type AnyLine = Record<string, any>
+import { processCache } from '@/lib/process-cache'
+import { isToolUse, type ContentBlock, type TranscriptLine } from '@/lib/transcript-line'
 
 export interface LaunchInfo {
   timestamp: string
@@ -25,7 +24,6 @@ export interface Notification {
   timestamp: string
 }
 
-/** A Workflow tool_use, from its input */
 export interface WorkflowLaunchInfo {
   timestamp: string
   assistant_uuid: string
@@ -35,7 +33,6 @@ export interface WorkflowLaunchInfo {
   resume_from_run_id?: string
 }
 
-/** A Workflow tool_result, from its structured toolUseResult (or the text as a fallback) */
 export interface WorkflowLaunchResult {
   run_id: string
   task_id?: string
@@ -45,30 +42,22 @@ export interface WorkflowLaunchResult {
   timestamp: string
 }
 
-/** Facts collected from one transcript (orchestrator or agent) */
 export interface TranscriptScan {
   first?: string
   last?: string
   assistantCount: number
   usage: TurnUsage
   usageByModel: Record<string, TurnUsage>
-  /** Usage of messages that carry no model; the caller attributes it */
   unattributedUsage: TurnUsage
-  /** Per-turn record of the assistant messages, for range slicing */
   ledger: TurnLedger
   model?: string
-  /** Agent tool_use id -> launch info */
   launches: Map<string, LaunchInfo>
-  /** SendMessage target -> timestamps */
-  nudges: Map<string, string[]>
+  sendMessageTimesByTarget: Map<string, string[]>
   notifications: Notification[]
-  /** TaskStop task ids */
-  stops: Set<string>
+  stoppedTaskIds: Set<string>
   busy: TimeSegment[]
   prompts: PromptTick[]
-  /** Workflow tool_use id -> launch input */
   workflowLaunches: Map<string, WorkflowLaunchInfo>
-  /** Workflow tool_use id -> launch result */
   workflowResults: Map<string, WorkflowLaunchResult>
 }
 
@@ -89,7 +78,6 @@ function addUsage(acc: TurnUsage, u: Partial<TurnUsage> | undefined) {
   }
 }
 
-/** The part of an assistant message that prices it */
 const AssistantPricing = z.object({
   model: z.string().optional(),
   usage: z.object({
@@ -99,6 +87,12 @@ const AssistantPricing = z.object({
     cache_creation_input_tokens: z.number().default(0),
   }).passthrough().optional(),
 })
+
+const INLINE_SCRIPT_NAME_RE = /\bname\s*:\s*(['"`])([^'"`\n]+)\1/
+
+function inlineScriptName(script: string): string | undefined {
+  return INLINE_SCRIPT_NAME_RE.exec(script)?.[2]
+}
 
 const NOTIFICATION_RE = /<task-notification>[\s\S]*?<task-id>([^<]+)<\/task-id>[\s\S]*?<status>([^<]+)<\/status>/g
 
@@ -110,8 +104,7 @@ export function parseNotifications(text: string, timestamp: string): Notificatio
   return out
 }
 
-/** True when a user line is a message typed by a human (not a tool result, not system-injected) */
-export function isHumanPrompt(l: AnyLine): string | null {
+export function humanPromptText(l: TranscriptLine): string | null {
   if (l.type !== 'user') return null
   if (l.isMeta === true) return null
   if (l.origin?.kind === 'task-notification') return null
@@ -120,20 +113,15 @@ export function isHumanPrompt(l: AnyLine): string | null {
   let text = ''
   if (typeof content === 'string') text = content
   else if (Array.isArray(content)) {
-    if (content.some((c: AnyLine) => c.type === 'tool_result')) return null
-    text = content.filter((c: AnyLine) => c.type === 'text').map((c: AnyLine) => c.text ?? '').join('')
+    if (content.some(c => c.type === 'tool_result')) return null
+    text = content.filter(c => c.type === 'text').map(c => c.text ?? '').join('')
   }
   text = text.trim()
   if (!text || text.startsWith('<')) return null
   return text
 }
 
-/**
- * The launch result of a Workflow call. Claude Code stores it structured in the
- * line's `toolUseResult`; when that is missing the text of the result still
- * names the run and task ids.
- */
-function workflowResultOf(line: AnyLine, block: AnyLine, trustStructured: boolean, knownLaunch: boolean, ts: string): WorkflowLaunchResult | undefined {
+function workflowResultOf(line: TranscriptLine, block: ContentBlock, trustStructured: boolean, knownLaunch: boolean, ts: string): WorkflowLaunchResult | undefined {
   const tur = line.toolUseResult
   if (trustStructured && tur && typeof tur === 'object' && tur.taskType === 'local_workflow' && typeof tur.runId === 'string') {
     return {
@@ -150,7 +138,7 @@ function workflowResultOf(line: AnyLine, block: AnyLine, trustStructured: boolea
   return run_id ? { run_id, task_id, timestamp: ts } : undefined
 }
 
-export function scanTranscript(lines: AnyLine[]): TranscriptScan {
+export function scanTranscript(lines: TranscriptLine[]): TranscriptScan {
   const scan: TranscriptScan = {
     assistantCount: 0,
     usage: emptyUsage(),
@@ -158,16 +146,15 @@ export function scanTranscript(lines: AnyLine[]): TranscriptScan {
     unattributedUsage: emptyUsage(),
     ledger: new LedgerBuilder().build(),
     launches: new Map(),
-    nudges: new Map(),
+    sendMessageTimesByTarget: new Map(),
     notifications: [],
-    stops: new Set(),
+    stoppedTaskIds: new Set(),
     busy: [],
     prompts: [],
     workflowLaunches: new Map(),
     workflowResults: new Map(),
   }
   const ledger = new LedgerBuilder()
-  // One response, one usage: its lines repeat it (lib/response-usage.ts).
   const responses = new ResponseTracker()
   const turnOf = new Map<string, number>()
 
@@ -188,14 +175,14 @@ export function scanTranscript(lines: AnyLine[]): TranscriptScan {
       const content = l.message?.content
       const text = typeof content === 'string'
         ? content
-        : Array.isArray(content) ? content.map((c: AnyLine) => c.text ?? '').join('\n') : ''
+        : Array.isArray(content) ? content.map(c => c.text ?? '').join('\n') : ''
       if (text.includes('<task-notification>') && ts) {
         scan.notifications.push(...parseNotifications(text, ts))
       }
-      const human = isHumanPrompt(l)
+      const human = humanPromptText(l)
       if (human && ts) scan.prompts.push({ timestamp: ts, text: human.slice(0, 160) })
       if (Array.isArray(content)) {
-        const results = content.filter((c: AnyLine) => c?.type === 'tool_result' && typeof c.tool_use_id === 'string')
+        const results = content.filter((c): c is ContentBlock & { tool_use_id: string } => c?.type === 'tool_result' && typeof c.tool_use_id === 'string')
         for (const c of results) {
           const known = scan.workflowLaunches.has(c.tool_use_id)
           const found = workflowResultOf(l, c, results.length === 1 || known, known, ts ?? '')
@@ -210,7 +197,6 @@ export function scanTranscript(lines: AnyLine[]): TranscriptScan {
       const priced = AssistantPricing.safeParse(msg)
       const { isNew, delta } = responses.add(l, priced.success ? (priced.data.usage as UsageFields | undefined) : undefined)
       if (isNew) scan.assistantCount++
-      // What this line adds: the whole usage for a new response, its growth otherwise.
       const added = {
         input_tokens: delta.input_tokens ?? 0,
         output_tokens: delta.output_tokens ?? 0,
@@ -230,7 +216,7 @@ export function scanTranscript(lines: AnyLine[]): TranscriptScan {
       const content = Array.isArray(msg.content) ? msg.content : []
       let toolCalls = 0
       for (const c of content) {
-        if (c.type !== 'tool_use') continue
+        if (!isToolUse(c)) continue
         toolCalls++
         const input = c.input ?? {}
         if (c.name === 'Agent' || c.name === 'Task') {
@@ -243,14 +229,13 @@ export function scanTranscript(lines: AnyLine[]): TranscriptScan {
             prompt: input.prompt,
           })
         } else if (c.name === 'SendMessage' && typeof input.to === 'string' && ts) {
-          const list = scan.nudges.get(input.to) ?? []
+          const list = scan.sendMessageTimesByTarget.get(input.to) ?? []
           list.push(ts)
-          scan.nudges.set(input.to, list)
+          scan.sendMessageTimesByTarget.set(input.to, list)
         } else if (c.name === 'TaskStop' && typeof input.task_id === 'string') {
-          scan.stops.add(input.task_id)
+          scan.stoppedTaskIds.add(input.task_id)
         } else if (c.name === 'Workflow') {
-          // An inline script names itself in its meta block
-          const metaName = typeof input.script === 'string' ? /\bname\s*:\s*(['"`])([^'"`\n]+)\1/.exec(input.script)?.[2] : undefined
+          const metaName = typeof input.script === 'string' ? inlineScriptName(input.script) : undefined
           scan.workflowLaunches.set(c.id, {
             timestamp: ts ?? '',
             assistant_uuid: l.uuid ?? '',
@@ -282,22 +267,17 @@ export function scanTranscript(lines: AnyLine[]): TranscriptScan {
   return scan
 }
 
-export async function readLines(filePath: string): Promise<AnyLine[]> {
-  const lines: AnyLine[] = []
+export async function readLines(filePath: string): Promise<TranscriptLine[]> {
+  const lines: TranscriptLine[] = []
   await readJSONLLines(filePath, l => lines.push(l))
   return lines
 }
 
-/**
- * Scans keyed by file identity. A finished transcript never changes, and a
- * session can hold hundreds of them, so repeated requests only pay a stat.
- * The scan holds no line, only the facts, so the cache stays small.
- */
-const scanCache = new Map<string, { mtimeMs: number; size: number; mtime: string; scan: TranscriptScan }>()
+const scanCache = processCache<string, { mtimeMs: number; size: number; mtime: string; scan: TranscriptScan }>('transcript-scan')
 
 export async function scanFile(filePath: string): Promise<{ scan: TranscriptScan; mtime?: string }> {
   let st: { mtimeMs: number; size: number; mtime: Date } | undefined
-  try { st = await stat(filePath) } catch { /* unreadable: scan without caching */ }
+  try { st = await stat(filePath) } catch {}
   if (!st) return { scan: scanTranscript(await readLines(filePath)) }
   const hit = scanCache.get(filePath)
   if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return { scan: hit.scan, mtime: hit.mtime }
@@ -307,7 +287,6 @@ export async function scanFile(filePath: string): Promise<{ scan: TranscriptScan
   return { scan, mtime: entry.mtime }
 }
 
-/** Drop cached scans whose file is no longer wanted (deleted session, pruned agent) */
 export function pruneScanCache(keep: (filePath: string) => boolean): void {
   for (const key of scanCache.keys()) {
     if (!keep(key)) scanCache.delete(key)

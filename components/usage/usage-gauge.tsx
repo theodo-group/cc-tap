@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { formatCost, formatTokens } from '@/lib/decode'
+import { formatCost, formatTokens, pluralize } from '@/lib/decode'
 
 export interface GaugeWindow {
   costUSD: number
@@ -20,7 +20,6 @@ function thresholdColor(fraction: number) {
   return { stroke: '#34d399', text: 'text-emerald-500', glow: 'rgba(52,211,153,0.30)' }
 }
 
-/** Ticking "Xh Ym Zs" until `resetMs`; returns null when there's no fixed reset. */
 function useCountdown(resetMs: number | null): string | null {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -47,9 +46,7 @@ export function UsageGauge({
 }: {
   title: string
   window: GaugeWindow
-  /** Shown under the gauge when there's no fixed reset (rolling 7-day). */
   rollingLabel?: string
-  /** Hide the built-in title when the parent card already shows one. */
   showTitle?: boolean
 }) {
   const open = w.startMs !== null
@@ -97,7 +94,6 @@ export function UsageGauge({
         </div>
       </div>
 
-      {/* Reset countdown */}
       <div className="text-center">
         {open && countdown !== null ? (
           <p className="text-sm">
@@ -111,13 +107,12 @@ export function UsageGauge({
         )}
       </div>
 
-      {/* Detail line */}
       <div className="flex w-full items-center justify-center gap-2.5 border-t border-border pt-3 text-xs text-muted-foreground tabular-nums">
         <span><span className="font-medium text-foreground">{formatCost(w.costUSD)}</span> / {formatCost(w.capUSD)}</span>
         <span className="text-border">·</span>
         <span>{formatTokens(w.totalTokens)} tok</span>
         <span className="text-border">·</span>
-        <span>{w.turnCount} turns</span>
+        <span>{w.turnCount} {pluralize(w.turnCount, 'turn')}</span>
       </div>
     </div>
   )

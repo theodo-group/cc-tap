@@ -17,17 +17,13 @@ interface Props {
   sessionId: string
   agentId: string
   color?: string
-  /** A click on the curve reports the moment, so the drawer can scroll its transcript there */
   onPointClick?(timeMs: number): void
 }
 
-/** The context curve of one sub-agent, inside its drawer. Closed until asked for,
- *  so a drawer never pays for a chart the reader did not open. */
 export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)', onPointClick }: Props) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<ContextMode>('tokens')
 
-  // The same key the transcript uses, so SWR serves it from cache
   const { data, isLoading } = useSWR<ReplayData>(open ? `/api/sessions/${sessionId}/agents/${agentId}` : null, fetcher, { revalidateOnFocus: false })
   const { data: limitData } = useSWR<{ limits: ContextLimits }>(open ? '/api/context-limits' : null, fetcher, { revalidateOnFocus: false })
 
@@ -49,7 +45,7 @@ export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)'
         {open && (
           <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
             <Button variant={mode === 'tokens' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('tokens')}>Tokens</Button>
-            <Button variant={mode === 'pct' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('pct')}>% of max</Button>
+            <Button variant={mode === 'pct' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('pct')}>% of limit</Button>
             <Button variant={mode === 'diff' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('diff')}>Diff</Button>
           </div>
         )}

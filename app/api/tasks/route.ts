@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import path from 'path'
 import {
   readTaskSessions,
+  type TaskSession,
   listProjectSlugs,
   listProjectJSONLFiles,
 } from '@/lib/claude-reader'
@@ -9,11 +10,20 @@ import { slugToPath } from '@/lib/decode'
 
 export const dynamic = 'force-dynamic'
 
+type ClientTaskSession = Pick<TaskSession, 'sessionId' | 'tasks' | 'mtime'> & { project: string | null }
+
+function toClientTaskSession(session: TaskSession, projectSlug: string | undefined): ClientTaskSession {
+  return {
+    sessionId: session.sessionId,
+    tasks: session.tasks,
+    mtime: session.mtime,
+    project: projectSlug ? slugToPath(projectSlug) : null,
+  }
+}
+
 export async function GET() {
   const [sessions, slugs] = await Promise.all([readTaskSessions(), listProjectSlugs()])
 
-  // Session ids match JSONL basenames under ~/.claude/projects/<slug>/, so a
-  // directory listing is enough to attribute each task session to a project.
   const projectBySession = new Map<string, string>()
   await Promise.all(
     slugs.map(async (slug) => {
@@ -23,15 +33,6 @@ export async function GET() {
   )
 
   return NextResponse.json({
-    sessions: sessions.map((s) => {
-      const slug = projectBySession.get(s.sessionId)
-      // Allowlist fields so server filesystem paths never reach the client
-      return {
-        sessionId: s.sessionId,
-        tasks: s.tasks,
-        mtime: s.mtime,
-        project: slug ? slugToPath(slug) : null,
-      }
-    }),
+    sessions: sessions.map((s) => toClientTaskSession(s, projectBySession.get(s.sessionId))),
   })
 }

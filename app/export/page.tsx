@@ -211,7 +211,7 @@ export default function ExportPage() {
     <div className="flex flex-col min-h-screen">
       <TopBar
         title="Export & import"
-        subtitle="Download a portable backup of ~/.claude/ analytics or merge data from another machine"
+        subtitle="Download a portable backup of ~/.claude/ analytics or preview an import from another machine"
       />
 
       <div className="t-stagger-group p-6 space-y-6 flex-1">
@@ -223,7 +223,6 @@ export default function ExportPage() {
           </Alert>
         )}
 
-        {/* Summary — fills the page so it never feels empty */}
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">What will be exported</h2>
@@ -299,7 +298,6 @@ export default function ExportPage() {
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-stretch">
-          {/* Export */}
           <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
@@ -393,7 +391,6 @@ export default function ExportPage() {
             </CardContent>
           </Card>
 
-          {/* Import */}
           <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
@@ -401,10 +398,10 @@ export default function ExportPage() {
                   <Upload className="size-5" />
                 </div>
                 <div className="space-y-1">
-                  <CardTitle>Import / merge</CardTitle>
+                  <CardTitle>Import preview</CardTitle>
                   <CardDescription>
-                    Drop a file from another machine. Merge is <strong className="text-foreground/90">additive only</strong>
-                    — existing sessions are never overwritten.
+                    Drop an export from another machine to see which of its sessions are new.{' '}
+                    <strong className="text-foreground/90">Nothing is written</strong> to ~/.claude/.
                   </CardDescription>
                 </div>
               </div>
@@ -459,7 +456,7 @@ export default function ExportPage() {
                 <div className="rounded-lg border bg-muted/30 p-4 space-y-3 text-sm">
                   <p className="font-semibold text-foreground flex items-center gap-2">
                     <FileJson2 className="size-4 opacity-70" />
-                    Merge preview
+                    Import preview
                   </p>
                   <dl className="grid gap-2 text-muted-foreground">
                     <div className="flex justify-between gap-4">
@@ -486,14 +483,14 @@ export default function ExportPage() {
 
                   {importDiff.new_sessions === 0 ? (
                     <p className="text-xs text-muted-foreground pt-1 border-t border-border/60">
-                      Everything in this file is already in your index. Nothing to merge.
+                      Everything in this file is already in your index. Nothing new to import.
                     </p>
                   ) : (
                     <div className="space-y-2 pt-1 border-t border-border/60">
                       <Alert className="border-amber-500/40 bg-amber-500/5">
                         <AlertTriangle className="h-4 w-4 text-amber-600" />
                         <AlertDescription className="text-xs text-amber-800 dark:text-amber-200/90">
-                          Writing merged data to ~/.claude/ is not implemented in this build — this is a preview only.
+                          Writing imported sessions to ~/.claude/ is not implemented in this build — this is a preview only.
                         </AlertDescription>
                       </Alert>
                       <div className="max-h-36 overflow-auto rounded-md border border-border/60 bg-background/50 space-y-1 p-2 font-mono text-[11px] text-muted-foreground">
@@ -517,7 +514,6 @@ export default function ExportPage() {
           </Card>
         </div>
 
-        {/* Team export */}
         <Card className="shadow-sm border-border/80">
           <CardHeader>
             <div className="flex items-start gap-3">

@@ -19,7 +19,6 @@ function filterSessionsByDateRange(
   })
 }
 
-/** Preview counts for the export UI (optional date filter via query params). */
 export async function GET(req: Request) {
   const url = new URL(req.url)
   const from = url.searchParams.get('from') || undefined
@@ -54,7 +53,6 @@ export async function POST(req: Request) {
 
   const filteredSessions = filterSessionsByDateRange(sessions, dateRange)
 
-  // facets stays in the payload (empty) so older importers keep working
   const payload: ExportPayload = {
     exportedAt: new Date().toISOString(),
     version: '1.0.0',

@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Search, AlertTriangle, ArrowUpDown } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -37,7 +38,6 @@ export default function ProjectsPage() {
     range_days: number
     trends: ProjectTrend[]
   }>(
-    // Trends walks every session server-side; only fetch/poll while the tab is open
     activeTab === 'trends' ? `/api/projects/trends?range=${trendRange}` : null,
     fetcher,
     { refreshInterval: 5_000 }
@@ -65,7 +65,7 @@ export default function ProjectsPage() {
     <div className="flex flex-col min-h-screen">
       <TopBar
         title="Projects"
-        subtitle={data ? `${data.projects.length} projects` : 'Loading…'}
+        subtitle={data ? `${data.projects.length} ${pluralize(data.projects.length, 'project')}` : 'Loading…'}
       />
       <div className="t-stagger-group p-6 space-y-4">
 
@@ -98,7 +98,6 @@ export default function ProjectsPage() {
           </div>
 
           <TabsContent value="grid" className="space-y-4">
-            {/* Search + sort toolbar */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               <div className="relative flex-1 w-full sm:max-w-xs">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

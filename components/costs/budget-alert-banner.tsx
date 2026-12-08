@@ -11,10 +11,6 @@ import { TrendingUp, Wallet } from 'lucide-react'
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
-/**
- * Quiet by default: renders nothing unless the month is pacing over budget
- * or a recent day spiked well above the trailing median.
- */
 export function BudgetAlertBanner() {
   const { data } = useSWR<InsightsResponse>('/api/insights?days=30', fetcher, { refreshInterval: 60_000 })
   if (!data) return null
@@ -39,7 +35,7 @@ export function BudgetAlertBanner() {
       {anomaly && (
         <Alert className="border-amber-500/40">
           <TrendingUp className="h-4 w-4" />
-          <AlertTitle>Spend spike on {anomaly.date}</AlertTitle>
+          <AlertTitle>Spend anomaly on {anomaly.date}</AlertTitle>
           <AlertDescription className="text-xs">
             {formatCost(anomaly.cost)} in one day, against a {formatCost(anomaly.baseline)} trailing daily median.{' '}
             <Link href="/insights" className="underline underline-offset-2">See insights</Link>

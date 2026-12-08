@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { LedgerBuilder, NO_MODEL, TERM_FAST, TERM_US, ledgerCost, ledgerMetrics, metricTokens, sessionMetrics, sliceSession, summarizeRange, termsFlags, type LedgeredSession } from '@/lib/session-ledger'
+import { LedgerBuilder, NO_MODEL, TERM_FAST, TERM_US, ledgerCost, ledgerMetrics, metricTokens, sessionMetrics, sliceSession, summarizeWindow, termsFlags, type LedgeredSession } from '@/lib/session-ledger'
 import { FALLBACK_MODEL, estimateTotalCostFromModel } from '@/lib/pricing'
 import type { SessionMeta, SessionSlice } from '@/types/claude'
 
@@ -22,8 +22,6 @@ function meta(start: number, end: number, extra: Partial<SessionMeta> = {}): Ses
   }
 }
 
-/** A session with one user message and one assistant turn every 10 minutes
- *  from start to end, each turn 100 in / 10 out / 1000 cache read, 2 tools. */
 function regular(start: number, end: number, agentTurnsAt: number[] = []): LedgeredSession {
   const b = new LedgerBuilder()
   for (let t = start; t <= end; t += 10 * MIN) {
@@ -55,7 +53,7 @@ describe('sliceSession', () => {
     const s: LedgeredSession = { session: meta(T0 - 1, T0 + 3600_000 + 1), ledger: b.build() }
     const slice = sliceSession(s, { from: T0, to: T0 + 3600_000 })!
     expect(slice.input_tokens).toBe(110)
-    expect(slice.assistant_message_count).toBe(2)
+    expect(slice.orchestrator_assistant_message_count).toBe(2)
     expect(slice.user_message_count).toBe(1)
   })
 
@@ -74,14 +72,14 @@ describe('sliceSession', () => {
   })
 
   it('sums only the turns inside the window and prices them per model', () => {
-    const s = regular(T0, T0 + 60 * MIN) // 7 turns: 0,10,...,60
-    const slice = sliceSession(s, { from: T0 + 25 * MIN, to: T0 + 45 * MIN })! // turns at 30, 40
+    const s = regular(T0, T0 + 60 * MIN)
+    const slice = sliceSession(s, { from: T0 + 25 * MIN, to: T0 + 45 * MIN })!
     expect(slice.input_tokens).toBe(200)
     expect(slice.output_tokens).toBe(20)
     expect(slice.cache_read_input_tokens).toBe(2000)
-    expect(slice.tool_calls).toBe(4)
+    expect(slice.orchestrator_tool_calls).toBe(4)
     expect(slice.user_message_count).toBe(2)
-    expect(slice.assistant_message_count).toBe(2)
+    expect(slice.orchestrator_assistant_message_count).toBe(2)
     expect(slice.model_usage[MODEL].inputTokens).toBe(200)
     expect(slice.estimated_cost).toBeCloseTo(estimateTotalCostFromModel(MODEL, slice.model_usage[MODEL]), 10)
     expect(slice.agents_tokens).toBe(0)
@@ -93,9 +91,8 @@ describe('sliceSession', () => {
     expect(slice.input_tokens).toBe(200 + 100)
     expect(slice.cache_creation_input_tokens).toBe(1000)
     expect(slice.agents_tokens).toBe(2 * (50 + 5 + 500))
-    expect(slice.assistant_message_count).toBe(2)
-    expect(slice.tool_calls).toBe(4)
-    // model-less agent turns were attributed to the resolved model
+    expect(slice.orchestrator_assistant_message_count).toBe(2)
+    expect(slice.orchestrator_tool_calls).toBe(4)
     expect(slice.model_usage['claude-haiku-4-5'].inputTokens).toBe(100)
     expect(slice.agents_cost).toBeCloseTo(estimateTotalCostFromModel('claude-haiku-4-5', slice.model_usage['claude-haiku-4-5']), 10)
     expect(slice.estimated_cost).toBeGreaterThan(slice.agents_cost)
@@ -151,8 +148,8 @@ describe('ledgerMetrics', () => {
       ...s.session,
       input_tokens: m.input_tokens, output_tokens: m.output_tokens,
       cache_read_input_tokens: m.cache_read_input_tokens, cache_creation_input_tokens: m.cache_creation_input_tokens,
-      user_message_count: m.user_message_count, assistant_message_count: m.assistant_message_count,
-      tool_counts: { Bash: m.tool_calls },
+      user_message_count: m.user_message_count, assistant_message_count: m.orchestrator_assistant_message_count,
+      tool_counts: { Bash: m.orchestrator_tool_calls },
       model_usage: m.model_usage, agent_model_usage: m.agent_model_usage,
       estimated_cost: m.estimated_cost,
     }
@@ -166,8 +163,8 @@ describe('LedgerBuilder', () => {
     const a = regular(T0, T0 + 10 * MIN).ledger
     const b = LedgerBuilder.from(a)
     b.addTurn({ ts: T0 + 20 * MIN, model: MODEL, input: 1, output: 0, cacheRead: 0, cacheWrite: 0, toolCalls: 0 })
-    expect(b.build().ts.length).toBe(a.ts.length + 1)
-    expect(b.build().userTs.length).toBe(a.userTs.length)
+    expect(b.build().timeMs.length).toBe(a.timeMs.length + 1)
+    expect(b.build().userTimeMs.length).toBe(a.userTimeMs.length)
   })
 
   it('from() can rename models while copying', () => {
@@ -185,7 +182,7 @@ function slice(extra: Partial<SessionSlice>): SessionSlice {
   return {
     from: T0, to: T0 + 60 * MIN, partial: false,
     input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
-    user_message_count: 0, assistant_message_count: 0, tool_calls: 0, duration_minutes: 0,
+    user_message_count: 0, orchestrator_assistant_message_count: 0, orchestrator_tool_calls: 0, duration_minutes: 0,
     agents_tokens: 0, agents_cost: 0, model_usage: {}, estimated_cost: 0,
     ...extra,
   }
@@ -197,11 +194,11 @@ describe('metricTokens', () => {
   })
 })
 
-describe('summarizeRange', () => {
+describe('summarizeWindow', () => {
   const w = { from: T0, to: T0 + 60 * MIN }
 
   it('reports an empty window as zero sessions, tokens and cost', () => {
-    expect(summarizeRange(w, [])).toEqual({ from: w.from, to: w.to, sessions: 0, tokens: 0, cost: 0 })
+    expect(summarizeWindow(w, [])).toEqual({ from: w.from, to: w.to, sessions: 0, tokens: 0, cost: 0 })
   })
 
   it('counts slices and adds up their tokens and cost', () => {
@@ -209,12 +206,12 @@ describe('summarizeRange', () => {
       slice({ input_tokens: 100, output_tokens: 10, estimated_cost: 0.5 }),
       slice({ cache_read_input_tokens: 1000, cache_creation_input_tokens: 50, estimated_cost: 0.25 }),
     ]
-    expect(summarizeRange(w, slices)).toEqual({ from: w.from, to: w.to, sessions: 2, tokens: 1160, cost: 0.75 })
+    expect(summarizeWindow(w, slices)).toEqual({ from: w.from, to: w.to, sessions: 2, tokens: 1160, cost: 0.75 })
   })
 
   it('matches sliceSession output for a real ledger', () => {
     const s = sliceSession(regular(T0, T0 + 60 * MIN), w)!
-    const summary = summarizeRange(w, [s])
+    const summary = summarizeWindow(w, [s])
     expect(summary.sessions).toBe(1)
     expect(summary.tokens).toBe(metricTokens(s))
     expect(summary.cost).toBe(s.estimated_cost)

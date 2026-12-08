@@ -9,21 +9,22 @@ import {
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
+  type BarShapeProps,
+  type YAxisTickContentProps,
 } from 'recharts'
 import type { AgentRun, AgentOutcome, AgentTimeline, ContextEvent, ContextEventType, WorkflowAgentState, WorkflowRun } from '@/types/claude'
 import { buildCompressedScale, clockTicks, formatClock, formatDayClock, type CompressedScale } from '@/lib/time-scale'
 import { intersectsWindow, normalizeWindow, timelineIntervals, type TimeWindow } from '@/lib/time-window'
-import { formatCost, formatDurationMs, formatTokens } from '@/lib/decode'
-import { WORKFLOW_STATE_LABEL, groupByRun, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
+import { formatCost, formatDurationMs, formatTokens, pluralize } from '@/lib/decode'
+import { WORKFLOW_STATE_LABEL, attemptLabel, groupByRun, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
 
 export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
   completed: '#5fb89a',
   failed:    '#e0824b',
-  killed:    '#e0824b',
+  killed:    'var(--viz-outcome-killed)',
   running:   '#6b8be6',
   unknown:   '#8a93a3',
 }
-/** Workflow agent states map onto the outcome palette */
 export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
   done:    OUTCOME_COLORS.completed,
   cached:  OUTCOME_COLORS.completed,
@@ -34,10 +35,10 @@ export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
 }
 export const BUSY_COLOR = '#6b8be6'
 export const TICK_COLOR = '#e0824b'
-/** SendMessage calls received by an agent from its launcher */
-export const NUDGE_COLOR = '#a78bfa'
+export const CONTINUATION_COLOR = '#a78bfa'
 export const BASE_COLOR = 'var(--muted)'
 export const WINDOW_COLOR = 'var(--primary)'
+export const ORCHESTRATOR_KEY = '__orchestrator'
 
 export const CONTEXT_EVENT_STYLE: Record<ContextEventType, { color: string; glyph: string; label: string }> = {
   compact: { color: '#f59e0b', glyph: '⚡', label: 'Compaction' },
@@ -46,33 +47,30 @@ export const CONTEXT_EVENT_STYLE: Record<ContextEventType, { color: string; glyp
 }
 
 const ROW_HEIGHT = 32
-/** Matches the min-w-[720px] wrapper in the Agents tab */
 const MIN_WIDTH = 720
 export const GAP_THRESHOLD_MS = 30 * 60_000
 const LABEL_WIDTH = 300
+const LABEL_PAD = 8
+const INDENT = 16
 const DURATION_WIDTH = 72
-/** extra right-column width per filter layer, for the counts */
 const COUNT_WIDTH = 40
 const MARGIN = { top: 4, right: 8, bottom: 4, left: 8 }
-/** Horizontal extent of the plot area inside the wrapper, derived from the fixed axis widths */
+const X_AXIS_HEIGHT = 32
+const chartHeight = (rowCount: number) => rowCount * ROW_HEIGHT + X_AXIS_HEIGHT + MARGIN.top + MARGIN.bottom
 const PLOT_LEFT = MARGIN.left + LABEL_WIDTH
 const plotRight = (layerCount: number) => MARGIN.right + DURATION_WIDTH + Math.min(layerCount, 4) * COUNT_WIDTH
 const DRAG_MIN_PX = 5
 
-/** One search filter drawn as thin vertical bars on the rows */
 export interface MarkLayer {
   key: string
   color: string
-  /** match [start, end] times (ms) per agent id; '__orchestrator' for the orchestrator */
   byAgent: Map<string, Array<[number, number]>>
 }
 
 export interface RowMarks {
   color: string
-  /** compressed x [start, end] of every drawn match, own and rolled-up */
   xs: Array<[number, number]>
   own: number
-  /** matches of hidden (collapsed) descendants, rolled into this row */
   rolled: number
 }
 
@@ -85,19 +83,14 @@ export interface ChartRow {
   workflow?: WorkflowRun
   expandable: boolean
   expanded: boolean
-  /** compressed x range of the bar */
   range: [number, number]
-  /** compressed x pairs drawn on top of the base bar: busy turns on the orchestrator, phases on a workflow run */
   segments: Array<[number, number]>
-  /** compressed x of tick marks (prompts on the orchestrator, nudges on agents, failed agent starts on a workflow run) */
   ticks: number[]
   color: string
   durationLabel: string
   startMs: number
   endMs: number
-  /** outside the selected window */
   dim: boolean
-  /** one entry per filter layer */
   marks: RowMarks[]
 }
 
@@ -105,13 +98,10 @@ interface Props {
   timeline: AgentTimeline
   expanded: Set<string>
   window: TimeWindow | null
-  /** Show only the selected window, on a linear scale */
   zoom: boolean
   layers: MarkLayer[]
   onToggle(agentId: string): void
-  /** `atMs` is the time under the pointer when the bar was clicked; absent for a click on the label */
   onSelect(agent: AgentRun, atMs?: number): void
-  /** Click on the orchestrator bar, with the time under the pointer */
   onOrchestratorClick?(atMs: number): void
   onSelectWorkflow?(run: WorkflowRun): void
   onWindowChange(w: TimeWindow | null): void
@@ -128,7 +118,6 @@ export function buildRows(
   layers: MarkLayer[] = [],
 ): ChartRow[] {
   const rows: ChartRow[] = []
-  // In zoom mode every bar is clipped to the window and rows outside it are dropped
   const clip = zoom && win ? win : null
   const lo = clip ? clip.from : -Infinity
   const hi = clip ? clip.to : Infinity
@@ -149,7 +138,6 @@ export function buildRows(
   const runById = new Map(runs.map(w => [w.id, w]))
   const runAgents = groupByRun(timeline.agents)
 
-  /** Marks of one row: its own matches, plus those of collapsed descendants */
   const marksFor = (agentKey: string, rolledIds: string[]): RowMarks[] =>
     layers.map(layer => {
       const own = (layer.byAgent.get(agentKey) ?? []).filter(([a]) => inside(a))
@@ -163,7 +151,7 @@ export function buildRows(
     })
 
   rows.push({
-    key: '__orchestrator',
+    key: ORCHESTRATOR_KEY,
     label: 'Orchestrator',
     depth: 0,
     kind: 'orchestrator',
@@ -180,7 +168,7 @@ export function buildRows(
     startMs: start,
     endMs: end,
     dim: false,
-    marks: marksFor('__orchestrator', []),
+    marks: marksFor(ORCHESTRATOR_KEY, []),
   })
 
   const push = (a: AgentRun, depth: number) => {
@@ -190,7 +178,7 @@ export function buildRows(
     const kids = children.get(a.id) ?? []
     rows.push({
       key: a.id,
-      label: workflowAgentLabel(a.workflow_id ? runById.get(a.workflow_id) : undefined, a),
+      label: workflowAgentLabel(a.workflow ? runById.get(a.workflow.id) : undefined, a),
       depth,
       kind: 'agent',
       agent: a,
@@ -198,7 +186,7 @@ export function buildRows(
       expanded: expanded.has(a.id),
       range: [scale.toX(s), scale.toX(e)],
       segments: [],
-      ticks: a.nudges.map(n => ms(n)).filter(inside).map(t => scale.toX(t)),
+      ticks: a.continued_at.map(n => ms(n)).filter(inside).map(t => scale.toX(t)),
       color: OUTCOME_COLORS[a.outcome],
       durationLabel: formatDurationMs(a.duration_ms),
       startMs: s0,
@@ -209,7 +197,6 @@ export function buildRows(
     if (expanded.has(a.id)) for (const k of kids) push(k, depth + 1)
   }
 
-  // A workflow run is a group bar over its agents; its phases are the segments
   const pushRun = (w: WorkflowRun) => {
     const s0 = ms(w.start), e0 = ms(w.end)
     if (clip && !intersectsWindow(s0, e0, clip)) return
@@ -240,9 +227,8 @@ export function buildRows(
     if (open) for (const k of kids) push(k, 2)
   }
 
-  // Top level: runs and plain agents interleaved by start; an agent of an unknown run stays a plain row
   const top: Array<{ start: string; agent?: AgentRun; run?: WorkflowRun }> = [
-    ...timeline.agents.filter(a => !a.parent_id && !(a.workflow_id && runById.has(a.workflow_id))).map(a => ({ start: a.start, agent: a })),
+    ...timeline.agents.filter(a => !a.parent_id && !(a.workflow && runById.has(a.workflow.id))).map(a => ({ start: a.start, agent: a })),
     ...runs.map(w => ({ start: w.start, run: w })),
   ].sort((a, b) => a.start.localeCompare(b.start))
   for (const t of top) {
@@ -252,19 +238,14 @@ export function buildRows(
   return rows
 }
 
-// ─── Custom pieces ───────────────────────────────────────────────────────────
-
 interface ShapeCallbacks {
   onHover(row: ChartRow | null): void
-  /** `px` is the click position inside the chart wrapper, `rect` the wrapper's box */
   onRowClick(row: ChartRow, px: number, rect: DOMRect): void
-  /** the orchestrator only opens when the page can jump to a time */
   orchestratorClickable: boolean
 }
 
 function makeRowShape(cb: ShapeCallbacks) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function RowShape(props: any) {
+  return function RowShape(props: BarShapeProps) {
     const { x, y, width, height, payload, background } = props as {
       x: number; y: number; width: number; height: number; payload: ChartRow
       background?: { x: number; y: number; width: number; height: number }
@@ -278,13 +259,11 @@ function makeRowShape(cb: ShapeCallbacks) {
     const w = Math.max(width, 3)
     const toPx = (v: number) => x + (v - x0) * px
     const opacity = payload.dim ? 0.25 : 1
-    const tickColor = payload.kind === 'agent' ? NUDGE_COLOR : TICK_COLOR
+    const tickColor = payload.kind === 'agent' ? CONTINUATION_COLOR : TICK_COLOR
     const running = payload.kind === 'workflow' ? payload.workflow?.status === 'running' : payload.agent?.outcome === 'running'
     const isGroup = payload.kind !== 'agent'
-    const blocked = payload.agent?.workflow_state === 'blocked'
+    const blocked = payload.agent?.workflow?.state === 'blocked'
 
-    // The band owns hover and click for the whole row, so the tooltip can never
-    // point at a different row than the one under the cursor.
     const band = background ?? { x, y, width, height }
     const enter = () => cb.onHover(payload)
 
@@ -295,12 +274,10 @@ function makeRowShape(cb: ShapeCallbacks) {
           x={band.x} y={band.y} width={band.width} height={band.height} fill="transparent"
           onMouseEnter={enter} onMouseLeave={() => cb.onHover(null)}
           onClick={e => {
-            // Locate the click on the time axis from the chart wrapper's box
             const rect = (e.currentTarget as Element).closest('[data-flame-chart]')?.getBoundingClientRect()
             if (rect) cb.onRowClick(payload, e.clientX - rect.left, rect)
           }}
         />
-        {/* A run bar is a faint base under its phase segments; with no phase to show it stands on its own */}
         {isGroup && (
           <rect
             x={x} y={barY} width={w} height={barH} rx={2} pointerEvents="none"
@@ -326,7 +303,6 @@ function makeRowShape(cb: ShapeCallbacks) {
         ))}
         {payload.marks.map((m, li) =>
           m.xs.map(([a, b], i) => {
-            // The bar spans the call to its result; a call with no result stays 1px
             const wpx = Math.max(1, (b - a) * px)
             return <rect key={`m${li}-${i}`} x={toPx(a) - (wpx <= 1 ? 0.5 : 0)} y={y + 1} width={wpx} height={height - 2} fill={m.color} opacity={0.55} pointerEvents="none" />
           }),
@@ -336,10 +312,8 @@ function makeRowShape(cb: ShapeCallbacks) {
   }
 }
 
-/** Right column: duration, then one colored count per filter layer */
 function makeRightTick(rowsByKey: Map<string, ChartRow>) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function RightTick(props: any) {
+  return function RightTick(props: YAxisTickContentProps) {
     const { x, y, payload } = props as { x: number; y: number; payload: { value: string } }
     const row = rowsByKey.get(payload.value)
     if (!row) return null
@@ -362,60 +336,73 @@ function makeRightTick(rowsByKey: Map<string, ChartRow>) {
 }
 
 function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) => void, onSelect: (a: AgentRun) => void, onSelectWorkflow?: (w: WorkflowRun) => void) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return function RowTick(props: any) {
+  return function RowTick(props: YAxisTickContentProps) {
     const { x, y, payload } = props as { x: number; y: number; payload: { value: string } }
     const row = rowsByKey.get(payload.value)
     if (!row) return null
     const isOrch = row.kind === 'orchestrator'
     const isRun = row.kind === 'workflow'
-    const failed = row.agent?.outcome === 'failed' || row.agent?.outcome === 'killed'
-      || row.workflow?.status === 'failed' || row.workflow?.status === 'killed'
-    const indent = Math.max(0, row.depth - 1) * 14
+    const nested = row.depth > 1
+    const outcome = row.agent?.outcome ?? row.workflow?.status
+    const stopped = outcome === 'failed' || outcome === 'killed'
+    const level = Math.max(0, row.depth - 1)
+    const left = x - LABEL_WIDTH + LABEL_PAD
+    const slot = left + level * INDENT
+    const textX = slot + INDENT
     const count = row.workflow?.agent_count ?? row.agent?.children_count ?? 0
     const failures = row.workflow ? row.workflow.error_count : 0
     const label = row.expandable
       ? `${row.label} · ${count}${!row.expanded && failures > 0 ? ` · ${failures} failed` : ''}`
       : row.label
-    const maxChars = Math.max(10, Math.floor((LABEL_WIDTH - 28 - indent) / 7.2))
+    const maxChars = Math.max(10, Math.floor((x - 6 - textX) / 7.2))
     const shown = label.length > maxChars ? label.slice(0, maxChars - 1) + '…' : label
-    // The label opens the agent or the run; only the chevron expands or collapses the children
     const open = () => {
       if (row.agent) onSelect(row.agent)
       else if (row.workflow) onSelectWorkflow?.(row.workflow)
     }
-    const toggle = (e: React.MouseEvent) => { e.stopPropagation(); onToggle(row.key) }
+    const toggle = (e: React.SyntheticEvent) => { e.stopPropagation(); onToggle(row.key) }
+    const onToggleKey = (e: React.KeyboardEvent) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      e.preventDefault()
+      toggle(e)
+    }
+    const toggleLabel = `${row.expanded ? 'Collapse' : 'Expand'} ${isRun ? 'workflow agents' : 'sub-agents'} of ${row.label}`
+    const cx = slot + INDENT / 2
     return (
       <g onClick={open} style={{ cursor: row.kind === 'agent' || (isRun && onSelectWorkflow) ? 'pointer' : 'default' }} opacity={row.dim ? 0.4 : 1}>
-        <title>{label}</title>
+        <title>{stopped ? `${label} · ${outcome}` : label}</title>
+        {Array.from({ length: level }, (_, k) => (
+          <line
+            key={k} x1={left + k * INDENT + INDENT / 2} x2={left + k * INDENT + INDENT / 2} y1={y - ROW_HEIGHT / 2} y2={y + ROW_HEIGHT / 2}
+            stroke="var(--muted-foreground)" strokeOpacity={0.35} pointerEvents="none"
+          />
+        ))}
         {row.expandable && (
-          <g onClick={toggle} style={{ cursor: 'pointer' }}>
-            <title>{row.expanded ? (isRun ? 'Collapse workflow agents' : 'Collapse sub-agents') : (isRun ? 'Expand workflow agents' : 'Expand sub-agents')}</title>
-            <rect x={x - 22 - measure(shown)} y={y - 10} width={20} height={20} fill="transparent" />
-            <text x={x - 6 - measure(shown)} y={y} dy={4} textAnchor="end" fontSize={11} fill="var(--muted-foreground)">
-              {row.expanded ? '▾' : '▸'}
-            </text>
+          <g
+            role="button" tabIndex={0} aria-label={toggleLabel} aria-expanded={row.expanded} data-toggle={row.key}
+            className="group" onClick={toggle} onKeyDown={onToggleKey} style={{ cursor: 'pointer' }}
+          >
+            <title>{toggleLabel}</title>
+            <rect x={slot} y={y - INDENT / 2 - 2} width={INDENT} height={INDENT + 4} rx={3} strokeWidth={1.5} className="fill-transparent group-hover:fill-accent group-focus-visible:stroke-ring" />
+            <path
+              d={row.expanded ? 'M -3.5 -1.5 L 0 2 L 3.5 -1.5' : 'M -1.5 -3.5 L 2 0 L -1.5 3.5'} transform={`translate(${cx} ${y})`}
+              fill="none" stroke="var(--foreground)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"
+            />
           </g>
         )}
         <text
-          x={x - 6}
+          x={textX}
           y={y}
           dy={4}
-          textAnchor="end"
           fontSize={isOrch ? 13 : 12}
-          fontWeight={isOrch || isRun || failed ? 600 : 400}
-          fill={isOrch ? 'var(--foreground)' : failed ? TICK_COLOR : row.depth > 1 ? 'var(--muted-foreground)' : 'var(--foreground)'}
+          fontWeight={isOrch || isRun || (stopped && !nested) ? 600 : 400}
+          fill={stopped ? OUTCOME_COLORS[outcome] : nested ? 'var(--muted-foreground)' : 'var(--foreground)'}
         >
           {shown}
         </text>
       </g>
     )
   }
-}
-
-/** Rough text width for the chevron offset */
-function measure(text: string): number {
-  return text.length * 7.2
 }
 
 function formatClockSeconds(time: number): string {
@@ -425,7 +412,6 @@ function formatClockSeconds(time: number): string {
 
 const snippet = (text: string | undefined, len = 120) => (text ? (text.length > len ? text.slice(0, len - 1) + '…' : text) : undefined)
 
-/** Positioned in the viewport, so a short chart or a scrolling container never clips it */
 function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number; top: number; cursorTime: number | null }) {
   const a = row.agent
   const w = row.workflow
@@ -446,33 +432,34 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           <span style={{ color: row.color }}>{a.outcome}</span>
           <span>{a.agent_type}{a.model ? ` · ${a.model}` : ''}</span>
           <span>{a.turns} turns</span>
-          {a.nudges.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.nudges.length} message{a.nudges.length > 1 ? 's' : ''} from launcher</span>}
+          {a.continued_at.length > 0 && <span style={{ color: CONTINUATION_COLOR }}>{a.continued_at.length} continuation{a.continued_at.length > 1 ? 's' : ''}</span>}
           {a.children_count > 0 && <span>{a.children_count} sub-agents</span>}
-          {a.workflow_phase && <span>P{a.workflow_phase_index ?? '?'} {a.workflow_phase}</span>}
-          {a.workflow_state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow_state] }}>{WORKFLOW_STATE_LABEL[a.workflow_state]}</span>}
-          {(a.workflow_attempt ?? 1) > 1 && <span>attempt {a.workflow_attempt}</span>}
-          {a.workflow_tool_calls != null && <span>{a.workflow_tool_calls} tool calls</span>}
+          {a.workflow?.phase && <span>P{a.workflow?.phase_number ?? '?'} {a.workflow?.phase}</span>}
+          {a.workflow?.state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow?.state] }}>{WORKFLOW_STATE_LABEL[a.workflow?.state]}</span>}
+          {attemptLabel(a.workflow?.attempt, a.workflow?.attempt_reason) && <span>{attemptLabel(a.workflow?.attempt, a.workflow?.attempt_reason)}</span>}
+          {a.workflow?.tool_calls != null && <span>{a.workflow?.tool_calls} tool calls</span>}
           {a.has_transcript === false && <span className="italic">No transcript (never started)</span>}
         </div>
       )}
-      {a?.workflow_error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(a.workflow_error)}</div>}
+      {a?.workflow?.error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(a.workflow?.error)}</div>}
       {w && (
         <div className="mt-1 flex flex-wrap gap-x-3 text-muted-foreground">
           <span style={{ color: row.color }}>{w.status}</span>
           {w.attempts > 1 && <span>{w.attempts} attempts</span>}
           {!w.has_record && <span className="italic">record pending</span>}
-          <span>{w.agent_count} agents</span>
+          <span>{w.agent_count} {pluralize(w.agent_count, 'agent')}</span>
           {w.done_count > 0 && <span style={{ color: OUTCOME_COLORS.completed }}>{w.done_count} done</span>}
           {w.error_count - w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}>{w.error_count - w.blocked_count} failed</span>}
           {w.blocked_count > 0 && <span style={{ color: OUTCOME_COLORS.failed }}>{w.blocked_count} blocked</span>}
           {w.running_count > 0 && <span style={{ color: OUTCOME_COLORS.running }}>{w.running_count} running</span>}
+          {w.queued_count > 0 && <span style={{ color: WORKFLOW_STATE_COLORS.queued }}>{w.queued_count} queued</span>}
           {w.total_tool_calls != null && <span>{w.total_tool_calls} tool calls</span>}
           {w.total_tokens != null && <span>{formatTokens(w.total_tokens)} tokens</span>}
           <span>{formatCost(w.estimated_cost)}</span>
         </div>
       )}
       {w && w.phases.length > 0 && (
-        <div className="mt-1 text-muted-foreground">{snippet(w.phases.map(p => `P${p.index} ${p.title}`).join(' · '), 160)}</div>
+        <div className="mt-1 text-muted-foreground">{snippet(w.phases.map(p => `P${p.number} ${p.title}`).join(' · '), 160)}</div>
       )}
       {w?.error && <div className="mt-1" style={{ color: OUTCOME_COLORS.failed }}>{snippet(w.error)}</div>}
       {!a && !w && (
@@ -494,35 +481,29 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
 
 export function describeContextEvent(e: ContextEvent): string {
   if (e.type === 'compact') {
-    const parts: string[] = e.trigger ? [e.trigger] : []
+    const parts: string[] = [e.trigger]
     if (e.pre_tokens != null && e.post_tokens != null) parts.push(`${formatTokens(e.pre_tokens)} → ${formatTokens(e.post_tokens)} tokens`)
     if (e.duration_ms != null) parts.push(formatDurationMs(e.duration_ms))
     return parts.filter(Boolean).join(' · ')
   }
-  if (e.type === 'rewind') return `${e.discarded_turns ?? 0} turn${e.discarded_turns === 1 ? '' : 's'} discarded`
+  if (e.type === 'rewind') return `${e.discarded_turns} turn${e.discarded_turns === 1 ? '' : 's'} discarded`
   return 'conversation cleared'
 }
-
-// ─── Chart ───────────────────────────────────────────────────────────────────
 
 export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers, onToggle, onSelect, onOrchestratorClick, onSelectWorkflow, onWindowChange }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const [hoverRow, setHoverRow] = useState<ChartRow | null>(null)
   const [pointer, setPointer] = useState<{ left: number; top: number } | null>(null)
-  /** Vertical cursor: pixel x inside the wrapper and the time it points at */
   const [cursor, setCursor] = useState<{ px: number; time: number } | null>(null)
   const [drag, setDrag] = useState<{ start: number; current: number } | null>(null)
   const suppressClick = useRef(false)
 
   const zoomed = zoom && !!win
   const scale = useMemo(() => {
-    // Zoomed: a plain linear scale over the window
     if (zoomed && win) return buildCompressedScale([{ start: win.from, end: win.to }], GAP_THRESHOLD_MS, 0)
     const intervals = timelineIntervals(timeline)
-    // First pass to count the breaks, then size them so that all breaks
-    // together take at most ~15% of the active width.
     const probe = buildCompressedScale(intervals, GAP_THRESHOLD_MS, 0)
-    const active = probe.total
+    const active = probe.compressedWidth
     const n = Math.max(1, probe.breaks.length)
     const gapWidth = Math.max(30_000, Math.min(active * 0.04, (active * 0.15) / n))
     return buildCompressedScale(intervals, GAP_THRESHOLD_MS, gapWidth)
@@ -538,7 +519,6 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   const rowsByKey = useMemo(() => new Map(rows.map(r => [r.key, r])), [rows])
   const ticks = useMemo(() => clockTicks(scale, 8), [scale])
   const tickLabel = useMemo(() => {
-    // The first tick of each activity block carries the date, the rest only the clock
     const seen = new Set<number>()
     return new Map(ticks.map(t => {
       const block = scale.blocks.findIndex(b => t.time >= b.start && t.time <= b.end)
@@ -551,14 +531,12 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   const RowTick = useMemo(() => makeRowTick(rowsByKey, onToggle, onSelect, onSelectWorkflow), [rowsByKey, onToggle, onSelect, onSelectWorkflow])
   const RightTick = useMemo(() => makeRightTick(rowsByKey), [rowsByKey])
 
-  // ─── Pixel → time, shared by the drag selection and the click-to-open
   const pxToTime = useCallback((px: number, rect: DOMRect) => {
     const plotWidth = rect.width - PLOT_LEFT - PLOT_RIGHT
     const frac = Math.min(1, Math.max(0, (px - PLOT_LEFT) / plotWidth))
-    return scale.toTime(frac * scale.total)
+    return scale.toTime(frac * scale.compressedWidth)
   }, [scale, PLOT_RIGHT])
 
-  // A click on a bar opens the row at the time under the pointer
   const onRowClick = useCallback((row: ChartRow, px: number, rect: DOMRect) => {
     const at = pxToTime(px, rect)
     if (row.agent) onSelect(row.agent, at)
@@ -571,13 +549,9 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
     onRowClick,
   }), [onRowClick, onOrchestratorClick])
 
-  // ─── Drag to select a time window
-
-  // The hover card and the cursor follow the pointer; the wrapper's own handler knows its rect
   const onMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const px = e.clientX - rect.left
-    // Viewport coordinates for the fixed hover card, kept inside the window
     setPointer({
       left: Math.max(8, Math.min(e.clientX + 14, window.innerWidth - 286)),
       top: e.clientY + 14 > window.innerHeight - 140 ? e.clientY - 14 - 120 : e.clientY + 14,
@@ -613,7 +587,6 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
         }
       }
       setDrag(null)
-      // Let the click that follows mouseup be swallowed, then re-enable
       setTimeout(() => { suppressClick.current = false }, 0)
     }
     window.addEventListener('mousemove', move)
@@ -621,8 +594,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
     return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
   }, [drag, onWindowChange, pxToTime, PLOT_RIGHT])
 
-  const height = rows.length * ROW_HEIGHT + 40
-  // After a drag, swallow the click that follows mouseup so rows do not open
+  const height = chartHeight(rows.length)
   const onClickCapture = (e: React.MouseEvent) => {
     if (suppressClick.current) { e.stopPropagation(); e.preventDefault() }
   }
@@ -632,7 +604,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
       ref={wrapperRef}
       data-flame-chart
       className="relative w-full select-none [&_.recharts-wrapper]:outline-none [&_.recharts-wrapper_*]:outline-none"
-      style={{ height }}
+      style={{ height, minWidth: MIN_WIDTH }}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onClickCapture={onClickCapture}
@@ -666,25 +638,22 @@ interface ChartBodyProps {
   tickLabel: Map<number, string>
   win: TimeWindow | null
   events: ContextEvent[]
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  RowTick: (props: any) => React.ReactElement | null
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  RowShape: (props: any) => React.ReactElement | null
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  RightTick: (props: any) => React.ReactElement | null
+  RowTick: (props: YAxisTickContentProps) => React.ReactElement | null
+  RowShape: (props: BarShapeProps) => React.ReactElement | null
+  RightTick: (props: YAxisTickContentProps) => React.ReactElement | null
 }
 
-/** Memoized so that pointer tracking in the parent does not re-render Recharts */
 const ChartBody = memo(function ChartBody({ rows, scale, ticks, tickLabel, win, events, RowTick, RightTick, RowShape, rightWidth }: ChartBodyProps) {
   // The wrapper's height is known and its width is at least the min width, so the first
   // render has a real size instead of Recharts' -1×-1 placeholder (which logs a warning)
   return (
-      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: MIN_WIDTH, height: rows.length * ROW_HEIGHT + 40 }}>
+      <ResponsiveContainer width="100%" height={chartHeight(rows.length)} initialDimension={{ width: MIN_WIDTH, height: chartHeight(rows.length) }}>
         {/* accessibilityLayer off: no focus outline or keyboard tooltip on click, hover is handled by the rows */}
         <ComposedChart layout="vertical" data={rows} margin={MARGIN} barCategoryGap={0} accessibilityLayer={false}>
           <XAxis
             type="number"
-            domain={[0, scale.total]}
+            height={X_AXIS_HEIGHT}
+            domain={[0, scale.compressedWidth]}
             ticks={ticks.map(t => t.x)}
             tickFormatter={(v: number) => tickLabel.get(v) ?? ''}
             tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}

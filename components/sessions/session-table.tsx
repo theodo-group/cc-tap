@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { SessionBadges } from './session-badges'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatCost, formatDuration, formatDateTime, formatTokens, projectDisplayName } from '@/lib/decode'
+import { formatCost, formatDuration, formatDateTime, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
-import type { SessionMetrics, SessionWithFacet, SessionsRangeSummary } from '@/types/claude'
+import type { SessionMetrics, SessionWithFacet, SessionsWindowSummary } from '@/types/claude'
 
 const PAGE_SIZE = 25
 
@@ -16,18 +16,13 @@ type SortDir = 'asc' | 'desc'
 
 interface Props {
   sessions: SessionWithFacet[]
-  /** Set when the list was fetched for a time range; rows then carry a `slice` */
-  range?: SessionsRangeSummary
+  windowSummary?: SessionsWindowSummary
 }
 
-/** The numbers a row displays and sorts on. When the list is restricted to a
- *  time range they come from the slice, and `whole` keeps the full-session
- *  values for the hover. */
 interface RowMetrics {
   shown: SessionMetrics
   whole?: SessionMetrics
   agentCount: number
-  /** false when Claude Code reported the session's cost, true when the rate table priced it */
   estimated: boolean
 }
 
@@ -58,7 +53,7 @@ function SortHeader({
   )
 }
 
-export function SessionTable({ sessions, range }: Props) {
+export function SessionTable({ sessions, windowSummary }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('start_time')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [page, setPage] = useState(1)
@@ -87,7 +82,6 @@ export function SessionTable({ sessions, range }: Props) {
     return s
   }, [sessions, filterCompacted, filterAgent, filterMcp, search])
 
-  // Sorting and cells read the same numbers, sliced to the range when one is set
   const metrics = useMemo(() => {
     const m = new Map<string, RowMetrics>()
     for (const s of sessions) m.set(s.session_id, rowMetrics(s))
@@ -101,7 +95,7 @@ export function SessionTable({ sessions, range }: Props) {
         case 'start_time': return new Date(s.start_time).getTime()
         case 'duration_minutes': return m.shown.duration_minutes
         case 'total_messages': return messages(m.shown)
-        case 'tool_calls': return m.shown.tool_calls
+        case 'tool_calls': return m.shown.orchestrator_tool_calls
         case 'total_tokens': return metricTokens(m.shown)
         case 'estimated_cost': return m.shown.estimated_cost
       }
@@ -115,7 +109,6 @@ export function SessionTable({ sessions, range }: Props) {
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE)
   const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  // j/k keyboard navigation for rows
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       const el = document.activeElement
@@ -156,7 +149,6 @@ export function SessionTable({ sessions, range }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
         <input
           type="text"
@@ -193,20 +185,19 @@ export function SessionTable({ sessions, range }: Props) {
           🔌 mcp
         </label>
         <span className="ml-auto text-[13px] text-muted-foreground">
-          {range ? (
+          {windowSummary ? (
             <>
-              <span className="text-foreground">{range.sessions}</span> sessions ·{' '}
-              <span className="text-foreground">{formatTokens(range.tokens)}</span> tokens ·{' '}
-              <span className="text-primary font-mono">{formatCost(range.cost)}</span> in this range
-              {filtered.length !== range.sessions && <> · {filtered.length} shown</>}
+              <span className="text-foreground">{windowSummary.sessions}</span> {pluralize(windowSummary.sessions, 'session')} ·{' '}
+              <span className="text-foreground">{formatTokens(windowSummary.tokens)}</span> tokens ·{' '}
+              <span className="text-primary font-mono">{formatCost(windowSummary.cost)}</span> in this time window
+              {filtered.length !== windowSummary.sessions && <> · {filtered.length} shown</>}
             </>
           ) : (
-            <>{filtered.length} sessions</>
+            <>{filtered.length} {pluralize(filtered.length, 'session')}</>
           )}
         </span>
       </div>
 
-      {/* Table; one tooltip provider for every cost cell rather than one per row */}
       <TooltipProvider delayDuration={100}>
       <div className="border border-border rounded overflow-hidden">
         <div className="overflow-x-auto">
@@ -254,7 +245,7 @@ export function SessionTable({ sessions, range }: Props) {
                             <span className="ml-1.5 px-1 rounded text-[10px] uppercase tracking-wider bg-amber-500/15 text-amber-500 cursor-help">partial</span>
                           </TooltipTrigger>
                           <TooltipContent side="right" className="text-xs">
-                            Session extends outside the range; metrics count only the turns inside it
+                            Session extends outside the time window; metrics count only the turns inside it
                           </TooltipContent>
                         </Tooltip>
                       )}
@@ -280,7 +271,7 @@ export function SessionTable({ sessions, range }: Props) {
                       <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
                     </td>
                     <td className="px-3 py-2 text-right text-muted-foreground">
-                      <SlicedValue value={m.shown.tool_calls.toLocaleString()} whole={m.whole && m.whole.tool_calls.toLocaleString()} />
+                      <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-muted-foreground">
                       <TokensCell metrics={m} />
@@ -314,11 +305,10 @@ export function SessionTable({ sessions, range }: Props) {
       </div>
       </TooltipProvider>
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-[13px]">
           <span className="text-muted-foreground">
-            Page {page} of {totalPages} · {sorted.length} sessions
+            Page {page} of {totalPages} · {sorted.length} {pluralize(sorted.length, 'session')}
           </span>
           <div className="flex gap-1">
             <button
@@ -359,7 +349,6 @@ export function SessionTable({ sessions, range }: Props) {
 
 const HINT = 'cursor-help underline decoration-dotted decoration-primary/40 underline-offset-2'
 
-/** A range-sliced number; when a whole-session value differs, hover shows it */
 function SlicedValue({ value, whole }: { value: string; whole?: string }) {
   if (whole === undefined || whole === value) return <>{value}</>
   return (
@@ -371,14 +360,13 @@ function SlicedValue({ value, whole }: { value: string; whole?: string }) {
 }
 
 function messages(m: SessionMetrics): number {
-  return m.user_message_count + m.assistant_message_count
+  return m.user_message_count + m.orchestrator_assistant_message_count
 }
 
 function tokenBreakdown(m: SessionMetrics): string {
   return `in ${formatTokens(m.input_tokens)} · out ${formatTokens(m.output_tokens)} · cache read ${formatTokens(m.cache_read_input_tokens)} · cache write ${formatTokens(m.cache_creation_input_tokens)}`
 }
 
-/** Total tokens of the row (input + output + cache read + cache write) */
 function TokensCell({ metrics: m }: { metrics: RowMetrics }) {
   const tokens = metricTokens(m.shown)
   const wholeTokens = m.whole && metricTokens(m.whole)
@@ -395,7 +383,6 @@ function TokensCell({ metrics: m }: { metrics: RowMetrics }) {
   )
 }
 
-/** Session total, `~` when the rate table priced it; hover shows the orchestrator / agents split */
 function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
   const total = m.shown.estimated_cost
   const agents = m.shown.agents_cost
@@ -403,13 +390,13 @@ function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
   const wholeDiffers = m.whole !== undefined && m.whole.estimated_cost !== total
   const shown = `${m.estimated ? '~' : ''}${formatCost(total)}`
   if (agentCount === 0 && !wholeDiffers && !m.estimated) return <>{shown}</>
-  const main = Math.max(0, total - agents)
+  const orchestrator = Math.max(0, total - agents)
   return (
     <Tooltip>
       <TooltipTrigger asChild><span className={HINT}>{shown}</span></TooltipTrigger>
       <TooltipContent side="left" className="font-mono text-xs">
         {m.estimated && <div className={agentCount > 0 || wholeDiffers ? 'mb-1' : ''}>estimate: Claude Code reported no cost for the whole session</div>}
-        {agentCount > 0 && <div>main {formatCost(main)} · agents {formatCost(agents)} · {agentCount} agent{agentCount === 1 ? '' : 's'}</div>}
+        {agentCount > 0 && <div>orchestrator {formatCost(orchestrator)} · agents {formatCost(agents)} · {agentCount} agent{agentCount === 1 ? '' : 's'}</div>}
         {wholeDiffers && <div className={agentCount > 0 ? 'mt-1 text-muted-foreground' : ''}>whole session {formatCost(m.whole!.estimated_cost)}</div>}
       </TooltipContent>
     </Tooltip>

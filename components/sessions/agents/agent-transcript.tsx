@@ -16,27 +16,20 @@ import { DRAWER_HIGHLIGHTS } from '@/lib/replay-highlight'
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
-/** How long the flash waits for the virtual list to mount the turn it wants */
 const MOUNT_DEADLINE_MS = 2000
 
 interface Props {
   sessionId: string
-  /** Sub-agent to show; absent shows the orchestrator log itself */
   agentId?: string
-  /** Once loaded, scroll to the turn in progress at this time and flash it */
   scrollToMs?: number
 }
 
-/** The conversation of one sub-agent, or of the orchestrator, rendered with the
- *  Replay turn cards and searched with the Replay find bar */
 export function AgentTranscript({ sessionId, agentId, scrollToMs }: Props) {
-  // The orchestrator url is the one the page already holds, so SWR serves it from cache
   const url = agentId ? `/api/sessions/${sessionId}/agents/${agentId}` : `/api/sessions/${sessionId}/replay`
   const { data, error, isLoading } = useSWR<ReplayData>(url, fetcher, {
     revalidateOnFocus: false,
   })
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
-  // The drawer panel is what scrolls here, not the window
   const scroller = useMemo(() => root?.closest<HTMLElement>('[data-slot="sheet-content"]') ?? null, [root])
 
   const toolResults = useMemo(() => {
@@ -47,10 +40,8 @@ export function AgentTranscript({ sessionId, agentId, scrollToMs }: Props) {
     return map
   }, [data])
 
-  const search = useReplaySearch(data?.turns, toolResults, { names: DRAWER_HIGHLIGHTS, root })
+  const search = useReplaySearch(data?.turns, { names: DRAWER_HIGHLIGHTS, root })
 
-  // The turn in progress at the clicked time: the list scrolls to it, and it
-  // flashes once the card is mounted.
   const target = useMemo(() => {
     if (scrollToMs === undefined || !data) return null
     const t = turnAtTime(data.turns, scrollToMs)
@@ -115,9 +106,9 @@ export function AgentTranscript({ sessionId, agentId, scrollToMs }: Props) {
         current={search.current}
         focus={
           search.current
-            ? { index: search.current.index, token: search.current.index }
+            ? { index: search.current.index, nonce: search.current.index }
             : target
-              ? { index: target.index, token: target.index }
+              ? { index: target.index, nonce: target.index }
               : null
         }
         onRenderedChange={search.onRenderedChange}

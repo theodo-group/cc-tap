@@ -2,10 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
-import { configDir } from '@/lib/config'
+import { stateDir, statePath } from '@/lib/state-dir'
 
-const ROOT = configDir()
-const PID_FILE = path.join(ROOT, 'proxy.json')
+const pidFile = () => statePath('proxy.json')
 
 export interface ProxyState {
   pid: number
@@ -19,8 +18,6 @@ export interface ProxyStatus {
   port?: number
   startedAt?: number
 }
-
-// ─── port discovery ──────────────────────────────────────────────────────────
 
 export function findFreePort(start = 8089): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -39,24 +36,22 @@ export function findFreePort(start = 8089): Promise<number> {
   })
 }
 
-// ─── PID file ────────────────────────────────────────────────────────────────
-
 function readState(): ProxyState | null {
   try {
-    if (!fs.existsSync(PID_FILE)) return null
-    return JSON.parse(fs.readFileSync(PID_FILE, 'utf8')) as ProxyState
+    if (!fs.existsSync(pidFile())) return null
+    return JSON.parse(fs.readFileSync(pidFile(), 'utf8')) as ProxyState
   } catch {
     return null
   }
 }
 
 function writeState(s: ProxyState): void {
-  fs.mkdirSync(ROOT, { recursive: true })
-  fs.writeFileSync(PID_FILE, JSON.stringify(s, null, 2))
+  fs.mkdirSync(stateDir(), { recursive: true })
+  fs.writeFileSync(pidFile(), JSON.stringify(s, null, 2))
 }
 
 function clearState(): void {
-  try { fs.unlinkSync(PID_FILE) } catch { /* fine */ }
+  try { fs.unlinkSync(pidFile()) } catch {}
 }
 
 function isAlive(pid: number): boolean {
@@ -70,13 +65,7 @@ function isAlive(pid: number): boolean {
   }
 }
 
-// ─── public API ──────────────────────────────────────────────────────────────
-
-/**
- * Returns the current proxy state, reconciling stale PID files.
- * If the PID file points to a dead process, it's deleted and we report not-running.
- */
-export function getStatus(): ProxyStatus {
+export function reconcileProxyStatus(): ProxyStatus {
   const s = readState()
   if (!s) return { running: false }
   if (!isAlive(s.pid)) {
@@ -86,12 +75,8 @@ export function getStatus(): ProxyStatus {
   return { running: true, pid: s.pid, port: s.port, startedAt: s.startedAt }
 }
 
-/**
- * Spawns the proxy as a detached child. Idempotent: if already running,
- * returns the existing state without respawning.
- */
 export async function startProxy(): Promise<ProxyState> {
-  const existing = getStatus()
+  const existing = reconcileProxyStatus()
   if (existing.running) {
     return { pid: existing.pid!, port: existing.port!, startedAt: existing.startedAt! }
   }
@@ -99,7 +84,7 @@ export async function startProxy(): Promise<ProxyState> {
   const port = await findFreePort(8089)
   const script = resolveProxyScript()
   if (!script) {
-    throw new Error(`proxy/server.js not found in cwd or ${ROOT}`)
+    throw new Error(`proxy/server.js not found in cwd or ${stateDir()}`)
   }
 
   // --disable-warning=ExperimentalWarning: the proxy uses node:sqlite, which
@@ -108,7 +93,7 @@ export async function startProxy(): Promise<ProxyState> {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', script], {
     detached: true,
     stdio: 'ignore',
-    env: { ...process.env, CC_LENS_PROXY_PORT: String(port) },
+    env: proxyEnv(port),
   })
   child.unref()
 
@@ -116,10 +101,9 @@ export async function startProxy(): Promise<ProxyState> {
     throw new Error('failed to spawn proxy (no PID)')
   }
 
-  // Wait briefly for the proxy to bind to the port (at most ~2s).
   const ok = await waitForListen(port, 2000)
   if (!ok) {
-    try { process.kill(child.pid, 'SIGTERM') } catch { /* */ }
+    try { process.kill(child.pid, 'SIGTERM') } catch {}
     throw new Error(`proxy spawned (pid=${child.pid}) but did not bind to :${port} within 2s`)
   }
 
@@ -133,23 +117,19 @@ export function stopProxy(): { stopped: boolean; pid?: number } {
   if (!s) return { stopped: false }
   try {
     process.kill(s.pid, 'SIGTERM')
-  } catch {
-    // Already dead — fall through to clear state
-  }
+  } catch {}
   clearState()
   return { stopped: true, pid: s.pid }
 }
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
+export function proxyEnv(port: number): NodeJS.ProcessEnv {
+  return { ...process.env, CC_LENS_PROXY_PORT: String(port), CC_LENS_CONFIG_DIR: stateDir() }
+}
 
 function resolveProxyScript(): string | null {
-  // 1. cwd-relative (works for both `npm run dev` and `npx cc-tap` since
-  //    bin/cli.js cd's into CACHE_DIR before spawning Next.)
   const cwdPath = path.join(process.cwd(), 'proxy', 'server.js')
   if (fs.existsSync(cwdPath)) return cwdPath
-  // 2. CACHE_DIR fallback (defensive — covers the case where Next is started
-  //    from elsewhere by an end user.)
-  const cachePath = path.join(ROOT, 'proxy', 'server.js')
+  const cachePath = statePath('proxy', 'server.js')
   if (fs.existsSync(cachePath)) return cachePath
   return null
 }

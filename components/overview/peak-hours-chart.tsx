@@ -9,23 +9,24 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  type TooltipContentProps,
 } from 'recharts'
 import { useTheme } from '@/components/theme-provider'
+import { pluralize } from '@/lib/decode'
 
 interface Props {
   hourCounts: Record<string, number>
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CustomTooltip({ active, payload, label }: any) {
+function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
-  const hour = parseInt(label)
+  const hour = parseInt(String(label))
   const period = hour < 12 ? 'AM' : 'PM'
   const h12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour
   return (
     <div className="bg-card border border-border rounded-lg px-3 py-2 text-[13px]">
       <p className="text-muted-foreground">{h12}:00 {period}</p>
-      <p className="text-primary font-bold">{payload[0].value} sessions</p>
+      <p className="text-primary font-bold">{payload[0].value} {pluralize(payload[0].value, 'session')}</p>
     </div>
   )
 }
@@ -42,8 +43,6 @@ export function PeakHoursChart({ hourCounts }: Props) {
   const sorted = [...data].sort((a, b) => b.count - a.count)
   const top3Hours = new Set(sorted.slice(0, 3).map(d => d.hour))
 
-  // Light mode: bright amber for top, soft amber for rest
-  // Dark mode: keep the original darker tones
   const topFill    = isDark ? '#d97706' : '#f59e0b'
   const normalFill = isDark ? '#78350f' : '#fde68a'
   const strokeColor = isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.4)'

@@ -22,12 +22,8 @@ export const TOOL_CATEGORIES: Record<string, ToolCategory> = {
   Task:           'agent',
   Agent:          'agent',
   Workflow:       'agent',
-  TaskCreate:     'agent',
-  TaskUpdate:     'agent',
-  TaskList:       'agent',
   TaskOutput:     'agent',
   TaskStop:       'agent',
-  TaskGet:        'agent',
 
   WebSearch:      'web',
   WebFetch:       'web',
@@ -37,6 +33,10 @@ export const TOOL_CATEGORIES: Record<string, ToolCategory> = {
   AskUserQuestion:'planning',
 
   TodoWrite:      'todo',
+  TaskCreate:     'todo',
+  TaskUpdate:     'todo',
+  TaskList:       'todo',
+  TaskGet:        'todo',
 
   Skill:          'skill',
   ToolSearch:     'skill',
@@ -44,7 +44,8 @@ export const TOOL_CATEGORIES: Record<string, ToolCategory> = {
   ReadMcpResourceTool:  'skill',
 }
 
-/** Theme tokens from app/globals.css — work in light & dark */
+export const AGENT_LAUNCH_TOOLS: ReadonlySet<string> = new Set(['Task', 'Agent', 'Workflow'])
+
 export const CATEGORY_COLORS: Record<ToolCategory, string> = {
   'file-io':  'var(--viz-tool-file-io)',
   'shell':    'var(--viz-tool-shell)',
@@ -57,7 +58,6 @@ export const CATEGORY_COLORS: Record<ToolCategory, string> = {
   'other':    'var(--viz-tool-other)',
 }
 
-/** Per-tool bar colors so Read / Write / Edit / … stay distinct on project cards */
 const TOOL_BAR_OVERRIDES: Record<string, string> = {
   Read:         'var(--viz-tool-read)',
   Write:        'var(--viz-tool-write)',
@@ -76,10 +76,6 @@ export function toolBarColor(toolName: string): string {
   return TOOL_BAR_OVERRIDES[toolName] ?? CATEGORY_COLORS[categorizeTool(toolName)]
 }
 
-/**
- * Alpha that works for both hex and `var(--…)` (unlike string concatenation).
- * @param opacityPercent 0–100 portion of the base color
- */
 export function categoryColorMix(base: string, opacityPercent: number): string {
   return `color-mix(in srgb, ${base} ${opacityPercent}%, transparent)`
 }

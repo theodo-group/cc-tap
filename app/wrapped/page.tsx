@@ -23,8 +23,7 @@ const HERO = THEMES.dark
 
 interface Playback {
   startAt: 'intro' | 'recap'
-  /** Bumped on every replay so the story remounts from its first frame */
-  run: number
+  remountKey: number
 }
 
 export default function WrappedPage() {
@@ -36,14 +35,14 @@ export default function WrappedPage() {
 
   useEffect(() => {
     if (!hasData || readWrapped(wrappedKeys.seen(year))) return
-    const id = setTimeout(() => setPlayback(p => p ?? { startAt: 'intro', run: 0 }), 0)
+    const id = setTimeout(() => setPlayback(p => p ?? { startAt: 'intro', remountKey: 0 }), 0)
     return () => clearTimeout(id)
   }, [hasData, year])
 
   function play(startAt: Playback['startAt']) {
     // This click is what lets the browser play the story's sound.
     sound.unlock()
-    setPlayback(p => ({ startAt, run: (p?.run ?? 0) + 1 }))
+    setPlayback(p => ({ startAt, remountKey: (p?.remountKey ?? 0) + 1 }))
   }
 
   function close() {
@@ -119,7 +118,7 @@ export default function WrappedPage() {
 
       {data && hasData && playback && (
         <WrappedStory
-          key={`${year}-${playback.run}`}
+          key={`${year}-${playback.remountKey}`}
           data={data}
           startAt={playback.startAt}
           onClose={close}

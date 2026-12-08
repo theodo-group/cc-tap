@@ -52,7 +52,6 @@ function makeSession(overrides: Partial<SessionMeta & { has_compaction?: boolean
 
 describe('buildInsightsReport', () => {
   it('flags a low cache hit rate with a positive savings estimate', () => {
-    // 10M input tokens, none cached, on Opus 4.8 — clearly below the 80% bar
     const s = makeSession({
       model_usage: { 'claude-opus-4-8': usage({ inputTokens: 10_000_000, outputTokens: 100_000 }) },
     })
@@ -85,7 +84,6 @@ describe('buildInsightsReport', () => {
     const insight = report.insights.find(i => i.id === 'premium-model-light-sessions')
     expect(insight).toBeDefined()
     expect(insight!.affected_sessions).toBe(1)
-    // Opus 4.8: 2M*$5 + 0.2M*$25 = $15; Sonnet 5: 2M*$2 + 0.2M*$10 = $6 → $9 saved
     expect(insight!.monthly_savings_usd).toBeCloseTo(9, 0)
   })
 
@@ -112,14 +110,13 @@ describe('buildInsightsReport', () => {
   })
 
   it('suggests a subscription tier when run rate is well above its price', () => {
-    // ~$400 in 30 days
     const s = makeSession({
       model_usage: { 'claude-opus-4-8': usage({ inputTokens: 50_000_000, outputTokens: 6_000_000 }) },
     })
     const report = buildInsightsReport([s], 30, NOW)
     const insight = report.insights.find(i => i.id === 'plan-optimizer')
     expect(insight).toBeDefined()
-    expect(insight!.title).toContain('Max 20x')
+    expect(insight!.title).toContain('Max 20×')
   })
 
   it('only counts sessions inside the window', () => {
@@ -148,9 +145,9 @@ describe('detectSpendAnomalies', () => {
   it('ignores spikes older than 14 days and small absolute amounts', () => {
     const daily = [
       ...Array.from({ length: 10 }, (_, i) => ({ date: `2026-04-${String(10 + i)}`, cost: 1 })),
-      { date: '2026-04-20', cost: 50 }, // old spike
+      { date: '2026-04-20', cost: 50 },
       ...Array.from({ length: 8 }, (_, i) => ({ date: `2026-06-0${1 + i}`, cost: 1 })),
-      { date: '2026-06-09', cost: 4 }, // 4x median but under the $5 floor
+      { date: '2026-06-09', cost: 4 },
     ]
     expect(detectSpendAnomalies(daily, NOW)).toHaveLength(0)
   })
@@ -161,6 +158,6 @@ describe('sessionCost', () => {
     const s = makeSession({
       model_usage: { 'claude-sonnet-4-6': usage({ inputTokens: 1_000_000, outputTokens: 1_000_000 }) },
     })
-    expect(sessionCost(s)).toBeCloseTo(18) // $3 + $15
+    expect(sessionCost(s)).toBeCloseTo(18)
   })
 })

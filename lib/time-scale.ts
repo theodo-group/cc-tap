@@ -1,34 +1,22 @@
-/**
- * Piecewise-linear time scale that collapses idle gaps.
- *
- * Real time (ms since epoch) maps to a "compressed" coordinate where every
- * idle gap longer than `gapThresholdMs` is replaced by a fixed `gapWidthMs`.
- * Coordinates stay in milliseconds so the chart can use a plain numeric axis.
- */
-
 export interface Interval { start: number; end: number }
 
 export interface ScaleBreak {
-  /** compressed x where the break starts */
   x: number
   width: number
-  /** real time on each side */
-  from: number
-  to: number
+  startTime: number
+  endTime: number
 }
 
 export interface ScaleTick { x: number; time: number }
 
 export interface CompressedScale {
-  /** compressed total width in ms */
-  total: number
+  compressedWidth: number
   breaks: ScaleBreak[]
   blocks: Array<Interval & { x: number }>
   toX(time: number): number
   toTime(x: number): number
 }
 
-/** Merge overlapping intervals into sorted, disjoint blocks */
 export function mergeIntervals(intervals: Interval[]): Interval[] {
   const sorted = intervals
     .filter(i => Number.isFinite(i.start) && Number.isFinite(i.end))
@@ -49,7 +37,6 @@ export function buildCompressedScale(
   gapWidthMs: number,
 ): CompressedScale {
   const merged = mergeIntervals(intervals)
-  // Blocks of activity separated by gaps above the threshold
   const groups: Interval[] = []
   for (const i of merged) {
     const last = groups[groups.length - 1]
@@ -63,13 +50,13 @@ export function buildCompressedScale(
   for (let idx = 0; idx < groups.length; idx++) {
     const g = groups[idx]
     if (idx > 0) {
-      breaks.push({ x, width: gapWidthMs, from: groups[idx - 1].end, to: g.start })
+      breaks.push({ x, width: gapWidthMs, startTime: groups[idx - 1].end, endTime: g.start })
       x += gapWidthMs
     }
     blocks.push({ ...g, x })
     x += g.end - g.start
   }
-  const total = x
+  const compressedWidth = x
 
   const toX = (time: number): number => {
     if (blocks.length === 0) return 0
@@ -80,12 +67,11 @@ export function buildCompressedScale(
       const next = blocks[i + 1]
       if (!next) return b.x + (b.end - b.start) + (time - b.end)
       if (time < next.start) {
-        // inside a gap: spread linearly over the break width
         const frac = (time - b.end) / (next.start - b.end)
         return b.x + (b.end - b.start) + frac * (next.x - (b.x + (b.end - b.start)))
       }
     }
-    return total
+    return compressedWidth
   }
 
   const toTime = (xx: number): number => {
@@ -104,7 +90,7 @@ export function buildCompressedScale(
     return blocks[blocks.length - 1].end
   }
 
-  return { total, breaks, blocks, toX, toTime }
+  return { compressedWidth, breaks, blocks, toX, toTime }
 }
 
 const STEPS_MS = [
@@ -112,7 +98,11 @@ const STEPS_MS = [
   60 * 60_000, 2 * 3_600_000, 3 * 3_600_000, 6 * 3_600_000, 12 * 3_600_000, 24 * 3_600_000,
 ]
 
-/** Clock ticks at round local times inside each active block, about `target` in total */
+function ceilToLocalStep(time: number, stepMs: number): number {
+  const offset = new Date(time).getTimezoneOffset() * 60_000
+  return Math.ceil((time - offset) / stepMs) * stepMs + offset
+}
+
 export function clockTicks(scale: CompressedScale, target = 8): ScaleTick[] {
   const active = scale.blocks.reduce((s, b) => s + (b.end - b.start), 0)
   if (active <= 0) return []
@@ -120,10 +110,7 @@ export function clockTicks(scale: CompressedScale, target = 8): ScaleTick[] {
   const step = STEPS_MS.find(s => s >= ideal) ?? STEPS_MS[STEPS_MS.length - 1]
   const ticks: ScaleTick[] = []
   for (const b of scale.blocks) {
-    const offset = new Date(b.start).getTimezoneOffset() * 60_000
-    // Align to local clock: round up to the next multiple of step in local time
-    let t = Math.ceil((b.start - offset) / step) * step + offset
-    for (; t <= b.end; t += step) ticks.push({ x: scale.toX(t), time: t })
+    for (let t = ceilToLocalStep(b.start, step); t <= b.end; t += step) ticks.push({ x: scale.toX(t), time: t })
   }
   return ticks
 }

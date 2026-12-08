@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { formatCost, formatDuration, formatDate, formatTokens } from '@/lib/decode'
+import { formatCost, formatDuration, formatDate, formatTokens, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { categoryColorMix, toolBarColor } from '@/lib/tool-categories'
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
@@ -79,7 +79,6 @@ export default function ProjectDetailPage() {
     )
   }
 
-  // ── Derived data ────────────────────────────────────────────────────────────
   const sessions = data.sessions ?? []
   const costBySessions = data.cost_by_session ?? []
   const branches = data.branches ?? []
@@ -107,7 +106,6 @@ export default function ProjectDetailPage() {
       <TopBar title={data.display_name} subtitle={data.project_path} />
 
       <div className="p-6 space-y-6">
-        {/* Breadcrumb */}
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -122,7 +120,6 @@ export default function ProjectDetailPage() {
           </BreadcrumbList>
         </Breadcrumb>
 
-        {/* Stat cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="pb-2">
@@ -132,7 +129,7 @@ export default function ProjectDetailPage() {
               <CardTitle className="text-3xl font-bold tabular-nums"><AnimatedNumber value={sessions.length} /></CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">{totalMsgs.toLocaleString()} messages</p>
+              <p className="text-xs text-muted-foreground">{totalMsgs.toLocaleString()} {pluralize(totalMsgs, 'message')}</p>
             </CardContent>
           </Card>
 
@@ -177,7 +174,6 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
-        {/* Sessions table + Tool sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
           <Card className="gap-0 py-8">
             <CardHeader className="space-y-1.5 px-8 pb-5 pt-2">
@@ -189,7 +185,7 @@ export default function ProjectDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>Slug</TableHead>
+                    <TableHead>Session</TableHead>
                     <TableHead className="text-right">Msgs</TableHead>
                     <TableHead className="text-right">Cost</TableHead>
                   </TableRow>
@@ -232,7 +228,7 @@ export default function ProjectDetailPage() {
               <div className="flex items-start justify-between">
                 <div>
                   <CardTitle>Most-Used Tools</CardTitle>
-                  <CardDescription>Top {topTools.length} tools</CardDescription>
+                  <CardDescription>Top {topTools.length} {pluralize(topTools.length, 'tool')}</CardDescription>
                 </div>
                 <Wrench className="w-4 h-4 text-muted-foreground mt-0.5" />
               </div>
@@ -263,7 +259,6 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
-        {/* Cost per session chart */}
         {costBySessions.length > 1 && (
           <Card>
             <CardHeader>
@@ -308,7 +303,6 @@ export default function ProjectDetailPage() {
           </Card>
         )}
 
-        {/* Languages + Branches — two columns only when both exist; otherwise full width so one card isn’t stranded half-row */}
         <div
           className={
             topLangs.length > 0 && branches.length > 0
@@ -377,7 +371,7 @@ export default function ProjectDetailPage() {
                         <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
                           <div className="h-full rounded-full bg-emerald-500/60" style={{ width: `${width}%` }} />
                         </div>
-                        <span className="text-xs text-muted-foreground/50 w-16 text-right tabular-nums">{turns} turns</span>
+                        <span className="text-xs text-muted-foreground/50 w-16 text-right tabular-nums">{turns} {pluralize(turns, 'turn')}</span>
                       </div>
                     )
                   })}

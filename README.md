@@ -85,6 +85,7 @@ what each version contains. To try changes newer than your version, [run from so
 - Compaction events shown alongside the context-size chart.
 - Search across the whole conversation, including thinking and tool inputs/results, in the Replay and agent drawers.
 - Virtualised turn lists and a parsed replay cache for long sessions.
+- **Share** downloads the session as one redacted `.cctap` file that a colleague opens with `npx cc-tap --open <file>`. See [Share a session](#share-a-session).
 
 ### Agents, Workflows & Context
 
@@ -212,6 +213,7 @@ npx cc-tap [options]
 | --- | --- | --- |
 | `--demo` | Off | Generate fictional session history and use it instead of your real Claude Code history. |
 | `--open <path>` | `/` | Open a particular app page, for example `/sessions/<session-id>`. |
+| `--open <file>` | | Open a session bundle (`.cctap`) a colleague shared. Only that session is shown. |
 | `--host <host>` | `127.0.0.1` | Address to bind. Loopback only by default. Set `0.0.0.0` to expose the dashboard on your LAN. Also settable with the `CC_LENS_HOST` env var. |
 | `--port <port>` | `3000` | Port to listen on. Auto-increments if the port is taken. Also settable with the `PORT` env var. |
 | `--help`, `-h` | | Print usage and exit. |
@@ -245,6 +247,27 @@ CLAUDE_CONFIG_DIR=~/pulled-task/claude npx cc-tap --open /sessions/<session-id>
 ```
 
 Only a plain app path is accepted (a leading `/`, letters, digits, `/ _ - . ~`, and an optional query). Anything else is ignored with a warning, and the overview opens.
+
+## Share a Session
+
+![Share a session](./public/share-session.png)
+
+To show a colleague one session without sharing your screen, open the session and click **Share**. cc-tap downloads a single `.cctap` file. Your colleague runs:
+
+```bash
+npx cc-tap --open ./my-project-5f1c7e2a.cctap
+```
+
+Their cc-tap opens on that session with its replay, agents, context and costs. It shows only the bundle: their own `~/.claude/` is not read, and the unpacked copy is deleted when cc-tap stops. Nothing is uploaded; you send the file yourself.
+
+The bundle holds the session's transcript and those of its sub-agents and Workflow runs. Raw API captures are left out. Before the file is written:
+
+- API keys, tokens and private keys are masked when they match a known format. So is any value assigned to a name such as `API_KEY`, `token` or `password`.
+- E-mail addresses are masked.
+- Your home directory becomes `/Users/user` (or `/home/user`), and your login is replaced wherever else it appears.
+- Images and other attachments are removed.
+
+Prompts, code, file contents and command output stay readable, because that is what your colleague needs to see. The masking is pattern matching: a secret with no recognisable shape is not caught. Send a bundle only to someone who may see the project. See [Privacy](./docs/PRIVACY.md#exports-and-team-sharing).
 
 ## Run From Source
 

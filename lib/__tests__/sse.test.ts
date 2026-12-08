@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseSseEvents, assembleSseMessage } from '@/lib/sse'
 
-// A representative text-only stream, with Anthropic's trailing-space padding on
-// each data line (the thing that makes the raw view look "invalid").
 const TEXT_STREAM = `event: message_start
 data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-4-8","content":[],"stop_reason":null,"usage":{"input_tokens":2703,"output_tokens":4}}}
 
@@ -28,7 +26,6 @@ event: message_stop
 data: {"type":"message_stop"}
 `
 
-// A stream that emits a tool_use block via input_json_delta chunks.
 const TOOL_STREAM = `event: message_start
 data: {"type":"message_start","message":{"id":"msg_2","type":"message","role":"assistant","model":"claude-opus-4-8","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":1}}}
 
@@ -82,7 +79,6 @@ describe('assembleSseMessage', () => {
     expect(msg!.model).toBe('claude-opus-4-8')
     expect(msg!.stop_reason).toBe('end_turn')
     expect(msg!.content).toEqual([{ type: 'text', text: 'Hi Thomas!' }])
-    // usage keeps message_start fields and overlays message_delta's output_tokens
     expect(msg!.usage).toMatchObject({ input_tokens: 2703, output_tokens: 99 })
   })
 

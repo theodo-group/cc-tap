@@ -7,6 +7,7 @@ import {
   Tooltip,
   ResponsiveContainer,
   Legend,
+  type TooltipContentProps,
 } from 'recharts'
 import type { ProjectSummary } from '@/types/claude'
 import { formatTokens } from '@/lib/decode'
@@ -15,7 +16,6 @@ interface Props {
   projects: ProjectSummary[]
 }
 
-/** Solid hex only — Recharts SVG `fill` does not resolve `var(--*)` reliably (shows as black). */
 const PROJECT_COLORS = [
   '#d97706',
   '#16a34a',
@@ -25,8 +25,7 @@ const PROJECT_COLORS = [
   '#64748b',
 ]
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CustomTooltip({ active, payload }: any) {
+function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   const { name, value } = payload[0]
   return (

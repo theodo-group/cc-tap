@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import type { AgentRun, AgentTimeline, WorkflowRun } from '@/types/claude'
-import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, NUDGE_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, type MarkLayer } from './agent-flame-chart'
+import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, CONTINUATION_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, ORCHESTRATOR_KEY, type MarkLayer } from './agent-flame-chart'
 import { ToolFilterBar } from './tool-filter-bar'
 import { filterColor, filterKey, filtersFromSearch, filtersToSearch, useToolSearches, type ToolFilter } from '@/lib/tool-filters'
 import { isBlocked } from '@/lib/workflow-agents'
@@ -17,12 +18,11 @@ interface Props {
   sessionId: string
   timeline: AgentTimeline
   window: TimeWindow | null
+  expanded: Set<string> | undefined
+  onExpandedChange(next: Set<string>): void
   onWindowChange(w: TimeWindow | null): void
-  /** Open the agent drawer; `atMs` scrolls its transcript to that moment */
   onSelectAgent(agent: AgentRun, atMs?: number): void
-  /** Open the drawer of a Workflow run */
   onSelectWorkflow(run: WorkflowRun): void
-  /** Open the orchestrator drawer at that moment */
   onOpenOrchestratorAt(timeMs: number): void
 }
 
@@ -30,7 +30,8 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
   const items: Array<[string, string]> = [
     ['Orchestrator active', BUSY_COLOR],
     ['Completed', OUTCOME_COLORS.completed],
-    ['Failed / killed', OUTCOME_COLORS.failed],
+    ['Failed', OUTCOME_COLORS.failed],
+    ['Killed', OUTCOME_COLORS.killed],
     ['Running', OUTCOME_COLORS.running],
     ['Unknown', OUTCOME_COLORS.unknown],
   ]
@@ -60,7 +61,7 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
       </span>
       <span className="text-muted-foreground/80">Click a bar to open the conversation at that time</span>
       <span className="flex items-center gap-1.5">
-        <span className="inline-block h-3.5 w-[3px]" style={{ background: NUDGE_COLOR }} /> Message sent to the agent by its launcher
+        <span className="inline-block h-3.5 w-[3px]" style={{ background: CONTINUATION_COLOR }} /> Continuation (message sent to an existing agent)
       </span>
       <span className="flex items-center gap-1.5">
         <span className="inline-block h-2.5 w-4 rounded-sm border border-dashed border-border bg-muted-foreground/10" /> Idle gap &gt; 30 min
@@ -77,18 +78,13 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
 
 const MATCH_LIST_PAGE = 100
 
-export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
+export function AgentTimelineTab({ sessionId, timeline, window: win, expanded: expandedState, onExpandedChange, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
   const runs = useMemo(() => timeline.workflows ?? [], [timeline])
-  // A lone run opens expanded; several stay collapsed, each bar carrying its counts
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(runs.length === 1 ? [runs[0].id] : []))
-  // Zoom shows only the selected window on a linear scale
+  const expanded = useMemo(() => expandedState ?? new Set(runs.length === 1 ? [runs[0].id] : []), [expandedState, runs])
   const [zoom, setZoom] = useState(true)
 
-  // ─── Tool call filters, kept in the URL (?f= / ?fr=)
-  const [filters, setFilters] = useState<ToolFilter[]>([])
-  // Read the URL once after mount; the server render has no access to the query string
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setFilters(filtersFromSearch(window.location.search)) }, [])
+  const searchParams = useSearchParams()
+  const [filters, setFilters] = useState<ToolFilter[]>(() => filtersFromSearch(searchParams.toString()))
   const onFiltersChange = useCallback((next: ToolFilter[]) => {
     setFilters(next)
     const url = `${window.location.pathname}${filtersToSearch(window.location.search, next)}${window.location.hash}`
@@ -99,13 +95,11 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
   const [listLimit, setListLimit] = useState(MATCH_LIST_PAGE)
 
   const onToggle = useCallback((id: string) => {
-    setExpanded(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }, [])
+    const next = new Set(expanded)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    onExpandedChange(next)
+  }, [expanded, onExpandedChange])
   const onSelect = onSelectAgent
   const onOrchestratorClick = onOpenOrchestratorAt
 
@@ -115,11 +109,9 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     [timeline, runs],
   )
 
-  // Everything below respects the selected window: an agent counts when its lifetime overlaps it
   const visibleAgents = useMemo(() => timeline.agents.filter(a => intersectsWindow(a.start, a.end, win)), [timeline, win])
   const events = useMemo(() => timeline.context_events.filter(e => inWindow(e.timestamp, win)), [timeline, win])
 
-  // One layer per filter: match times per agent, restricted to the window
   const layers = useMemo<MarkLayer[]>(() => filters.map((f, i) => {
     const key = filterKey(f)
     const st = searches.get(key)
@@ -127,7 +119,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     if (st?.status === 'ok') {
       for (const m of st.result.matches) {
         if (!inWindow(m.timestamp, win)) continue
-        const k = m.agent_id ?? '__orchestrator'
+        const k = m.agent_id ?? ORCHESTRATOR_KEY
         const start = new Date(m.timestamp).getTime()
         const end = m.end_timestamp ? Math.max(start, new Date(m.end_timestamp).getTime()) : start
         byAgent.set(k, [...(byAgent.get(k) ?? []), [start, end]])
@@ -138,7 +130,6 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
 
   const countsInWindow = useMemo(() => new Map(layers.map(l => [l.key, [...l.byAgent.values()].reduce((s, xs) => s + xs.length, 0)])), [layers])
 
-  // Combined match list, sorted by time, restricted to the window
   const matchList = useMemo(() => {
     const out: Array<ToolMatch & { color: string }> = []
     filters.forEach((f, i) => {
@@ -150,15 +141,16 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
   }, [filters, searches, win])
 
   const stats = useMemo(() => {
-    const plain = visibleAgents.filter(a => !a.workflow_id)
+    const plain = visibleAgents.filter(a => !a.workflow)
     const top = plain.filter(a => !a.parent_id)
-    const wfAgents = visibleAgents.filter(a => a.workflow_id)
+    const wfAgents = visibleAgents.filter(a => a.workflow)
     const visibleRuns = runs.filter(w => intersectsWindow(w.start, w.end, win))
     const cost = visibleAgents.reduce((s, a) => s + a.estimated_cost, 0)
     const blocked = wfAgents.filter(isBlocked).length
-    const failed = visibleAgents.filter(a => (a.outcome === 'failed' || a.outcome === 'killed') && !isBlocked(a)).length
+    const failed = visibleAgents.filter(a => a.outcome === 'failed' && !isBlocked(a)).length
+    const killed = visibleAgents.filter(a => a.outcome === 'killed' && !isBlocked(a)).length
     const running = visibleAgents.filter(a => a.outcome === 'running').length + visibleRuns.filter(w => w.status === 'running').length
-    return { top: top.length, sub: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, blocked, running }
+    return { top: top.length, nested: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, killed, blocked, running }
   }, [visibleAgents, runs, win])
   const empty = timeline.agents.length === 0 && runs.length === 0
 
@@ -175,12 +167,13 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           )}
           {!empty && (
             <span className="font-medium">
-              {[stats.top > 0 && `${stats.top} agent${stats.top === 1 ? '' : 's'}`, stats.runs > 0 && `${stats.runs} workflow run${stats.runs === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || '0 agents'}
+              {[stats.top > 0 && `${stats.top} sub-agent${stats.top === 1 ? '' : 's'}`, stats.runs > 0 && `${stats.runs} workflow run${stats.runs === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || '0 sub-agents'}
             </span>
           )}
-          {stats.sub > 0 && <span className="text-muted-foreground"> · {stats.sub} sub-agents</span>}
+          {stats.nested > 0 && <span className="text-muted-foreground"> · {stats.nested} nested</span>}
           {stats.wfAgents > 0 && <span className="text-muted-foreground"> · {stats.wfAgents} workflow agents</span>}
           {stats.failed > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.failed} failed</span>}
+          {stats.killed > 0 && <span style={{ color: OUTCOME_COLORS.killed }}> · {stats.killed} killed</span>}
           {stats.blocked > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.blocked} blocked</span>}
           {stats.running > 0 && <span style={{ color: OUTCOME_COLORS.running }}> · {stats.running} running</span>}
           <span className="text-muted-foreground"> · agents cost {formatCost(stats.cost)}</span>
@@ -198,8 +191,8 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           )}
           {expandable.length > 0 && (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set(expandable))}>Expand all</Button>
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>Collapse all</Button>
+              <Button variant="ghost" size="sm" onClick={() => onExpandedChange(new Set(expandable))}>Expand all</Button>
+              <Button variant="ghost" size="sm" onClick={() => onExpandedChange(new Set())}>Collapse all</Button>
             </>
           )}
         </div>
@@ -210,20 +203,18 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
       <ToolFilterBar filters={filters} states={searches} countsInWindow={countsInWindow} hasWindow={!!win} onChange={onFiltersChange} />
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card p-2">
-        <div className="min-w-[720px]">
-          <AgentFlameChart
-            timeline={timeline}
-            expanded={expanded}
-            window={win}
-            zoom={zoom}
-            layers={layers}
-            onToggle={onToggle}
-            onSelect={onSelect}
-            onOrchestratorClick={onOrchestratorClick}
-            onSelectWorkflow={onSelectWorkflow}
-            onWindowChange={onWindowChange}
-          />
-        </div>
+        <AgentFlameChart
+          timeline={timeline}
+          expanded={expanded}
+          window={win}
+          zoom={zoom}
+          layers={layers}
+          onToggle={onToggle}
+          onSelect={onSelect}
+          onOrchestratorClick={onOrchestratorClick}
+          onSelectWorkflow={onSelectWorkflow}
+          onWindowChange={onWindowChange}
+        />
       </div>
 
       {filters.length > 0 && (

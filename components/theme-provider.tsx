@@ -1,10 +1,9 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 
 type Theme = 'dark' | 'light'
 
-/** Optional screen coordinates the circular reveal should grow from. */
 type ToggleOrigin = { x: number; y: number }
 
 type ViewTransitionDocument = Document & {
@@ -25,21 +24,41 @@ export function useTheme() {
   return useContext(ThemeContext)
 }
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Always start as 'dark' so the first client render matches the server and
-  // avoids a hydration mismatch; the real theme is read from localStorage
-  // after mount.
-  const [theme, setTheme] = useState<Theme>('dark')
-  const [mounted, setMounted] = useState(false)
+const themeListeners = new Set<() => void>()
+let chosenTheme: Theme | null = null
 
-  useEffect(() => {
-    // Deliberate one-time sync from localStorage after mount: starting from a
-    // fixed 'dark' keeps the first client render identical to SSR, then we adopt
-    // the persisted theme. This is an external-store read, not a render loop.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark')
-    setMounted(true)
-  }, [])
+function storedTheme(): Theme {
+  try {
+    return localStorage.getItem('theme') === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+function currentTheme(): Theme {
+  chosenTheme ??= storedTheme()
+  return chosenTheme
+}
+
+function serverTheme(): Theme {
+  return 'dark'
+}
+
+function subscribeToTheme(listener: () => void) {
+  themeListeners.add(listener)
+  return () => { themeListeners.delete(listener) }
+}
+
+function chooseTheme(next: Theme) {
+  chosenTheme = next
+  themeListeners.forEach(listener => listener())
+}
+
+const subscribeToNothing = () => () => {}
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const theme = useSyncExternalStore(subscribeToTheme, currentTheme, serverTheme)
+  const mounted = useSyncExternalStore(subscribeToNothing, () => true, () => false)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -47,13 +66,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   function toggle(origin?: ToggleOrigin) {
     const next: Theme = theme === 'dark' ? 'light' : 'dark'
-    // Persisting is best-effort: storage can be unavailable (private mode,
-    // blocked cookies). Don't let a write failure break the toggle.
     try {
       localStorage.setItem('theme', next)
-    } catch {
-      // ignore — the theme still flips for this session
-    }
+    } catch {}
 
     const applyClass = () => {
       document.documentElement.classList.toggle('dark', next === 'dark')
@@ -62,8 +77,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const doc = document as ViewTransitionDocument
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    // No View Transitions (or reduced motion): flip instantly, but for everyone
-    // else paint a brief global color crossfade so the swap isn't a hard cut.
     if (!doc.startViewTransition || prefersReduced) {
       if (!prefersReduced) {
         const root = document.documentElement
@@ -71,12 +84,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         window.setTimeout(() => root.classList.remove('theme-transition'), 320)
       }
       applyClass()
-      setTheme(next)
+      chooseTheme(next)
       return
     }
 
-    // Reveal the new theme as a circle expanding from the toggle (or the
-    // bottom-right corner if we weren't handed a click position).
     const x = origin?.x ?? window.innerWidth - 48
     const y = origin?.y ?? window.innerHeight - 48
     const endRadius = Math.hypot(
@@ -101,7 +112,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       )
     })
 
-    setTheme(next)
+    chooseTheme(next)
   }
 
   return (

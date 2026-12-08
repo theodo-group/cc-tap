@@ -1,34 +1,17 @@
-// ─── Slug / Path helpers ─────────────────────────────────────────────────────
-
-/**
- * Decode a project directory slug back to a filesystem path.
- * e.g. "-Users-foo-bar-myproject" → "/Users/foo/bar/myproject"
- */
 export function slugToPath(slug: string): string {
-  // Slugs start with a leading dash representing the root /
   return slug.replace(/-/g, '/')
 }
 
-/**
- * Encode a filesystem path to the slug format used by Claude Code.
- */
 export function pathToSlug(path: string): string {
   return path.replace(/\//g, '-')
 }
 
-/**
- * Get a human-readable display name from a project path.
- * "/Users/foo/Developer/JavaScript/studio1" → "studio1"
- */
 export function projectDisplayName(projectPath: string): string {
   if (!projectPath) return 'Unknown'
   const parts = projectPath.split(/[\\/]/)
   return parts[parts.length - 1] || parts[parts.length - 2] || projectPath
 }
 
-/**
- * Get a short display name (last 2 path segments) for longer context.
- */
 export function projectShortPath(projectPath: string): string {
   if (!projectPath) return 'Unknown'
   const parts = projectPath.split(/[\\/]/).filter(Boolean)
@@ -36,13 +19,16 @@ export function projectShortPath(projectPath: string): string {
   return `.../${parts.slice(-2).join('/')}`
 }
 
-// ─── Number formatters ───────────────────────────────────────────────────────
-
-export function formatTokens(n: number): string {
+function formatTokenMagnitude(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(1)}B`
   if (n >= 1_000_000)     return `${(n / 1_000_000).toFixed(1)}M`
   if (n >= 1_000)         return `${(n / 1_000).toFixed(1)}K`
   return String(n)
+}
+
+export function formatTokens(n: number, { signed = false }: { signed?: boolean } = {}): string {
+  const sign = n < 0 ? '−' : signed && n > 0 ? '+' : ''
+  return `${sign}${formatTokenMagnitude(Math.abs(n))}`
 }
 
 export function formatTokensExact(n: number): string {
@@ -63,15 +49,18 @@ export function formatBytes(bytes: number): string {
   return `${bytes} B`
 }
 
-// ─── Duration formatters ─────────────────────────────────────────────────────
-
 export function formatDuration(minutes: number): string {
   if (minutes < 1) return '<1m'
-  if (minutes < 60) return `${Math.round(minutes)}m`
-  const h = Math.floor(minutes / 60)
-  const m = Math.round(minutes % 60)
+  const total = Math.round(minutes)
+  if (total < 60) return `${total}m`
+  const h = Math.floor(total / 60)
+  const m = total % 60
   if (m === 0) return `${h}h`
   return `${h}h ${m}m`
+}
+
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return count === 1 ? singular : plural
 }
 
 export function formatDurationMs(ms: number): string {
@@ -79,8 +68,6 @@ export function formatDurationMs(ms: number): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
   return formatDuration(ms / 60_000)
 }
-
-// ─── Date formatters ─────────────────────────────────────────────────────────
 
 export function formatRelativeDate(dateStr: string): string {
   const date = new Date(dateStr)
@@ -120,8 +107,6 @@ export function formatDateTime(dateStr: string): string {
 export function formatTimestamp(ts: number): string {
   return formatDateTime(new Date(ts).toISOString())
 }
-
-// ─── Percentage ──────────────────────────────────────────────────────────────
 
 export function formatPct(value: number, total: number): string {
   if (total === 0) return '0%'

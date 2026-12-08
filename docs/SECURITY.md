@@ -68,7 +68,8 @@ Known write behavior:
   exports in its team directory.
 - Live Capture stores gzipped request/response bodies in `~/.cc-lens/payloads/`
   and a SQLite index in `~/.cc-lens/inspector.db`. Compression is not encryption.
-- Demo mode writes fictional history under `~/.cc-lens/demo/.claude/`.
+- Demo mode writes fictional history under `~/.cc-lens/demo/.claude/` and keeps
+  its own captures and config in `~/.cc-lens/demo/`.
 - Import is preview-only and does not write merged sessions back into `~/.claude/`.
 
 ## Network Behavior

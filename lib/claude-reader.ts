@@ -3,6 +3,7 @@ import { createReadStream } from 'fs'
 import { createInterface } from 'readline'
 import path from 'path'
 import os from 'os'
+import { processCache } from '@/lib/process-cache'
 import type {
   TurnUsage,
   StatsCache,
@@ -12,8 +13,10 @@ import type {
   LiveSession,
 } from '@/types/claude'
 import { slugToPath } from '@/lib/decode'
+import { AGENT_LAUNCH_TOOLS } from '@/lib/tool-categories'
 import { listSubagentFiles, readAgentMeta, type SubagentFile } from '@/lib/subagent-files'
 import { pruneScanCache, scanFile } from '@/lib/transcript-scan'
+import { claudeConfigDir } from '@/lib/state-dir'
 import { mapPool, readJSONLLines } from '@/lib/jsonl'
 import { FALLBACK_MODEL, estimateCostFromUsage, requestMultiplier } from '@/lib/pricing'
 import { LedgerBuilder, NO_MODEL, flagsTerms, hasModeledTurns, ledgerMetrics, termsFlags, type TurnLedger } from '@/lib/session-ledger'
@@ -24,27 +27,15 @@ export { mapPool, readJSONLLines }
 
 function stripXmlTags(text: string): string {
   return text
-    // Paired tags only when open/close names match, so mismatched angle
-    // brackets in prose or code don't swallow unrelated text between them
     .replace(/<([a-zA-Z][\w-]*)\b[^>]*>[\s\S]*?<\/\1>/g, '')
     .replace(/<\/?[a-zA-Z][\w-]*\b[^>]*\/?>/g, '')
     .trim()
 }
 
 
-// Reading every JSONL on every request is the dominant cost at scale (thousands
-// of files × hundreds of KB each). Cache parsed sessions by file path, keyed on
-// mtime — completed sessions never change, so warm requests only re-parse files
-// that were touched since the last scan.
-
-/** A 5h-window limit hit recorded in the transcript: an assistant line with
- *  `error: "rate_limit"` and `quotaLimits: { status: "rejected",
- *  rateLimitType: "five_hour", resetsAt }` (undocumented, observed locally). */
 export interface RateLimitHit {
-  /** ms, when the request was rejected */
-  ts: number
-  /** ms, when the window resets */
-  resets_at: number
+  atMs: number
+  resetsAtMs: number
 }
 
 export interface ParsedSession extends SessionMeta {
@@ -57,17 +48,16 @@ export interface ParsedSession extends SessionMeta {
   has_thinking: boolean
 }
 
-/** What the parser keeps per session: the public session plus the
- *  server-side working data that never reaches an API payload. */
+export interface SessionCostState {
+  state: CostState | null
+  callsAfter: boolean
+}
+
 export interface SessionRecord {
   session: ParsedSession
-  /** Per-turn record; the session's counters are this ledger summed */
   ledger: TurnLedger
-  /** Five-hour limit rejections, for /api/usage-windows */
   rate_limit_hits: RateLimitHit[]
-  /** The transcript's last cost-state line, and whether a model call followed it: what
-   *  reported_cost is re-derived from once the sub-agents are folded in */
-  cost_state?: { state: CostState | null; callsAfter: boolean }
+  cost_state?: SessionCostState
 }
 
 interface CacheEntry {
@@ -75,10 +65,10 @@ interface CacheEntry {
   promise: Promise<SessionRecord | null>
 }
 
-const sessionCache = new Map<string, CacheEntry>()
-const projectCwdCache = new Map<string, string>()
+// Process-wide, so a dev recompile reuses the parsed history instead of adding a copy of it
+const sessionCache = processCache<string, CacheEntry>('claude-reader:sessions')
+const projectCwdCache = processCache<string, string>('claude-reader:project-cwd')
 
-/** Resolve the real filesystem path for a project slug by reading `cwd` from its JSONL files */
 export async function resolveProjectPath(slug: string): Promise<string> {
   const cached = projectCwdCache.get(slug)
   if (cached) return cached
@@ -95,27 +85,21 @@ export async function resolveProjectPath(slug: string): Promise<string> {
             projectCwdCache.set(slug, obj.cwd)
             return obj.cwd
           }
-        } catch { /* skip malformed line */ }
+        } catch {}
       }
-    } catch { /* try next file */ }
+    } catch {}
   }
-  // No cwd recovered — drop any stale cache entry before falling back
   projectCwdCache.delete(slug)
   return slugToPath(slug)
 }
 
-// Resolved lazily (not cached at module load) so a CLAUDE_CONFIG_DIR set after
-// import — e.g. by the demo bootstrap in instrumentation.ts on a deploy — still
-// takes effect.
 function claudeDir(): string {
-  return process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
+  return claudeConfigDir() ?? path.join(os.homedir(), '.claude')
 }
 
 export function claudePath(...segments: string[]): string {
   return path.join(claudeDir(), ...segments)
 }
-
-// ─── Stats Cache ─────────────────────────────────────────────────────────────
 
 export async function readStatsCache(): Promise<StatsCache | null> {
   try {
@@ -125,8 +109,6 @@ export async function readStatsCache(): Promise<StatsCache | null> {
     return null
   }
 }
-
-// ─── Sessions from Project JSONL (primary source) ──────────────────────────────
 
 async function parseSessionFile(filePath: string, sessionId: string): Promise<SessionRecord | null> {
   let startTime = ''
@@ -147,11 +129,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   let gitBranch: string | undefined
   let hasCompaction = false
   let hasThinking = false
-  // Tokens, models and message counts are recorded per turn; the session's
-  // counters are derived from the ledger after the loop
   const ledger = new LedgerBuilder()
-  // One turn per API response, not per line: a response is written as one line
-  // per content block, each repeating its usage (lib/response-usage.ts).
   const responses = new ResponseTracker()
   const turnOf = new Map<string, number>()
   const rateLimitHits: RateLimitHit[] = []
@@ -159,8 +137,6 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   let callsAfterCostState = false
 
   try {
-    // Stream line-by-line rather than buffering the whole file — session
-    // JSONLs can be tens of MB each
     const rl = createInterface({
       input: createReadStream(filePath, { encoding: 'utf-8' }),
       crlfDelay: Infinity,
@@ -214,7 +190,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
           const quota = (obj as { quotaLimits?: { status?: string; rateLimitType?: string; resetsAt?: number } }).quotaLimits
           if (quota?.status === 'rejected' && quota.rateLimitType === 'five_hour' && typeof quota.resetsAt === 'number' && ts) {
             const at = new Date(ts).getTime()
-            if (!isNaN(at)) rateLimitHits.push({ ts: at, resets_at: quota.resetsAt * 1000 })
+            if (!isNaN(at)) rateLimitHits.push({ atMs: at, resetsAtMs: quota.resetsAt * 1000 })
           }
           if (msg?.model && !msg.model.startsWith('<')) callsAfterCostState = true
           const { isNew, delta } = responses.add(obj, msg?.usage)
@@ -231,12 +207,10 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
               if (item.type === 'tool_use' && item.name) {
                 turnToolCalls++
                 toolCounts[item.name] = (toolCounts[item.name] ?? 0) + 1
-                if (item.name.startsWith('Task') || item.name === 'TodoWrite' || item.name === 'Agent' || item.name === 'Workflow') hasTaskAgent = true
+                if (AGENT_LAUNCH_TOOLS.has(item.name)) hasTaskAgent = true
                 if (item.name.startsWith('mcp__')) hasMcp = true
                 if (item.name === 'WebSearch') hasWebSearch = true
                 if (item.name === 'WebFetch') hasWebFetch = true
-                // Skill calls carry the invoked slash-command name in input.skill
-                // (e.g. Skill(skill="browse")). Track it as a first-class dimension.
                 if (item.name === 'Skill' && typeof item.input?.skill === 'string') {
                   const skill = item.input.skill
                   skillCounts[skill] = (skillCounts[skill] ?? 0) + 1
@@ -259,7 +233,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
             if (key !== null && i >= 0) turnOf.set(key, i)
           }
         }
-      } catch { /* skip malformed line */ }
+      } catch {}
     }
   } catch {
     return null
@@ -271,7 +245,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   const end = lastTime ? new Date(lastTime).getTime() : start
   const durationMinutes = (end - start) / 60_000
   const turns = ledger.build()
-  const reported = reportedCost(costState, callsAfterCostState, turns.ts)
+  const reported = reportedCost(costState, callsAfterCostState, turns.timeMs)
   const m = ledgerMetrics(turns, null, durationMinutes, reported)
 
   const session: ParsedSession = {
@@ -281,7 +255,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
     last_activity: lastTime || startTime,
     duration_minutes: durationMinutes,
     user_message_count: m.user_message_count,
-    assistant_message_count: m.assistant_message_count,
+    assistant_message_count: m.orchestrator_assistant_message_count,
     tool_counts: toolCounts,
     skill_counts: skillCounts,
     languages: {},
@@ -318,19 +292,14 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   return { session, ledger: turns, rate_limit_hits: rateLimitHits, cost_state: { state: costState, callsAfter: callsAfterCostState } }
 }
 
-// ─── Sub-agent usage ─────────────────────────────────────────────────────────
-// Transcripts under <dir>/<session>/subagents/ are folded into the session's counters.
-
 function hasTokens(u: TurnUsage): boolean {
   return u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens > 0
 }
 
-/** The .meta.json sidecar names the model an agent was started with; read uncached since it can land after the transcript's last write */
 async function resolveUnknownModel(file: SubagentFile, fallbackModel: string): Promise<string> {
   return (await readAgentMeta(file.meta)).model ?? fallbackModel
 }
 
-/** Model carrying most of the orchestrator's tokens; a fork inherits its parent's */
 function dominantModel(modelUsage: Record<string, ModelUsage>): string | undefined {
   let best: string | undefined
   let bestTokens = -1
@@ -341,12 +310,10 @@ function dominantModel(modelUsage: Record<string, ModelUsage>): string | undefin
   return best
 }
 
-/** An orchestrator quiet for this long is assumed to have no agent running, so its fold is served from foldedCache */
 const QUIET_SESSION_MS = 5 * 60 * 1000
 
-const foldedCache = new Map<string, { mtimeMs: number; promise: Promise<SessionRecord> }>()
+const foldedCache = processCache<string, { mtimeMs: number; promise: Promise<SessionRecord> }>('claude-reader:folded')
 
-/** Fold every sub-agent transcript of a session into its ledger, and re-derive the counters; only called for sessions with a `<session>/` folder */
 async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise<SessionRecord> {
   const { session } = record
   const files = await listSubagentFiles(jsonlPath, session.session_id)
@@ -360,8 +327,6 @@ async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise
     }
   })
 
-  // A model-less orchestrator has nothing in model_usage; bucket its turns
-  // under the fallback model, like sessionCost() prices them
   const orchestratorModeled = hasModeledTurns(record.ledger)
   const ledger = LedgerBuilder.from(record.ledger, m => (m === NO_MODEL && !orchestratorModeled ? FALLBACK_MODEL : m))
   const fallbackModel = (orchestratorModeled && dominantModel(session.model_usage ?? {})) || FALLBACK_MODEL
@@ -371,15 +336,13 @@ async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise
     const scan = scans[i]
     if (!scan || scan.assistantCount === 0) continue
     agentCount++
-    // Model-less agent turns take the sidecar model (or the parent's)
     const unknownModel = hasTokens(scan.unattributedUsage) ? await resolveUnknownModel(files[i], fallbackModel) : fallbackModel
     ledger.appendAgent(scan.ledger, unknownModel)
   }
   if (agentCount === 0) return record
 
   const folded = ledger.build()
-  // The agents' turns count too: one older than the cost-state's start means a process died unreported
-  const reported = reportedCost(record.cost_state?.state ?? null, record.cost_state?.callsAfter ?? false, folded.ts)
+  const reported = reportedCost(record.cost_state?.state ?? null, record.cost_state?.callsAfter ?? false, folded.timeMs)
   const m = ledgerMetrics(folded, null, session.duration_minutes, reported)
   return {
     ...record,
@@ -399,7 +362,6 @@ async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise
   }
 }
 
-/** withAgentUsage, served from foldedCache for sessions that have gone quiet */
 function foldAgentUsage(record: SessionRecord, jsonlPath: string, mtimeMs: number, now: number): Promise<SessionRecord> {
   if (now - mtimeMs < QUIET_SESSION_MS) {
     foldedCache.delete(jsonlPath)
@@ -415,19 +377,86 @@ function foldAgentUsage(record: SessionRecord, jsonlPath: string, mtimeMs: numbe
   return promise
 }
 
-/**
- * Read all sessions from ~/.claude/projects/<slug>/<session>.jsonl, with an
- * mtime-keyed cache. Completed JSONLs never change, so warm calls only re-parse
- * the file(s) actively being written. The returned objects include enrichment
- * fields (slug_name, cc_version, git_branch, has_compaction, has_thinking) so
- * callers don't need a separate second pass. Sub-agent transcripts are folded
- * into each session's token counters, model_usage, agent_model_usage and agent_count.
- */
 export async function getAllParsedSessions(): Promise<ParsedSession[]> {
   return (await getAllSessionRecords()).map(r => r.session)
 }
 
-/** getAllParsedSessions with each session's ledger and rate-limit hits, for the routes that slice or inspect them */
+interface SessionFile {
+  slug: string
+  filePath: string
+  sessionId: string
+  mtimeMs: number
+  hasSessionDir: boolean
+}
+
+async function listSessionFiles(slugs: string[]): Promise<SessionFile[]> {
+  const files: SessionFile[] = []
+  await Promise.all(slugs.map(async (slug) => {
+    const { files: jsonlFiles, dirs } = await listProjectEntries(slug)
+    await Promise.all(jsonlFiles.map(async (filePath) => {
+      try {
+        const stat = await fs.stat(filePath)
+        const sessionId = path.basename(filePath, '.jsonl')
+        files.push({
+          slug,
+          filePath,
+          sessionId,
+          mtimeMs: stat.mtimeMs,
+          hasSessionDir: dirs.has(sessionId),
+        })
+      } catch {}
+    }))
+  }))
+  return files
+}
+
+function evictDeletedSessions(files: SessionFile[]): void {
+  const seen = new Set(files.map(f => f.filePath))
+  for (const key of sessionCache.keys()) {
+    if (!seen.has(key)) sessionCache.delete(key)
+  }
+  for (const key of foldedCache.keys()) {
+    if (!seen.has(key)) foldedCache.delete(key)
+  }
+  const sessionDirs = [...new Set(files.filter(f => f.hasSessionDir).map(f => f.filePath.slice(0, -'.jsonl'.length) + path.sep))]
+  pruneScanCache(key => sessionDirs.some(dir => key.startsWith(dir)))
+}
+
+function parseSessionFileOnce(f: SessionFile): Promise<SessionRecord | null> {
+  const cached = sessionCache.get(f.filePath)
+  if (cached && cached.mtimeMs === f.mtimeMs) return cached.promise
+  const promise = parseSessionFile(f.filePath, f.sessionId).then(record => {
+    if (!record) sessionCache.delete(f.filePath)
+    return record
+  }, err => {
+    sessionCache.delete(f.filePath)
+    throw err
+  })
+  sessionCache.set(f.filePath, { mtimeMs: f.mtimeMs, promise })
+  return promise
+}
+
+async function loadSessionRecord(f: SessionFile, now: number): Promise<SessionRecord | null> {
+  const record = await parseSessionFileOnce(f)
+  return record && f.hasSessionDir ? foldAgentUsage(record, f.filePath, f.mtimeMs, now) : record
+}
+
+function firstCwdBySlug(parsed: { slug: string; record: SessionRecord | null }[]): Map<string, string> {
+  const slugCwd = new Map<string, string>()
+  for (const { slug, record } of parsed) {
+    if (record?.session.cwd && !slugCwd.has(slug)) slugCwd.set(slug, record.session.cwd)
+  }
+  return slugCwd
+}
+
+function refreshProjectCwdCache(slugs: string[], slugCwd: Map<string, string>): void {
+  const knownSlugs = new Set(slugs)
+  for (const slug of projectCwdCache.keys()) {
+    if (!knownSlugs.has(slug) || !slugCwd.has(slug)) projectCwdCache.delete(slug)
+  }
+  for (const [slug, cwd] of slugCwd) projectCwdCache.set(slug, cwd)
+}
+
 export async function getAllSessionRecords(): Promise<SessionRecord[]> {
   let slugs: string[]
   try {
@@ -436,73 +465,13 @@ export async function getAllSessionRecords(): Promise<SessionRecord[]> {
     return []
   }
 
-  type FileEntry = { slug: string; filePath: string; sessionId: string; mtimeMs: number; hasSessionDir: boolean }
-  const fileEntries: FileEntry[] = []
-
-  await Promise.all(slugs.map(async (slug) => {
-    const { files, dirs } = await listProjectEntries(slug)
-    await Promise.all(files.map(async (filePath) => {
-      try {
-        const stat = await fs.stat(filePath)
-        const sessionId = path.basename(filePath, '.jsonl')
-        fileEntries.push({
-          slug,
-          filePath,
-          sessionId,
-          mtimeMs: stat.mtimeMs,
-          hasSessionDir: dirs.has(sessionId),
-        })
-      } catch { /* file vanished between readdir and stat */ }
-    }))
-  }))
-
-  // Evict entries for sessions that no longer exist
-  const seen = new Set(fileEntries.map(f => f.filePath))
-  for (const key of sessionCache.keys()) {
-    if (!seen.has(key)) sessionCache.delete(key)
-  }
-  for (const key of foldedCache.keys()) {
-    if (!seen.has(key)) foldedCache.delete(key)
-  }
-  const sessionDirs = [...new Set(fileEntries.filter(f => f.hasSessionDir).map(f => f.filePath.slice(0, -'.jsonl'.length) + path.sep))]
-  pruneScanCache(key => sessionDirs.some(dir => key.startsWith(dir)))
+  const files = await listSessionFiles(slugs)
+  evictDeletedSessions(files)
   const now = Date.now()
+  const parsed = await mapPool(files, 16, async f => ({ slug: f.slug, record: await loadSessionRecord(f, now) }))
 
-  // Parse (or reuse cached) with bounded concurrency; cache stores the
-  // in-flight promise so concurrent requests for the same file dedupe to one
-  // parse.
-  const parsed = await mapPool(fileEntries, 16, async (f) => {
-    const cached = sessionCache.get(f.filePath)
-    if (cached && cached.mtimeMs === f.mtimeMs) {
-      const record = await cached.promise
-      return { slug: f.slug, record: record && f.hasSessionDir ? await foldAgentUsage(record, f.filePath, f.mtimeMs, now) : record }
-    }
-    // Failed parses are evicted so a transient read error doesn't hide the
-    // session until the file's mtime happens to change again.
-    const promise = parseSessionFile(f.filePath, f.sessionId).then(record => {
-      if (!record) sessionCache.delete(f.filePath)
-      return record
-    }, err => {
-      sessionCache.delete(f.filePath)
-      throw err
-    })
-    sessionCache.set(f.filePath, { mtimeMs: f.mtimeMs, promise })
-    const record = await promise
-    return { slug: f.slug, record: record && f.hasSessionDir ? await foldAgentUsage(record, f.filePath, f.mtimeMs, now) : record }
-  })
-
-  // Build slug → cwd map from any session that captured one
-  const slugCwd = new Map<string, string>()
-  for (const { slug, record } of parsed) {
-    if (record?.session.cwd && !slugCwd.has(slug)) slugCwd.set(slug, record.session.cwd)
-  }
-  // Keep the cross-call cache warm for resolveProjectPath callers, and evict
-  // entries for slugs that vanished or whose scan yielded no cwd this pass.
-  const knownSlugs = new Set(slugs)
-  for (const slug of projectCwdCache.keys()) {
-    if (!knownSlugs.has(slug) || !slugCwd.has(slug)) projectCwdCache.delete(slug)
-  }
-  for (const [slug, cwd] of slugCwd) projectCwdCache.set(slug, cwd)
+  const slugCwd = firstCwdBySlug(parsed)
+  refreshProjectCwdCache(slugs, slugCwd)
 
   const results: SessionRecord[] = []
   for (const { slug, record } of parsed) {
@@ -517,17 +486,13 @@ export async function getAllSessionRecords(): Promise<SessionRecord[]> {
   return results
 }
 
-/** Derive session metadata directly from ~/.claude/projects/<project>/<session>.jsonl */
 export async function readSessionsFromProjectJSONL(): Promise<SessionMeta[]> {
   return getAllParsedSessions()
 }
 
-/** Get all sessions derived from projects/*.jsonl */
 export async function getSessions(): Promise<SessionMeta[]> {
   return getAllParsedSessions()
 }
-
-// ─── Live Sessions (~/.claude/sessions/*.json) ───────────────────────────────
 
 function isPidAlive(pid: number): boolean {
   try {
@@ -538,11 +503,6 @@ function isPidAlive(pid: number): boolean {
   }
 }
 
-/**
- * Read currently running Claude Code processes from ~/.claude/sessions/*.json.
- * Files can linger after a process exits, so each entry is verified against a
- * live pid before being returned.
- */
 export async function readLiveSessions(): Promise<LiveSession[]> {
   const dir = claudePath('sessions')
   try {
@@ -558,7 +518,7 @@ export async function readLiveSessions(): Promise<LiveSession[]> {
             if (parsed.pid && parsed.sessionId && isPidAlive(parsed.pid)) {
               results.push(parsed)
             }
-          } catch { /* skip malformed */ }
+          } catch {}
         })
     )
     return results.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
@@ -566,8 +526,6 @@ export async function readLiveSessions(): Promise<LiveSession[]> {
     return []
   }
 }
-
-// ─── Projects ─────────────────────────────────────────────────────────────────
 
 export async function listProjectSlugs(): Promise<string[]> {
   try {
@@ -584,7 +542,6 @@ export async function listProjectJSONLFiles(slug: string): Promise<string[]> {
   return (await listProjectEntries(slug)).files
 }
 
-/** Session JSONLs of a project plus the names of its sub-directories, from one readdir */
 async function listProjectEntries(slug: string): Promise<{ files: string[]; dirs: Set<string> }> {
   try {
     const dir = claudePath('projects', slug)
@@ -601,7 +558,6 @@ async function listProjectEntries(slug: string): Promise<{ files: string[]; dirs
   }
 }
 
-/** Find which project slug contains a given session ID */
 export async function findSessionSlug(sessionId: string): Promise<string | null> {
   const slugs = await listProjectSlugs()
   for (const slug of slugs) {
@@ -613,7 +569,6 @@ export async function findSessionSlug(sessionId: string): Promise<string | null>
   return null
 }
 
-/** Find the JSONL file path for a given session ID */
 export async function findSessionJSONL(sessionId: string): Promise<string | null> {
   const slugs = await listProjectSlugs()
   for (const slug of slugs) {
@@ -624,8 +579,6 @@ export async function findSessionJSONL(sessionId: string): Promise<string | null
   }
   return null
 }
-
-// ─── Plans ───────────────────────────────────────────────────────────────────
 
 export interface PlanFile {
   path: string
@@ -652,15 +605,13 @@ export async function readPlans(): Promise<PlanFile[]> {
           content: raw,
           mtime: stat.mtime.toISOString(),
         })
-      } catch { /* skip */ }
+      } catch {}
     }
     return results.sort((a, b) => b.mtime.localeCompare(a.mtime))
   } catch {
     return []
   }
 }
-
-// ─── Tasks ───────────────────────────────────────────────────────────────────
 
 export interface TaskItem {
   id?: string
@@ -686,11 +637,6 @@ interface RawTaskFile {
   [key: string]: unknown
 }
 
-/** Current task storage written by the TaskCreate / TaskUpdate tools that
- *  replaced TodoWrite: ~/.claude/tasks/<session-id>/<taskId>.json, one file
- *  per task with {id, subject, description, status, ...}. Each session
- *  directory is surfaced as one TaskSession; mtime is the latest task mtime
- *  in the session so recency sorting stays meaningful. */
 export async function readTaskSessions(): Promise<TaskSession[]> {
   const results: TaskSession[] = []
   try {
@@ -722,7 +668,7 @@ export async function readTaskSessions(): Promise<TaskSession[]> {
               activeForm: task.activeForm,
             })
             if (stat.mtime > latestMtime) latestMtime = stat.mtime
-          } catch { /* skip unreadable task */ }
+          } catch {}
         }
         if (!tasks.length) return
 
@@ -738,15 +684,13 @@ export async function readTaskSessions(): Promise<TaskSession[]> {
           tasks,
           mtime: latestMtime.toISOString(),
         })
-      } catch { /* skip unreadable session dir */ }
+      } catch {}
     })
     return results.sort((a, b) => b.mtime.localeCompare(a.mtime))
   } catch {
     return []
   }
 }
-
-// ─── History ─────────────────────────────────────────────────────────────────
 
 export async function readHistory(limit = 200): Promise<HistoryEntry[]> {
   const entries: HistoryEntry[] = []
@@ -756,13 +700,11 @@ export async function readHistory(limit = 200): Promise<HistoryEntry[]> {
     for (const line of lines.slice(-limit)) {
       try {
         entries.push(JSON.parse(line) as HistoryEntry)
-      } catch { /* skip */ }
+      } catch {}
     }
-  } catch { /* file missing */ }
+  } catch {}
   return entries
 }
-
-// ─── Skills ───────────────────────────────────────────────────────────────────
 
 export interface SkillInfo {
   name: string
@@ -789,7 +731,7 @@ export async function readSkills(): Promise<SkillInfo[]> {
         if (descMatch) description = descMatch[1].trim()
         const triggerMatch = raw.match(/(?:TRIGGER|trigger)[^\n]*\n([\s\S]*?)(?:\n#{1,3}\s|\n---|\n\*\*DO NOT|$)/m)
         if (triggerMatch) triggers = triggerMatch[1].replace(/\s+/g, ' ').trim().slice(0, 200)
-      } catch { /* no SKILL.md */ }
+      } catch {}
       results.push({ name: dir.name, description, triggers, hasSkillMd })
     }
     return results.sort((a, b) => a.name.localeCompare(b.name))
@@ -797,8 +739,6 @@ export async function readSkills(): Promise<SkillInfo[]> {
     return []
   }
 }
-
-// ─── Plugins ──────────────────────────────────────────────────────────────────
 
 export interface PluginInfo {
   id: string
@@ -833,20 +773,12 @@ export async function readInstalledPlugins(): Promise<PluginInfo[]> {
   }
 }
 
-// ─── Config markdown dirs (agents, commands, rules, output-styles) ───────────
-
 export interface ConfigFileInfo {
   name: string
   description: string
   mtime: string
 }
 
-/**
- * List the markdown entries of a ~/.claude config directory. Both single-file
- * entries (commands/foo.md) and directory entries with an entrypoint
- * (skills/foo/SKILL.md) are supported. The description comes from frontmatter
- * `description:` when present, otherwise the first heading or text line.
- */
 export async function readConfigDir(dirName: string, entrypoint?: string): Promise<ConfigFileInfo[]> {
   const dir = claudePath(dirName)
   const results: ConfigFileInfo[] = []
@@ -880,15 +812,13 @@ export async function readConfigDir(dirName: string, entrypoint?: string): Promi
           description = line ? line.replace(/^#+\s*/, '').trim() : ''
         }
         results.push({ name, description: description.slice(0, 300), mtime: stat.mtime.toISOString() })
-      } catch { /* no entrypoint file */ }
+      } catch {}
     }))
     return results.sort((a, b) => a.name.localeCompare(b.name))
   } catch {
     return []
   }
 }
-
-// ─── Settings ─────────────────────────────────────────────────────────────────
 
 export async function readSettings(): Promise<Record<string, unknown>> {
   try {
@@ -898,8 +828,6 @@ export async function readSettings(): Promise<Record<string, unknown>> {
     return {}
   }
 }
-
-// ─── Memory ───────────────────────────────────────────────────────────────────
 
 export type MemoryType = 'user' | 'feedback' | 'project' | 'reference' | 'index' | 'unknown'
 
@@ -963,20 +891,16 @@ export async function readMemories(): Promise<MemoryEntry[]> {
                   mtime: stat.mtime.toISOString(),
                   isIndex,
                 })
-              } catch { /* skip */ }
+              } catch {}
             })
           )
-        } catch { /* no memory dir */ }
+        } catch {}
       })
     )
-  } catch { /* skip */ }
+  } catch {}
   return results.sort((a, b) => b.mtime.localeCompare(a.mtime))
 }
 
-// ─── Recent turns (for rolling usage windows) ──────────────────────────────────
-
-/** One assistant turn reduced to what the usage gauge needs: when it happened,
- *  what it cost (API-equivalent), and its raw token split. */
 export interface UsageTurn {
   ts: number
   model: string
@@ -987,12 +911,22 @@ export interface UsageTurn {
   cacheWriteTokens: number
 }
 
-// Parsed turns are cached per file, keyed on mtime, so the frequently-polled
-// /api/usage endpoint only re-reads files written since the last scan. Cached
-// rows were filtered with an earlier (smaller) sinceMs; since sinceMs only
-// moves forward, every cached turn stays valid and the window math re-filters
-// by timestamp anyway, so reusing them can't admit stale data.
-const fileTurnsCache = new Map<string, { mtimeMs: number; turns: UsageTurn[] }>()
+interface FileTurns {
+  mtimeMs: number
+  sinceMs: number
+  turns: UsageTurn[]
+}
+
+const fileTurnsCache = processCache<string, FileTurns>('claude-reader:file-turns')
+
+async function fileTurnsSince(filePath: string, mtimeMs: number, sinceMs: number): Promise<UsageTurn[]> {
+  const cached = fileTurnsCache.get(filePath)
+  const turns = cached && cached.mtimeMs === mtimeMs && cached.sinceMs <= sinceMs
+    ? cached.turns.filter(t => t.ts >= sinceMs)
+    : await extractTurns(filePath, sinceMs)
+  fileTurnsCache.set(filePath, { mtimeMs, sinceMs, turns })
+  return turns
+}
 
 function extractTurns(filePath: string, sinceMs: number): Promise<UsageTurn[]> {
   const turns: UsageTurn[] = []
@@ -1033,13 +967,6 @@ function extractTurns(filePath: string, sinceMs: number): Promise<UsageTurn[]> {
   }).then(() => turns)
 }
 
-/**
- * Collect every assistant turn across all projects with a timestamp at or after
- * `sinceMs`. Files whose mtime predates `sinceMs` can't hold a newer turn, so
- * they're skipped without opening — this keeps a 7-day scan cheap even with a
- * large ~/.claude/projects. Unlike getAllParsedSessions (which aggregates per
- * file), this returns per-turn rows so callers can slice arbitrary time windows.
- */
 export async function getRecentTurns(sinceMs: number): Promise<UsageTurn[]> {
   const slugs = await listProjectSlugs().catch(() => [])
   const turns: UsageTurn[] = []
@@ -1051,21 +978,14 @@ export async function getRecentTurns(sinceMs: number): Promise<UsageTurn[]> {
       try {
         mtimeMs = (await fs.stat(filePath)).mtimeMs
       } catch {
-        fileTurnsCache.delete(filePath) // file vanished
+        fileTurnsCache.delete(filePath)
         return
       }
       if (mtimeMs < sinceMs) {
-        fileTurnsCache.delete(filePath) // aged out of the window for good
+        fileTurnsCache.delete(filePath)
         return
       }
-      const cached = fileTurnsCache.get(filePath)
-      const fileTurns = cached && cached.mtimeMs === mtimeMs
-        ? cached.turns
-        : await extractTurns(filePath, sinceMs)
-      if (!cached || cached.mtimeMs !== mtimeMs) {
-        fileTurnsCache.set(filePath, { mtimeMs, turns: fileTurns })
-      }
-      for (const t of fileTurns) turns.push(t)
+      for (const t of await fileTurnsSince(filePath, mtimeMs, sinceMs)) turns.push(t)
     })
   }))
 
@@ -1073,42 +993,30 @@ export async function getRecentTurns(sinceMs: number): Promise<UsageTurn[]> {
   return turns
 }
 
-// ─── Account info (~/.claude.json) ──────────────────────────────────────────────
-
-/** The subset of ~/.claude.json we use to auto-detect the plan for the usage
- *  gauge. This file lives in $HOME, not under CLAUDE_CONFIG_DIR. */
 export interface ClaudeAccountInfo {
-  organizationType?: string      // e.g. "claude_pro", "claude_max"
-  rateLimitTier?: string         // e.g. "default_claude_ai"
+  organizationType?: string
+  rateLimitTier?: string
   hasExtraUsageEnabled?: boolean
 }
 
-export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
-  // Normally this lives in $HOME, but the --demo dataset writes a fictional
-  // copy alongside its config dir, so prefer CLAUDE_CONFIG_DIR when it's set
-  // (keeps demo data isolated from the user's real ~/.claude.json).
-  const candidates = process.env.CLAUDE_CONFIG_DIR
-    ? [path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json'), path.join(os.homedir(), '.claude.json')]
-    : [path.join(os.homedir(), '.claude.json')]
-
-  for (const file of candidates) {
-    try {
-      const raw = await fs.readFile(file, 'utf-8')
-      const json = JSON.parse(raw) as { oauthAccount?: Record<string, unknown> }
-      const acct = json.oauthAccount ?? {}
-      return {
-        organizationType: typeof acct.organizationType === 'string' ? acct.organizationType : undefined,
-        rateLimitTier: typeof acct.organizationRateLimitTier === 'string' ? acct.organizationRateLimitTier : undefined,
-        hasExtraUsageEnabled: typeof acct.hasExtraUsageEnabled === 'boolean' ? acct.hasExtraUsageEnabled : undefined,
-      }
-    } catch {
-      // try the next candidate
-    }
-  }
-  return {}
+function claudeGlobalConfigPath(): string {
+  return path.join(claudeConfigDir() ?? os.homedir(), '.claude.json')
 }
 
-// ─── Storage size ─────────────────────────────────────────────────────────────
+export async function readAccountInfo(): Promise<ClaudeAccountInfo> {
+  try {
+    const raw = await fs.readFile(claudeGlobalConfigPath(), 'utf-8')
+    const json = JSON.parse(raw) as { oauthAccount?: Record<string, unknown> }
+    const acct = json.oauthAccount ?? {}
+    return {
+      organizationType: typeof acct.organizationType === 'string' ? acct.organizationType : undefined,
+      rateLimitTier: typeof acct.organizationRateLimitTier === 'string' ? acct.organizationRateLimitTier : undefined,
+      hasExtraUsageEnabled: typeof acct.hasExtraUsageEnabled === 'boolean' ? acct.hasExtraUsageEnabled : undefined,
+    }
+  } catch {
+    return {}
+  }
+}
 
 export async function getClaudeStorageBytes(): Promise<number> {
   async function dirSize(dirPath: string): Promise<number> {
@@ -1124,11 +1032,11 @@ export async function getClaudeStorageBytes(): Promise<number> {
             try {
               const stat = await fs.stat(full)
               total += stat.size
-            } catch { /* skip */ }
+            } catch {}
           }
         })
       )
-    } catch { /* skip inaccessible dirs */ }
+    } catch {}
     return total
   }
   return dirSize(claudeDir())

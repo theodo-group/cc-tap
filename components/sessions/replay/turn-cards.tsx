@@ -1,14 +1,15 @@
 'use client'
 
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { ToolCallBadge } from './tool-call-badge'
 import { CompactionCard } from './compaction-card'
 import { AssistantMarkdown } from './assistant-markdown'
 import { UserToolResult } from './user-tool-result'
+import { useSearchDisclosure } from './use-search-disclosure'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import type { ReplayTurn, CompactionEvent } from '@/types/claude'
-import type { TurnMatch } from '@/lib/replay-search'
+import { resultPart, type TurnMatch } from '@/lib/replay-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -20,12 +21,11 @@ function SidechainBadge() {
       variant="outline"
       className="text-[11px] px-1.5 py-0 h-5 gap-1 text-purple-700 border-purple-500/30 bg-purple-500/10 dark:text-purple-300"
     >
-      <Bot className="w-3 h-3" /> subagent
+      <Bot className="w-3 h-3" /> sub-agent
     </Badge>
   )
 }
 
-/** Show “Show more” when assistant text exceeds this length (markdown; avoid slicing mid-block). */
 const ASSISTANT_COLLAPSE_THRESHOLD = 900
 
 interface TurnCardProps {
@@ -33,8 +33,6 @@ interface TurnCardProps {
   turnNumber: number
   compactionBefore?: CompactionEvent
   toolResults: Map<string, { content: string; is_error: boolean }>
-  /** where the search found its terms in this turn, given to the turn the
-   *  reader is on: what holds a hit opens itself so the highlight can be seen */
   match?: TurnMatch
 }
 
@@ -77,26 +75,23 @@ function UserTurnCardView({ turn, compactionBefore, match }: TurnCardProps) {
       {compactionBefore && <CompactionCard event={compactionBefore} />}
 
       <div className={cn('mb-5 flex flex-col items-end gap-1.5', turn.is_sidechain && 'pl-6 border-l-2 border-purple-500/25')}>
-        {/* Timestamp label */}
         <span className="flex items-center gap-2 text-[11px] text-muted-foreground/40 pr-1">
           {turn.is_sidechain && <SidechainBadge />}
           {new Date(turn.timestamp).toLocaleTimeString()}
         </span>
 
-        {/* User bubble (right-aligned) */}
         {turn.text && (
           <div className="max-w-[85%] bg-primary/10 border border-primary/20 rounded-2xl rounded-tr-sm px-4 py-3">
-            <p className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
+            <p data-search-part="text" className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
               {turn.text}
             </p>
           </div>
         )}
 
-        {/* Tool results (user feedback) */}
         {turn.tool_results && turn.tool_results.length > 0 && (
           <div className="flex w-full max-w-[90%] flex-col gap-2">
             {turn.tool_results.map(r => (
-              <UserToolResult key={r.tool_use_id} content={r.content} isError={r.is_error} matched={match?.results.has(r.tool_use_id)} />
+              <UserToolResult key={r.tool_use_id} content={r.content} isError={r.is_error} matched={match?.results.has(r.tool_use_id)} searchPart={resultPart(r.tool_use_id)} />
             ))}
           </div>
         )}
@@ -106,12 +101,9 @@ function UserTurnCardView({ turn, compactionBefore, match }: TurnCardProps) {
 }
 
 function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCardProps) {
-  // null until the reader decides; a search hit inside opens the part meanwhile
-  const [thinkingOpen, setThinkingOpen] = useState<boolean | null>(null)
-  const [expanded, setExpanded] = useState<boolean | null>(null)
   const inThinking = match?.thinking ?? false
-  const isThinkingOpen = thinkingOpen ?? inThinking
-  const isExpanded = expanded ?? (match?.text ?? false)
+  const { open: isThinkingOpen, toggle: toggleThinking } = useSearchDisclosure(inThinking)
+  const { open: isExpanded, toggle: toggleExpanded } = useSearchDisclosure(match?.text ?? false)
 
   const modelShort = (turn.model && modelLabel(turn.model)) ?? turn.model ?? 'Claude'
 
@@ -120,7 +112,6 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
 
   return (
     <div className={cn('mb-6 flex flex-col gap-1.5', turn.is_sidechain && 'pl-6 border-l-2 border-purple-500/25')}>
-      {/* Header row */}
       <div className="flex items-center gap-2 flex-wrap">
         <div className="flex items-center gap-1.5">
           <div className="w-6 h-6 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
@@ -141,7 +132,6 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
         )}
       </div>
 
-      {/* Thinking block */}
       {turn.has_thinking && (
         <div className="ml-8">
           <Button
@@ -149,7 +139,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             variant="ghost"
             size="sm"
             className="h-auto gap-1.5 px-2 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-500/10 hover:text-indigo-900 dark:text-indigo-400/90 dark:hover:text-indigo-300"
-            onClick={() => setThinkingOpen(!isThinkingOpen)}
+            onClick={toggleThinking}
           >
             <Brain className="h-3.5 w-3.5 shrink-0" />
             Extended thinking
@@ -159,8 +149,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
           </Button>
           {isThinkingOpen && turn.thinking_text && (
             <div className="mt-1 bg-indigo-50 border border-indigo-200/80 rounded-xl px-4 py-3 dark:bg-indigo-950/20 dark:border-indigo-800/25">
-              <pre className="text-xs text-indigo-950/90 whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed dark:text-indigo-200/50">
-                {/* A hit can sit past the cut, so a searched turn shows the whole thinking */}
+              <pre data-search-part="thinking" className="text-xs text-indigo-950/90 whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed dark:text-indigo-200/50">
                 {inThinking ? turn.thinking_text : turn.thinking_text.slice(0, 3000)}
                 {!inThinking && turn.thinking_text.length > 3000 && (
                   <span className="text-indigo-400/40"> …[{(turn.thinking_text.length - 3000).toLocaleString()} more chars]</span>
@@ -171,22 +160,19 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
         </div>
       )}
 
-      {/* Tool calls */}
       {turn.tool_calls && turn.tool_calls.length > 0 && (
         <div className="ml-8 space-y-1">
           {turn.tool_calls.map(tc => (
             <ToolCallBadge
               key={tc.id}
               tool={tc}
-              result={toolResults.get(tc.id)}
+              failed={toolResults.get(tc.id)?.is_error}
               inInput={match?.inputs.has(tc.id)}
-              inResult={match?.results.has(tc.id)}
             />
           ))}
         </div>
       )}
 
-      {/* Response text bubble */}
       {textToShow && (
         <div className="ml-8">
           <div className="rounded-2xl rounded-tl-sm border border-border/60 bg-card px-4 py-3">
@@ -196,7 +182,9 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
                 needsExpandToggle && !isExpanded && 'max-h-112 overflow-hidden'
               )}
             >
-              <AssistantMarkdown content={textToShow} />
+              <div data-search-part="text">
+                <AssistantMarkdown content={textToShow} />
+              </div>
               {needsExpandToggle && !isExpanded && (
                 <div
                   className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-card to-transparent"
@@ -210,7 +198,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
                 variant="ghost"
                 size="sm"
                 className="mt-2 h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => setExpanded(!isExpanded)}
+                onClick={toggleExpanded}
               >
                 {isExpanded ? (
                   <>
@@ -227,7 +215,6 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
         </div>
       )}
 
-      {/* Token breakdown */}
       {turn.usage && (
         <div className="ml-8 mt-0.5">
           <TokenBreakdown turn={turn} />
@@ -237,8 +224,5 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
   )
 }
 
-/* A keystroke in the find bar re-renders the list, and a long session holds
-   hundreds of mounted cards. Only the turn the arrows are on takes a new
-   `match`, so every other card can keep the tree it already has. */
 export const UserTurnCard = memo(UserTurnCardView)
 export const AssistantTurnCard = memo(AssistantTurnCardView)

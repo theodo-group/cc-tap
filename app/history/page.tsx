@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Search, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -74,19 +75,18 @@ export default function HistoryPage() {
 
         {data && (
           <>
-            {/* Search + count */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               <div className="relative flex-1 w-full">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search commands…"
+                  placeholder="Search history…"
                   value={search}
                   onChange={e => handleSearch(e.target.value)}
                   className="pl-9"
                 />
               </div>
               <Badge variant="outline" className="whitespace-nowrap text-sm px-3 py-1.5">
-                {entries.length.toLocaleString()} entries
+                {entries.length.toLocaleString()} {pluralize(entries.length, 'entry', 'entries')}
               </Badge>
             </div>
 

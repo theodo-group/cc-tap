@@ -4,7 +4,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { formatCost } from '@/lib/decode'
+import { formatCost, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import type { InsightsResponse } from '@/app/api/insights/route'
 import type { Insight } from '@/lib/insights'
@@ -165,7 +165,6 @@ export default function InsightsPage() {
               </Alert>
             )}
 
-            {/* Hero cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -191,7 +190,6 @@ export default function InsightsPage() {
               <BudgetCard budget={data.budget} onSaved={() => mutate()} />
             </div>
 
-            {/* Insight cards */}
             {data.insights.length === 0 ? (
               <Card>
                 <CardContent className="flex items-center gap-3 py-8 justify-center text-muted-foreground">
@@ -218,7 +216,7 @@ export default function InsightsPage() {
                           </Badge>
                         )}
                         {insight.affected_sessions > 0 && (
-                          <span className="text-xs text-muted-foreground">{insight.affected_sessions} sessions</span>
+                          <span className="text-xs text-muted-foreground">{insight.affected_sessions} {pluralize(insight.affected_sessions, 'session')}</span>
                         )}
                       </div>
                     </CardHeader>

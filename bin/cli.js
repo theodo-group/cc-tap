@@ -1,32 +1,39 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
 
-const { spawn, spawnSync, exec } = require('child_process')
+const { spawn, spawnSync } = require('child_process')
 const net  = require('net')
 const os   = require('os')
 const path = require('path')
 const fs   = require('fs')
 
 const { openPath } = require('./open-path')
+const { resolveBindHost, LOOPBACK } = require('./bind-host')
 const { readBasePath } = require('./read-base-path')
+const { demoDirs } = require('./demo-dirs')
+const { isBundleFile, readBundle, unpackBundle } = require('./session-bundle')
 
 const PKG_DIR    = path.join(__dirname, '..')
 const STANDALONE = path.join(PKG_DIR, '.next', 'standalone')
 const SERVER_JS  = path.join(STANDALONE, 'server.js')
+const SERVER_NODE_FLAGS = ['--disable-warning=ExperimentalWarning']
+const SERVER_READY = /Local:|ready|started server|listening on/i
 
-// ANSI helpers — Claude's warm orange palette
-const O   = '\x1b[38;5;208m'  // orange
-const O2  = '\x1b[38;5;214m'  // amber
+const O   = '\x1b[38;5;208m'
+const O2  = '\x1b[38;5;214m'
 const DIM = '\x1b[2m'
 const B   = '\x1b[1m'
 const R   = '\x1b[0m'
 
-// OSC 8 terminal hyperlink
-function link(text, url) {
+const SHOW_CURSOR              = '\x1b[?25h'
+const DISABLE_BRACKETED_PASTE  = '\x1b[?2004l'
+const DISABLE_MOUSE_TRACKING   = '\x1b[?1000l'
+const DISABLE_SGR_MOUSE_FORMAT = '\x1b[?1006l'
+
+function terminalHyperlink(text, url) {
   return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`
 }
 
-function printBanner() {
+function printBanner(env) {
   const art = [
     `${O}${B} ██████╗ ██████╗     ████████╗ █████╗ ██████╗${R}`,
     `${O}${B}██╔════╝██╔════╝     ╚══██╔══╝██╔══██╗██╔══██╗${R}`,
@@ -36,29 +43,32 @@ function printBanner() {
     `${O}${B} ╚═════╝ ╚═════╝        ╚═╝   ╚═╝  ╚═╝╚═╝${R}`,
   ]
 
-  const author   = link(`${O2}Arindam${R}`, 'https://github.com/Arindam200')
-  const upstream = link(`${O2}cc-lens${R}`, 'https://github.com/Arindam200/cc-lens')
+  const author   = terminalHyperlink(`${O2}Arindam${R}`, 'https://github.com/Arindam200')
+  const upstream = terminalHyperlink(`${O2}cc-lens${R}`, 'https://github.com/Arindam200/cc-lens')
 
   console.log()
   art.forEach((line) => console.log('  ' + line))
   console.log()
-  const configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
+  const configDir = env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
   console.log(`  ${B}${O}Claude Code Lens${R} ${DIM}(cc-tap)${R}   ${DIM}—  your ~/.claude/ at a glance${R}`)
   console.log(`  ${DIM}Theodo fork of ${R}${upstream}${DIM} · originally made with ♥ by ${R}${author}`)
   console.log()
-  if (process.env.CC_LENS_DEMO) {
+  if (env.CC_TAP_BUNDLE) {
+    console.log(`  ${B}${O}● SHARED SESSION${R}  ${DIM}— a redacted bundle. Your real ~/.claude/ is not read.${R}`)
+    console.log(`  ${DIM}Run ${R}${O2}npx cc-tap${R}${DIM} (no --open) to see your own data.${R}`)
+  } else if (env.CC_LENS_DEMO) {
     console.log(`  ${B}${O}● DEMO MODE${R}  ${DIM}— fictional sample data. Your real ~/.claude/ is not read.${R}`)
     console.log(`  ${DIM}Run ${R}${O2}npx cc-tap${R}${DIM} (no --demo) to see your own data.${R}`)
   } else {
     console.log(`  ${DIM}Config dir:${R}  ${O2}${configDir}${R}`)
-    if (process.env.CLAUDE_CONFIG_DIR) {
+    if (env.CLAUDE_CONFIG_DIR) {
       console.log(`  ${DIM}             (from CLAUDE_CONFIG_DIR)${R}`)
     }
   }
   console.log()
 }
 
-function findFreePort(port = 3000, host = '127.0.0.1') {
+function findFreePort(port = 3000, host = LOOPBACK) {
   return new Promise((resolve) => {
     const server = net.createServer()
     server.unref()
@@ -99,6 +109,9 @@ function printHelp() {
                     cc-tap before you have history, or for screenshots/demos.
     --open <path>   Open the browser on that app path instead of the overview,
                     e.g. ${O2}/sessions/<id>${R}.
+    --open <file>   Open a session bundle (${O2}.cctap${R}) a colleague exported with
+                    the Share button of a session page. Only the bundle is
+                    shown; your own ~/.claude/ is not read.
     --host <host>   Address to bind (default ${O2}127.0.0.1${R}, loopback only).
                     Set ${O2}0.0.0.0${R} to expose on your LAN. Env: ${O2}CC_LENS_HOST${R}.
     --port <port>   Port to listen on (default ${O2}3000${R}; auto-increments if
@@ -112,27 +125,52 @@ function printHelp() {
 `)
 }
 
-/** Generate a fresh fictional dataset and return the dir to point CC at. The
- *  data is regenerated on every --demo launch so its dates always end "today".
- *  Nothing from the real ~/.claude/ is read. */
 function prepareDemoData() {
-  const demoDir = path.join(process.env.CC_LENS_CONFIG_DIR ?? path.join(os.homedir(), '.cc-lens'), 'demo', '.claude')
+  const dirs = demoDirs(process.env)
   try {
     const { generate } = require('./generate-sample.js')
-    generate(demoDir, { days: 90, seed: 42 })
+    generate(dirs.CLAUDE_CONFIG_DIR, { days: 90, seed: 42 })
   } catch (err) {
     console.error(`  ${O}✗${R}  Could not build the demo dataset: ${err?.message ?? err}`)
     process.exit(1)
   }
-  return demoDir
+  return dirs
+}
+
+function browserOpenerCommand(url) {
+  if (process.platform === 'darwin') return ['open', [url]]
+  if (process.platform === 'win32')  return ['rundll32', ['url.dll,FileProtocolHandler', url]]
+  return ['xdg-open', [url]]
+}
+
+/** Unpack a session bundle into a throwaway config dir, removed on exit.
+ *  Returns the dir, the checked bundle and the page to land on. */
+function prepareBundle(file) {
+  let dir
+  try {
+    const bundle = readBundle(file)
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tap-bundle-'))
+    const landing = unpackBundle(bundle, path.join(dir, '.claude'))
+    return { dir, landing, bundle }
+  } catch (err) {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true })
+    console.error(`  ${O}✗${R}  Could not open ${file}: ${err?.message ?? err}`)
+    process.exit(1)
+  }
+}
+
+/** A bundle wins over --demo and over a demo flag inherited from the shell */
+function sharedSessionEnv(dir) {
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(dir, '.claude'), CC_TAP_BUNDLE: '1' }
+  delete env.CC_LENS_DEMO
+  return env
 }
 
 function openBrowser(url) {
-  const cmd =
-    process.platform === 'darwin' ? `open "${url}"` :
-    process.platform === 'win32'  ? `start "" "${url}"` :
-                                    `xdg-open "${url}"`
-  exec(cmd)
+  const [command, commandArgs] = browserOpenerCommand(url)
+  const opener = spawn(command, commandArgs, { stdio: 'ignore', detached: true })
+  opener.on('error', () => console.log(`  ${O}!${R}  Could not open a browser; visit ${B}${url}${R} yourself.`))
+  opener.unref()
 }
 
 function parseArgs(argv) {
@@ -159,22 +197,22 @@ function requireStandaloneBuild() {
   }
 }
 
-/** Boot the standalone server silently on a free loopback port. */
+function spawnServer({ env, port, hostname, stdin }) {
+  return spawn(process.execPath, [...SERVER_NODE_FLAGS, SERVER_JS], {
+    cwd: path.dirname(SERVER_JS),
+    stdio: [stdin, 'pipe', 'pipe'],
+    env: { ...env, PORT: String(port), HOSTNAME: hostname, NODE_ENV: 'production' },
+  })
+}
+
 async function startSilentServer() {
   const port = await findFreePort(49500)
-  // --disable-warning=ExperimentalWarning: the app reads the inspector DB via
-  // node:sqlite, which emits an ExperimentalWarning on load. Suppress it so the
-  // silent server doesn't leak the warning into stdout/stderr we parse below.
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER_JS], {
-    cwd: path.dirname(SERVER_JS),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PORT: String(port), HOSTNAME: '127.0.0.1', NODE_ENV: 'production' },
-  })
-  const url = `http://127.0.0.1:${port}${readBasePath(STANDALONE)}`
+  const child = spawnServer({ env: process.env, port, hostname: LOOPBACK, stdin: 'ignore' })
+  const url = `http://${LOOPBACK}:${port}${readBasePath(STANDALONE)}`
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('server did not start within 30s')), 30_000)
     function check(d) {
-      if (/Local:|ready|started server|listening on/i.test(d.toString())) {
+      if (SERVER_READY.test(d.toString())) {
         clearTimeout(timer)
         resolve()
       }
@@ -186,8 +224,6 @@ async function startSilentServer() {
   return { child, url }
 }
 
-/** fetch with a deadline so a stalled endpoint can't hang the command forever
- *  (which would also keep the `finally { child.kill() }` cleanup from running). */
 async function fetchWithTimeout(url, options = {}, timeoutMs = 120_000) {
   try {
     return await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) })
@@ -199,9 +235,8 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 120_000) {
   }
 }
 
-// cc-tap push --to <hub-url> --name <you> [--email x] [--machine x] [--titles] [--token x]
 async function runPush(args) {
-  printBanner()
+  printBanner(process.env)
   requireStandaloneBuild()
 
   const to = args.to
@@ -248,11 +283,8 @@ async function runPush(args) {
   }
 }
 
-// cc-tap digest [--days 7] [--team]
-// Prints a formatted spend digest in the terminal. Slack/webhook alerts are
-// a managed-version feature and intentionally absent from the npm package.
 async function runDigest(args) {
-  printBanner()
+  printBanner(process.env)
   requireStandaloneBuild()
 
   const days = Number(args.days) >= 1 ? Math.floor(Number(args.days)) : 7
@@ -320,44 +352,33 @@ async function main() {
     return
   }
 
-  // --demo: point Claude Code Lens at a freshly generated fictional dataset.
-  // Set before printBanner so the banner reflects the demo config dir.
-  if (args.demo) {
-    const demoDir = prepareDemoData()
-    process.env.CLAUDE_CONFIG_DIR = demoDir
-    process.env.CC_LENS_DEMO = '1'
-  }
+  const shared = isBundleFile(args.open) ? prepareBundle(args.open) : null
+  const serverEnv = shared ? sharedSessionEnv(shared.dir)
+    : args.demo ? { ...process.env, ...prepareDemoData(), CC_LENS_DEMO: '1' }
+    : process.env
 
-  printBanner()
+  printBanner(serverEnv)
   requireStandaloneBuild()
 
-  // Bind to loopback only by default — this server exposes private Claude
-  // history. Opt into LAN access with `--host 0.0.0.0` or CC_LENS_HOST.
-  // We intentionally do NOT read $HOSTNAME: many shells and containers export
-  // it as the machine name, which both breaks http://localhost and can bind
-  // wider than intended (issue #21).
-  const hostname = (typeof args.host === 'string' && args.host) || process.env.CC_LENS_HOST || '127.0.0.1'
+  const hostname = resolveBindHost(args, process.env)
   const port     = await findFreePort(Number(args.port ?? process.env.PORT) || 3000, hostname)
   const url      = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}${readBasePath(STANDALONE)}`
-  // --open /sessions/<id>: land on that page rather than the overview.
-  const landing  = openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
-  if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a plain app path (e.g. /sessions/<id>).`)
+  const landing  = shared ? shared.landing : openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
+  if (shared) {
+    const { bundle } = shared
+    const what = [bundle.title || bundle.project, bundle.exportedAt && `exported ${bundle.exportedAt.slice(0, 10)}`].filter(Boolean).join(', ')
+    console.log(`  ${DIM}Session:${R}     ${O2}${bundle.sessionId}${R}${what ? `  ${DIM}(${what})${R}` : ''}`)
+  }
+  if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a session bundle on disk nor a plain app path (e.g. /sessions/<id>).`)
 
   console.log(`  ${DIM}Starting server on${R} ${O2}${B}${url}${R}`)
   console.log(`  ${DIM}Inspector proxy is launched on demand from the dashboard.${R}\n`)
 
-  // --disable-warning=ExperimentalWarning: the app reads the inspector DB via
-  // node:sqlite, which emits an ExperimentalWarning on load. Suppress it so it
-  // doesn't print above the dashboard's own startup output.
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', SERVER_JS], {
-    cwd: path.dirname(SERVER_JS),
-    stdio: [process.platform === 'win32' ? 'ignore' : 'inherit', 'pipe', 'pipe'],
-    env: { ...process.env, PORT: String(port), HOSTNAME: hostname, NODE_ENV: 'production' },
-  })
+  const child = spawnServer({ env: serverEnv, port, hostname, stdin: process.platform === 'win32' ? 'ignore' : 'inherit' })
 
   let opened = false
   function checkReady(text) {
-    if (!opened && /Local:|ready|started server|listening on/i.test(text)) {
+    if (!opened && SERVER_READY.test(text)) {
       opened = true
       console.log(`\n  ${O}✓${R}  Opening ${B}${url}${landing}${R} in your browser…\n`)
       openBrowser(`${url}${landing}`)
@@ -367,31 +388,28 @@ async function main() {
   child.stdout.on('data', (d) => { process.stdout.write(d); checkReady(d.toString()) })
   child.stderr.on('data', (d) => { process.stderr.write(d); checkReady(d.toString()) })
 
-  // Tools in the `next dev` stack query the terminal (OSC 11 background color,
-  // cursor position, device attributes). Those replies arrive on stdin; if we
-  // die before consuming them — and without resetting input modes — they leak
-  // into the shell as garbage. Restore the terminal on the way out.
   function restoreTerminal() {
-    try { if (process.stdin.isTTY) process.stdin.setRawMode(false) } catch { /* */ }
-    // show cursor; disable bracketed-paste and mouse reporting if left on
-    try { if (process.stdout.isTTY) process.stdout.write('\x1b[?25h\x1b[?2004l\x1b[?1000l\x1b[?1006l') } catch { /* */ }
-    try { spawnSync('stty', ['sane'], { stdio: 'inherit' }) } catch { /* */ }
+    try { if (process.stdin.isTTY) process.stdin.setRawMode(false) } catch {}
+    try { if (process.stdout.isTTY) process.stdout.write(SHOW_CURSOR + DISABLE_BRACKETED_PASTE + DISABLE_MOUSE_TRACKING + DISABLE_SGR_MOUSE_FORMAT) } catch {}
+    try { spawnSync('stty', ['sane'], { stdio: 'inherit' }) } catch {}
   }
 
-  // Forward the signal and let the server exit on its own (so it can drain the
-  // pending query replies) rather than killing + exiting in the same tick.
-  let exiting = false
-  function shutdown(signal) {
-    if (exiting) return
-    exiting = true
-    try { child.kill(signal) } catch { /* */ }
+  let signalForwarded = false
+  function forwardSignal(signal) {
+    if (signalForwarded) return
+    signalForwarded = true
+    try { child.kill(signal) } catch {}
   }
 
-  child.on('exit', (code) => { restoreTerminal(); process.exit(code ?? 0) })
+  child.on('exit', (code) => {
+    restoreTerminal()
+    // The unpacked bundle is someone else's session: do not leave it behind
+    if (shared) { try { fs.rmSync(shared.dir, { recursive: true, force: true }) } catch {} }
+    process.exit(code ?? 0)
+  })
 
-  // Windows doesn't support POSIX signals — child.kill() still works cross-platform.
-  process.on('SIGINT',  () => shutdown('SIGINT'))
-  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT',  () => forwardSignal('SIGINT'))
+  process.on('SIGTERM', () => forwardSignal('SIGTERM'))
 }
 
 main().catch((err) => { console.error(err); process.exit(1) })

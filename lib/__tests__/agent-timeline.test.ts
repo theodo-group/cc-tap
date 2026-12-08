@@ -3,7 +3,8 @@ import { mkdtemp, mkdir, writeFile, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import path from 'path'
 import { parseAgentTimeline, resolveOutcome } from '@/lib/agent-timeline'
-import { isHumanPrompt, parseNotifications } from '@/lib/transcript-scan'
+import { humanPromptText, parseNotifications } from '@/lib/transcript-scan'
+import type { ContentBlock, TranscriptLine } from '@/lib/transcript-line'
 
 const SESSION = 'sess-1'
 let dir: string
@@ -37,7 +38,6 @@ beforeAll(async () => {
     { type: 'user', uuid: 'u5', timestamp: T(20), message: { role: 'user', content: 'Thanks, ship it' } },
   ]))
 
-  // Agent aaa: depth 1, completed, launches a child
   await writeFile(path.join(sub, 'agent-aaa.meta.json'), JSON.stringify({ agentType: 'claude', description: 'Implement backend', toolUseId: 'toolu_A', spawnDepth: 1, model: 'opus' }))
   await writeFile(path.join(sub, 'agent-aaa.jsonl'), jsonl([
     { type: 'user', agentId: 'aaa', isSidechain: true, timestamp: T(0, 6), message: { role: 'user', content: 'You are backend' } },
@@ -47,19 +47,16 @@ beforeAll(async () => {
     { type: 'user', agentId: 'aaa', timestamp: T(3), message: { role: 'user', content: '<task-notification>\n<task-id>ddd</task-id>\n<status>failed</status>\n</task-notification>' } },
     { type: 'assistant', agentId: 'aaa', timestamp: T(4), message: { role: 'assistant', model: 'claude-opus-4-8', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: 'done' }] } },
   ]))
-  // Child ddd: depth 2, failed
   await writeFile(path.join(sub, 'agent-ddd.meta.json'), JSON.stringify({ agentType: 'general-purpose', description: 'Child verify', toolUseId: 'toolu_child', spawnDepth: 2 }))
   await writeFile(path.join(sub, 'agent-ddd.jsonl'), jsonl([
     { type: 'user', agentId: 'ddd', timestamp: T(1, 10), message: { role: 'user', content: 'verify' } },
     { type: 'assistant', agentId: 'ddd', timestamp: T(2, 50), message: { role: 'assistant', model: 'claude-sonnet-4-6', usage: { input_tokens: 5, output_tokens: 5 }, content: [] } },
   ]))
-  // Agent bbb: no notification, nudged, old -> unknown
   await writeFile(path.join(sub, 'agent-bbb.meta.json'), JSON.stringify({ agentType: 'claude', description: 'Review', toolUseId: 'toolu_B', spawnDepth: 1 }))
   await writeFile(path.join(sub, 'agent-bbb.jsonl'), jsonl([
     { type: 'user', agentId: 'bbb', timestamp: T(0, 7), message: { role: 'user', content: 'You are reviewer' } },
     { type: 'assistant', agentId: 'bbb', timestamp: T(8), message: { role: 'assistant', model: 'claude-opus-4-8', usage: { input_tokens: 5, output_tokens: 5 }, content: [] } },
   ]))
-  // Agent ccc: stopped via TaskStop
   await writeFile(path.join(sub, 'agent-ccc.meta.json'), JSON.stringify({ agentType: 'claude', description: 'Doomed', toolUseId: 'toolu_C', spawnDepth: 1 }))
   await writeFile(path.join(sub, 'agent-ccc.jsonl'), jsonl([
     { type: 'user', agentId: 'ccc', timestamp: T(0, 8), message: { role: 'user', content: 'x' } },
@@ -77,11 +74,11 @@ describe('parseAgentTimeline', () => {
     expect(tl.end).toBe(T(20))
   })
 
-  it('links agents to launches, parents, nudges and outcomes', async () => {
+  it('links agents to launches, parents, continuations and outcomes', async () => {
     const tl = await parseAgentTimeline(jsonlPath, SESSION, Date.UTC(2027, 0, 1))
     const byId = Object.fromEntries(tl.agents.map(a => [a.id, a]))
 
-    expect(tl.agents.map(a => a.id)).toEqual(['aaa', 'bbb', 'ccc', 'ddd']) // sorted by start
+    expect(tl.agents.map(a => a.id)).toEqual(['aaa', 'bbb', 'ccc', 'ddd'])
 
     expect(byId.aaa).toMatchObject({
       depth: 1, parent_id: null, description: 'Implement backend', agent_type: 'claude', model: 'opus',
@@ -98,7 +95,7 @@ describe('parseAgentTimeline', () => {
     expect(byId.ddd).toMatchObject({ depth: 2, parent_id: 'aaa', outcome: 'failed', prompt: 'verify' })
     expect(byId.ddd.launch_turn_uuid).toBeUndefined()
 
-    expect(byId.bbb).toMatchObject({ outcome: 'unknown', nudges: [T(6)] })
+    expect(byId.bbb).toMatchObject({ outcome: 'unknown', continued_at: [T(6)] })
     expect(byId.ccc).toMatchObject({ outcome: 'killed', children_count: 0 })
   })
 
@@ -119,13 +116,13 @@ describe('parseAgentTimeline', () => {
 })
 
 describe('helpers', () => {
-  it('isHumanPrompt filters system-injected content', () => {
-    expect(isHumanPrompt({ type: 'user', message: { content: 'hello' } })).toBe('hello')
-    expect(isHumanPrompt({ type: 'user', message: { content: [{ type: 'text', text: ' hi ' }] } })).toBe('hi')
-    expect(isHumanPrompt({ type: 'user', message: { content: '<command-name>/clear</command-name>' } })).toBeNull()
-    expect(isHumanPrompt({ type: 'user', isMeta: true, message: { content: 'x' } })).toBeNull()
-    expect(isHumanPrompt({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a' }] } })).toBeNull()
-    expect(isHumanPrompt({ type: 'assistant', message: { content: 'x' } })).toBeNull()
+  it('humanPromptText filters system-injected content', () => {
+    expect(humanPromptText({ type: 'user', message: { content: 'hello' } })).toBe('hello')
+    expect(humanPromptText({ type: 'user', message: { content: [{ type: 'text', text: ' hi ' }] } })).toBe('hi')
+    expect(humanPromptText({ type: 'user', message: { content: '<command-name>/clear</command-name>' } })).toBeNull()
+    expect(humanPromptText({ type: 'user', isMeta: true, message: { content: 'x' } })).toBeNull()
+    expect(humanPromptText({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'a' }] } })).toBeNull()
+    expect(humanPromptText({ type: 'assistant', message: { content: 'x' } })).toBeNull()
   })
 
   it('parseNotifications reads every notification in a message', () => {
@@ -148,15 +145,15 @@ describe('helpers', () => {
 
 describe('context events', async () => {
   const { findRewinds, findContextEvents } = await import('@/lib/agent-timeline')
-  const msg = (uuid: string, parent: string | null, ts: string, type: 'user' | 'assistant' = 'user', content: unknown = 'x') =>
+  const msg = (uuid: string, parent: string | null, ts: string, type: 'user' | 'assistant' = 'user', content: string | ContentBlock[] = 'x') =>
     ({ type, uuid, parentUuid: parent, timestamp: ts, message: { role: type, content } })
 
   it('detects a rewind as a fork and lists the discarded messages', () => {
     const lines = [
       msg('a', null, T(0)), msg('b', 'a', T(1), 'assistant'), msg('c', 'b', T(2)), msg('d', 'c', T(3), 'assistant'),
-      msg('e', 'b', T(10)), // fork back to b: c and d are discarded
+      msg('e', 'b', T(10)),
       msg('f', 'e', T(11), 'assistant'),
-      msg('g', 'e', T(20)), // second fork: f discarded
+      msg('g', 'e', T(20)),
     ]
     const r = findRewinds(lines)
     expect(r).toEqual([
@@ -174,7 +171,7 @@ describe('context events', async () => {
       msg('u', null, T(0)),
       toolUse('a1', 'u', T(1), 't1'),
       toolUse('a2', 'a1', T(1), 't2'),
-      toolResult('r1', 'a1', T(2), 't1'), // parent is a1, not the previous line a2
+      toolResult('r1', 'a1', T(2), 't1'),
       toolResult('r2', 'a2', T(2), 't2'),
       msg('n', 'r2', T(3), 'assistant'),
     ]
@@ -182,14 +179,14 @@ describe('context events', async () => {
   })
 
   it('ignores a linear chain and unknown parents (after compaction)', () => {
-    const lines = [msg('a', null, T(0)), msg('b', 'a', T(1)), { type: 'system', uuid: 's', subtype: 'compact_boundary', timestamp: T(2), compactMetadata: { trigger: 'auto', preTokens: 100, postTokens: 10, durationMs: 5 } }, msg('c', 's', T(3))]
+    const lines: TranscriptLine[] = [msg('a', null, T(0)), msg('b', 'a', T(1)), { type: 'system', uuid: 's', subtype: 'compact_boundary', timestamp: T(2), compactMetadata: { trigger: 'auto', preTokens: 100, postTokens: 10, durationMs: 5 } }, msg('c', 's', T(3))]
     expect(findRewinds(lines)).toEqual([])
     const ev = findContextEvents(lines)
     expect(ev).toEqual([{ type: 'compact', timestamp: T(2), uuid: 's', trigger: 'auto', pre_tokens: 100, post_tokens: 10, duration_ms: 5 }])
   })
 
   it('reads /clear commands and orders events by time', () => {
-    const lines = [
+    const lines: TranscriptLine[] = [
       msg('a', null, T(0)), msg('b', 'a', T(1), 'assistant'),
       msg('z', 'b', T(5), 'user', '<command-name>/clear</command-name>\n<command-message>clear</command-message>'),
       { type: 'system', uuid: 's', subtype: 'compact_boundary', timestamp: T(3), compactMetadata: { trigger: 'manual' } },
@@ -247,7 +244,6 @@ describe('workflows', () => {
       { type: 'assistant', uuid: 'a3', timestamp: T(60), message: { role: 'assistant', content: [
         { type: 'tool_use', id: 'toolu_W2', name: 'Workflow', input: { script: "export const meta = { name: 'inline-gen', description: 'x' }", args: {} } },
       ] } },
-      // No structured toolUseResult here: the text fallback names the run
       { type: 'user', uuid: 'u6', timestamp: T(60, 5), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_W2', content: 'Workflow launched in background. Task ID: w222\nRun ID: ' + RUN_B }] } },
       { type: 'assistant', uuid: 'a4', timestamp: T(70), message: { role: 'assistant', content: [
         { type: 'tool_use', id: 'toolu_W3', name: 'Workflow', input: { scriptPath: '/repo/k.mjs' } },
@@ -256,11 +252,9 @@ describe('workflows', () => {
       { type: 'assistant', uuid: 'a5', timestamp: T(75), message: { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_S', name: 'TaskStop', input: { task_id: 'w333' } }] } },
     ]))
 
-    // Plain agent next to the runs
     await writeFile(path.join(flat, 'agent-eee.meta.json'), JSON.stringify({ agentType: 'claude', description: 'Plain', toolUseId: 'toolu_P', spawnDepth: 1 }))
     await writeFile(path.join(flat, 'agent-eee.jsonl'), transcript('eee', T(1, 7), T(2)))
 
-    // Run A: completed on the second attempt; record written by that attempt
     await writeFile(path.join(records, `${RUN_A}.json`), JSON.stringify({
       runId: RUN_A, timestamp: T(49), taskId: 'w111b', script: 'export default SCRIPT_MARKER', scriptPath: '/repo/.claude/workflows/gen.mjs',
       args: ['x'], result: { marker: 'RESULT_MARKER' }, agentCount: 3, logs: ['l1'], durationMs: 17 * 60_000, summary: 'Gen', workflowName: 'gen',
@@ -289,16 +283,13 @@ describe('workflows', () => {
     await writeFile(path.join(runA, 'agent-a1111111111111111.jsonl'), transcript('a1111111111111111', T(33), T(34)))
     await writeFile(path.join(runA, 'agent-a2222222222222222.meta.json'), JSON.stringify({ agentType: 'prd-verifier', description: 'two', workflowPhase: 'P2', spawnDepth: 1 }))
     await writeFile(path.join(runA, 'agent-a2222222222222222.jsonl'), transcript('a2222222222222222', T(35), T(40)))
-    // The orphan ran during the first attempt; the record of the second attempt does not list it
     await writeFile(path.join(runA, 'agent-a3333333333333333.meta.json'), JSON.stringify({ agentType: 'workflow-subagent', description: 'orphan', workflowPhase: 'P2', spawnDepth: 1 }))
     await writeFile(path.join(runA, 'agent-a3333333333333333.jsonl'), transcript('a3333333333333333', T(2), T(20)))
 
-    // Run B: no record yet; one agent started, per the journal
     await writeFile(path.join(runB, 'journal.jsonl'), jsonl([{ type: 'launched' }, { type: 'started', key: 'v2:k5', agentId: 'a4444444444444444', label: 'late', phase: 'Only' }]))
     await writeFile(path.join(runB, 'agent-a4444444444444444.meta.json'), JSON.stringify({ agentType: 'workflow-subagent', description: 'late', workflowPhase: 'Only', spawnDepth: 1 }))
     await writeFile(path.join(runB, 'agent-a4444444444444444.jsonl'), transcript('a4444444444444444', T(61), T(65)))
 
-    // Run K: killed with TaskStop; the record lists one agent in progress and one never started
     await writeFile(path.join(records, `${RUN_K}.json`), JSON.stringify({
       runId: RUN_K, timestamp: T(76), taskId: 'w333', status: 'killed', error: 'Error: Workflow aborted', workflowName: 'killer', startTime: msOf(T(70, 5)),
       phases: [{ title: 'K' }],
@@ -321,16 +312,15 @@ describe('workflows', () => {
     expect(a).toMatchObject({
       name: 'gen', summary: 'Gen', status: 'completed', task_ids: ['w111', 'w111b'], attempts: 2, resumed: true,
       launch_tool_use_id: 'toolu_W1', launch_turn_uuid: 'a1', has_record: true, agent_count: 4,
-      done_count: 1, error_count: 3, blocked_count: 1, running_count: 0, total_tokens: 100, total_tool_calls: 3,
-      phases: [{ index: 1, title: 'P1', detail: 'd' }, { index: 2, title: 'P2' }],
+      done_count: 1, error_count: 3, blocked_count: 1, running_count: 0, queued_count: 0, total_tokens: 100, total_tool_calls: 3,
+      phases: [{ number: 1, title: 'P1', detail: 'd' }, { number: 2, title: 'P2' }],
       error: undefined, script_path: '/repo/.claude/workflows/gen.mjs', default_model: 'claude-opus-5[1m]',
     })
-    expect(a.start).toBe(T(1)) // the first launch, before the record's resume-time startTime
-    expect(a.end).toBe(T(50)) // the completion notification, after the record timestamp
-    const rows = tl.agents.filter(x => x.workflow_id === RUN_A)
+    expect(a.start).toBe(T(1))
+    expect(a.end).toBe(T(50))
+    const rows = tl.agents.filter(x => x.workflow?.id === RUN_A)
     expect(a.estimated_cost).toBeCloseTo(rows.reduce((s, r) => s + r.estimated_cost, 0), 10)
     expect(a.estimated_cost).toBeGreaterThan(0)
-    // The big record fields never reach the payload
     const json = JSON.stringify(tl)
     expect(json).not.toContain('SCRIPT_MARKER')
     expect(json).not.toContain('RESULT_MARKER')
@@ -340,27 +330,23 @@ describe('workflows', () => {
     const tl = await parseAgentTimeline(wjsonl, S, Date.UTC(2027, 0, 1))
     const byId = Object.fromEntries(tl.agents.map(x => [x.id, x]))
     expect(byId.a1111111111111111).toMatchObject({
-      workflow_id: RUN_A, parent_id: null, depth: 1, description: 'one', agent_type: 'workflow-subagent', model: 'claude-opus-5',
-      outcome: 'completed', workflow_state: 'done', workflow_index: 1, workflow_phase: 'P1', workflow_phase_index: 1,
-      workflow_tool_calls: 3, workflow_result_preview: 'ok', workflow_attempt: 1, queued_at: T(32, 30), has_transcript: true,
+      parent_id: null, depth: 1, description: 'one', agent_type: 'workflow-subagent', model: 'claude-opus-5',
+      outcome: 'completed', queued_at: T(32, 30), has_transcript: true,
+      workflow: { id: RUN_A, state: 'done', index: 1, phase: 'P1', phase_number: 1, tool_calls: 3, result_preview: 'ok', attempt: 1 },
       launch_tool_use_id: undefined, turns: 1,
     })
     expect(byId.a1111111111111111.start).toBe(T(33))
     expect(byId.a1111111111111111.end).toBe(T(34))
-    expect(byId.a2222222222222222).toMatchObject({ outcome: 'failed', workflow_state: 'error', workflow_error: 'limit', workflow_attempt: 2, workflow_attempt_reason: 'stalled', agent_type: 'prd-verifier' })
-    // Blocked: no transcript, so a synthesized row spanning its queue time
+    expect(byId.a2222222222222222).toMatchObject({ outcome: 'failed', agent_type: 'prd-verifier', workflow: { state: 'error', error: 'limit', attempt: 2, attempt_reason: 'stalled' } })
     const blocked = byId[`${RUN_A}#3`]
-    expect(blocked).toMatchObject({ outcome: 'failed', workflow_state: 'blocked', has_transcript: false, turns: 0, estimated_cost: 0, description: 'gate', workflow_phase_index: 2, workflow_error: 'blocked by safety classifier' })
+    expect(blocked).toMatchObject({ outcome: 'failed', has_transcript: false, turns: 0, estimated_cost: 0, description: 'gate', workflow: { state: 'blocked', phase_number: 2, error: 'blocked by safety classifier' } })
     expect(blocked.start).toBe(T(41))
     expect(blocked.end).toBe(T(42))
-    // Orphan of the first attempt: the journal says it failed
-    expect(byId.a3333333333333333).toMatchObject({ workflow_id: RUN_A, workflow_state: 'error', outcome: 'failed', description: 'orphan', workflow_phase: 'P2', workflow_phase_index: 2 })
-    expect(byId.a3333333333333333.workflow_index).toBeUndefined()
-    // Plain agent untouched
+    expect(byId.a3333333333333333).toMatchObject({ outcome: 'failed', description: 'orphan', workflow: { id: RUN_A, state: 'error', phase: 'P2', phase_number: 2 } })
+    expect(byId.a3333333333333333.workflow?.index).toBeUndefined()
     expect(byId.eee).toMatchObject({ outcome: 'unknown', launch_turn_uuid: 'a1', parent_id: null })
-    expect(byId.eee.workflow_id).toBeUndefined()
+    expect(byId.eee.workflow).toBeUndefined()
     expect(byId.eee.has_transcript).toBeUndefined()
-    // Session span covers the runs
     expect(tl.start).toBe(T(0))
     expect(tl.end).toBe(T(76))
   })
@@ -368,11 +354,11 @@ describe('workflows', () => {
   it('treats a run without a record as running while its transcripts are fresh, then unknown', async () => {
     const fresh = await parseAgentTimeline(wjsonl, S, msOf(T(65)) + 30_000)
     const b = fresh.workflows.find(w => w.id === RUN_B)!
-    expect(b).toMatchObject({ name: 'inline-gen', status: 'running', has_record: false, task_ids: ['w222'], attempts: 1, launch_turn_uuid: 'a3', agent_count: 1, running_count: 1, phases: [{ index: 1, title: 'Only' }] })
+    expect(b).toMatchObject({ name: 'inline-gen', status: 'running', has_record: false, task_ids: ['w222'], attempts: 1, launch_turn_uuid: 'a3', agent_count: 1, running_count: 1, phases: [{ number: 1, title: 'Only' }] })
     expect(b.start).toBe(T(60))
     expect(b.end).toBe(new Date(msOf(T(65)) + 30_000).toISOString())
     const late = fresh.agents.find(x => x.id === 'a4444444444444444')!
-    expect(late).toMatchObject({ outcome: 'running', workflow_state: 'running', workflow_phase: 'Only', workflow_phase_index: 1 })
+    expect(late).toMatchObject({ outcome: 'running', workflow: { state: 'running', phase: 'Only', phase_number: 1 } })
 
     const stale = await parseAgentTimeline(wjsonl, S, Date.UTC(2027, 0, 1))
     const b2 = stale.workflows.find(w => w.id === RUN_B)!
@@ -384,14 +370,14 @@ describe('workflows', () => {
   it('marks a killed run and its unfinished agents as killed', async () => {
     const tl = await parseAgentTimeline(wjsonl, S, Date.UTC(2027, 0, 1))
     const k = tl.workflows.find(w => w.id === RUN_K)!
-    expect(k).toMatchObject({ name: 'killer', status: 'killed', error: 'Error: Workflow aborted', agent_count: 2, running_count: 2 })
-    expect(tl.agents.find(x => x.id === 'a5555555555555555')).toMatchObject({ outcome: 'killed', workflow_state: 'running' })
-    expect(tl.agents.find(x => x.id === `${RUN_K}#2`)).toMatchObject({ outcome: 'killed', workflow_state: 'queued', has_transcript: false, description: 'never' })
+    expect(k).toMatchObject({ name: 'killer', status: 'killed', error: 'Error: Workflow aborted', agent_count: 2, running_count: 1, queued_count: 1 })
+    expect(tl.agents.find(x => x.id === 'a5555555555555555')).toMatchObject({ outcome: 'killed', workflow: { state: 'running' } })
+    expect(tl.agents.find(x => x.id === `${RUN_K}#2`)).toMatchObject({ outcome: 'killed', has_transcript: false, description: 'never', workflow: { state: 'queued' } })
   })
 
   it('returns no workflows for a session without any', async () => {
     const tl = await parseAgentTimeline(jsonlPath, SESSION, Date.UTC(2027, 0, 1))
     expect(tl.workflows).toEqual([])
-    expect(tl.agents.every(a => a.workflow_id === undefined)).toBe(true)
+    expect(tl.agents.every(a => a.workflow === undefined)).toBe(true)
   })
 })

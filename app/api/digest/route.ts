@@ -9,26 +9,35 @@ import type { SpendAnomaly } from '@/lib/insights'
 
 export const dynamic = 'force-dynamic'
 
-// Compact summary rendered by `cc-lens digest` in the terminal.
-// One shape for both scopes: `top` holds projects locally, members for teams.
+interface NamedSpend { name: string; cost: number }
+type ProjectSpend = NamedSpend
+type MemberSpend = NamedSpend
 
-export interface DigestResponse {
-  scope: 'local' | 'team'
+interface DigestCommon {
   period_days: number
   since: string
   total_cost: number
   prev_cost: number
   sessions: number
-  top: Array<{ name: string; cost: number }>
   potential_monthly_savings: number
   cache_hit_rate: number | null
   budget: { monthly_budget_usd: number; month_to_date_cost: number } | null
   anomalies: SpendAnomaly[]
 }
 
+export type DigestResponse = DigestCommon & (
+  | { scope: 'local'; top: ProjectSpend[] }
+  | { scope: 'team'; top: MemberSpend[] }
+)
+
+function topThreeBySpend(costByName: Map<string, number>): NamedSpend[] {
+  return Array.from(costByName.entries())
+    .map(([name, cost]) => ({ name, cost }))
+    .sort((a, b) => b.cost - a.cost)
+    .slice(0, 3)
+}
+
 function dayCutoff(daysAgo: number, now: Date): string {
-  // Stay in UTC throughout: toISOString() converts back to UTC, so mixing in
-  // local setters would shift the cutoff by a day in non-UTC timezones.
   const d = new Date(now)
   d.setUTCHours(0, 0, 0, 0)
   d.setUTCDate(d.getUTCDate() - (daysAgo - 1))
@@ -61,10 +70,7 @@ export async function GET(req: Request) {
       total_cost: inWindow.reduce((s, d) => s + d.total_cost, 0),
       prev_cost: inPrev.reduce((s, d) => s + d.total_cost, 0),
       sessions: inWindow.reduce((s, d) => s + d.total_sessions, 0),
-      top: Array.from(byMember.entries())
-        .map(([name, cost]) => ({ name, cost }))
-        .sort((a, b) => b.cost - a.cost)
-        .slice(0, 3),
+      top: topThreeBySpend(byMember),
       potential_monthly_savings: 0,
       cache_hit_rate: null,
       budget: null,
@@ -107,10 +113,7 @@ export async function GET(req: Request) {
     total_cost: report.window_cost,
     prev_cost: inPrev.reduce((sum, s) => sum + sessionCost(s), 0),
     sessions: inWindow.length,
-    top: Array.from(byProject.entries())
-      .map(([name, cost]) => ({ name, cost }))
-      .sort((a, b) => b.cost - a.cost)
-      .slice(0, 3),
+    top: topThreeBySpend(byProject),
     potential_monthly_savings: report.total_monthly_savings,
     cache_hit_rate: report.cache_hit_rate,
     budget,

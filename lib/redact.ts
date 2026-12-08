@@ -1,21 +1,6 @@
 import type { SessionMeta, RedactionLevel } from '@/types/claude'
 import { projectDisplayName } from '@/lib/decode'
 
-// Team exports must be safe to drop in a shared folder by default. The
-// 'metrics' level keeps only numeric aggregates and coarse identifiers:
-// prompts are removed, full project paths collapse to their display name
-// (no home directory or org folder structure leaks), and timing series that
-// could fingerprint a member's exact working pattern are dropped.
-// 'titles' additionally keeps the first prompt so teammates can tell
-// sessions apart.
-//
-// Built as an explicit allowlist (not a spread) so enrichment fields that
-// ride along on parsed sessions — cwd, slug_name, and whatever gets added
-// next — can never leak into an export by default.
-
-/** Truncate an ISO timestamp to the hour. Exact times would fingerprint a
- *  member's working pattern; hour granularity matches what message_hours
- *  already shares while keeping daily rollups exact. */
 function coarsenTimestamp(ts: string): string
 function coarsenTimestamp(ts: string | undefined): string | undefined
 function coarsenTimestamp(ts: string | undefined): string | undefined {
@@ -23,7 +8,18 @@ function coarsenTimestamp(ts: string | undefined): string | undefined {
   return `${ts.slice(0, 13)}:00:00.000Z`
 }
 
-export function redactSession(session: SessionMeta, level: RedactionLevel): SessionMeta {
+export type RedactedSession = Pick<SessionMeta,
+  | 'session_id' | 'project_path' | 'start_time' | 'last_activity' | 'duration_minutes'
+  | 'user_message_count' | 'assistant_message_count' | 'tool_counts' | 'languages'
+  | 'git_commits' | 'git_pushes' | 'input_tokens' | 'output_tokens'
+  | 'cache_creation_input_tokens' | 'cache_read_input_tokens' | 'first_prompt'
+  | 'user_interruptions' | 'user_response_times' | 'tool_errors' | 'tool_error_categories'
+  | 'uses_task_agent' | 'uses_mcp' | 'uses_web_search' | 'uses_web_fetch'
+  | 'lines_added' | 'lines_removed' | 'files_modified' | 'message_hours'
+  | 'user_message_timestamps' | 'model_usage'
+>
+
+export function redactSession(session: SessionMeta, level: RedactionLevel): RedactedSession {
   return {
     session_id: session.session_id,
     project_path: projectDisplayName(session.project_path),
@@ -58,6 +54,6 @@ export function redactSession(session: SessionMeta, level: RedactionLevel): Sess
   }
 }
 
-export function redactSessions(sessions: SessionMeta[], level: RedactionLevel): SessionMeta[] {
+export function redactSessions(sessions: SessionMeta[], level: RedactionLevel): RedactedSession[] {
   return sessions.map(s => redactSession(s, level))
 }

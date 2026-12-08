@@ -1,7 +1,6 @@
 import { createReadStream } from 'fs'
 import { createInterface } from 'readline'
 
-/** Map with a concurrency cap */
 export async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length)
   let next = 0
@@ -15,7 +14,6 @@ export async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => 
   return results
 }
 
-/** Stream a JSONL file line by line; malformed lines and a missing file are skipped */
 export async function readJSONLLines(
   filePath: string,
   cb: (line: Record<string, unknown>) => void
@@ -29,7 +27,7 @@ export async function readJSONLLines(
       if (!line.trim()) continue
       try {
         cb(JSON.parse(line))
-      } catch { /* skip malformed */ }
+      } catch {}
     }
-  } catch { /* file missing */ }
+  } catch {}
 }

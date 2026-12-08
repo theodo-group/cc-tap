@@ -9,11 +9,9 @@ import { Calendar } from '@/components/ui/calendar'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 interface Props {
-  /** ms since epoch, or null when nothing is picked */
   value: number | null
   onChange: (t: number) => void
   placeholder?: string
-  /** minute granularity of the minute picker */
   minuteStep?: number
   align?: 'start' | 'end'
   className?: string
@@ -21,14 +19,11 @@ interface Props {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** Day + hour + minute picker in a popover, styled like the app's calendar
- *  (the native datetime-local input cannot be themed). */
 export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', minuteStep = 5, align = 'start', className }: Props) {
   const [open, setOpen] = useState(false)
   const d = value === null ? null : new Date(value)
   const hours = Array.from({ length: 24 }, (_, i) => i)
   const minutes = Array.from({ length: 60 / minuteStep }, (_, i) => i * minuteStep)
-  // A picked minute that is off-step (e.g. from a URL) still has to be listed
   if (d && !minutes.includes(d.getMinutes())) {
     minutes.push(d.getMinutes())
     minutes.sort((a, b) => a - b)

@@ -3,8 +3,6 @@ import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
 
-// Point user overrides at a path that doesn't exist so the developer's real
-// ~/.cc-lens/pricing.json can't leak into assertions
 const previousConfigDir = process.env.CC_LENS_CONFIG_DIR
 process.env.CC_LENS_CONFIG_DIR = '/nonexistent-cc-lens-test'
 
@@ -15,7 +13,6 @@ import { estimateTotalCostFromModel, sessionCost } from '@/lib/pricing'
 const T0 = Date.parse('2026-09-29T08:47:32.000Z')
 const MIN = 60_000
 
-/** The line Claude Code appends when its process exits */
 function costStateLine(totalCostUSD: number, modelUsage: Record<string, number>, extra: Record<string, unknown> = {}) {
   return {
     type: 'cost-state', sessionId: 's', startTime: T0, totalCostUSD, hasUnknownModelCost: false,
@@ -78,7 +75,6 @@ describe('ledgerMetrics with a reported cost', () => {
   it('costs the whole session what Claude Code reported, each model its reported share', () => {
     const m = ledgerMetrics(ledger(), null, 3, reported)
     expect(m.estimated_cost).toBeCloseTo(1.2)
-    // 0.05 of calls the transcripts never show is spread over both, in proportion
     expect(m.model_usage[OPUS].costUSD / m.model_usage[HAIKU].costUSD).toBeCloseTo(1 / 0.15)
     expect(m.agents_cost).toBeCloseTo(m.model_usage[HAIKU].costUSD)
   })
@@ -97,7 +93,6 @@ describe('ledgerMetrics with a reported cost', () => {
   })
 })
 
-// End to end, through the reader: CLAUDE_CONFIG_DIR is read at module load.
 describe('the reader', () => {
   let tmpDir: string
   let reader: typeof import('@/lib/claude-reader')

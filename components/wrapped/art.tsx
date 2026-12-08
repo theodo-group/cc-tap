@@ -1,19 +1,15 @@
 import type { ArchetypeId, MasteryAxis } from '@/lib/wrapped'
 
-// Hand-drawn vector illustrations: flat fills, one heavy outline. Colors come
-// in as plain values (never CSS variables) so the same drawings survive the
-// share card's SVG-to-PNG export.
+// Colors come in as plain values (never CSS variables) so the same drawings
+// survive the share card's SVG-to-PNG export.
 
 export const INK = '#15110f'
 export const CREAM = '#fff7e6'
 
 export interface ArtColors {
   ink: string
-  /** main fill */
   a: string
-  /** accent fill */
   b: string
-  /** secondary fill */
   c: string
 }
 
@@ -255,7 +251,6 @@ export function Art({ name, colors, className, style, x, y, size }: {
   colors: ArtColors
   className?: string
   style?: React.CSSProperties
-  /** When nested inside another SVG (the share card): position and size there. */
   x?: number
   y?: number
   size?: number
@@ -281,8 +276,6 @@ export function Art({ name, colors, className, style, x, y, size }: {
   )
 }
 
-// ─── Mastery radar ──────────────────────────────────────────────────────────
-
 function polar(i: number, n: number, r: number, cx: number, cy: number): [number, number] {
   const angle = -Math.PI / 2 + (i / n) * Math.PI * 2
   return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]
@@ -297,7 +290,6 @@ export const RANK_COLORS = {
 
 export function Radar({ axes, ink, fill, line, x, y, size, className, labelSize = 15, fontFamily }: {
   axes: MasteryAxis[]
-  /** grid and labels */
   ink: string
   fill: string
   line: string
@@ -316,7 +308,6 @@ export function Radar({ axes, ink, fill, line, x, y, size, className, labelSize 
     .map((axis, i) => polar(i, n, R * Math.max(0.08, axis.value), cx, cy).map(v => v.toFixed(1)).join(','))
     .join(' ')
   return (
-    // The view box is wider than the chart so the side labels have room.
     <svg viewBox="-70 0 440 300" x={x} y={y} width={size ? (size * 440) / 300 : undefined} height={size} className={className} aria-hidden>
       {[1, 0.66, 0.33].map(f => (
         <polygon key={f} points={ring(n, R * f, cx, cy)} fill="none" stroke={ink} strokeOpacity="0.28" strokeWidth="1.5" />

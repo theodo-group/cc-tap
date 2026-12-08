@@ -5,16 +5,12 @@ import path from 'path'
 import { FALLBACK_MODEL, agentsCost, sessionCost } from '@/lib/pricing'
 import { sliceSession } from '@/lib/session-ledger'
 
-// Fixture-driven test against a fake ~/.claude dir. CLAUDE_CONFIG_DIR is read
-// at module load, so the reader is imported dynamically after env setup.
 let tmpDir: string
 let reader: typeof import('@/lib/claude-reader')
 let previousClaudeConfigDir: string | undefined
 
 const SESSION_ID = 'abc12345-0000-0000-0000-000000000000'
-/** Earlier session that spawned sub-agents; sorted after SESSION_ID */
 const AGENT_SESSION_ID = 'def67890-0000-0000-0000-000000000000'
-/** Oldest session: assistant lines carry no model, plus one sub-agent */
 const LEGACY_SESSION_ID = '01234567-0000-0000-0000-000000000000'
 
 function assistantLine(ts: string, model: string | undefined, usage: Record<string, number>) {
@@ -65,6 +61,8 @@ const jsonlLines = [
         { type: 'thinking', thinking: '...' },
         { type: 'tool_use', name: 'Bash', input: {} },
         { type: 'tool_use', name: 'mcp__foo__bar', input: {} },
+        { type: 'tool_use', name: 'TodoWrite', input: {} },
+        { type: 'tool_use', name: 'TaskCreate', input: {} },
       ],
     },
   }),
@@ -117,16 +115,14 @@ describe('getAllSessionRecords', () => {
     expect(records).toHaveLength(3)
     for (const r of records) {
       const s = r.session
-      // Sub-agent turns can land after the orchestrator's last line, so the
-      // window covers every turn rather than [start_time, last_activity]
       const slice = sliceSession(r, { from: 0, to: Number.MAX_SAFE_INTEGER })!
       expect(slice.input_tokens).toBe(s.input_tokens)
       expect(slice.output_tokens).toBe(s.output_tokens)
       expect(slice.cache_read_input_tokens).toBe(s.cache_read_input_tokens)
       expect(slice.cache_creation_input_tokens).toBe(s.cache_creation_input_tokens)
       expect(slice.user_message_count).toBe(s.user_message_count)
-      expect(slice.assistant_message_count).toBe(s.assistant_message_count)
-      expect(slice.tool_calls).toBe(Object.values(s.tool_counts).reduce((a, c) => a + c, 0))
+      expect(slice.orchestrator_assistant_message_count).toBe(s.assistant_message_count)
+      expect(slice.orchestrator_tool_calls).toBe(Object.values(s.tool_counts).reduce((a, c) => a + c, 0))
       expect(slice.model_usage).toEqual(s.model_usage)
       expect(slice.estimated_cost).toBeCloseTo(sessionCost(s), 10)
       expect(slice.agents_cost).toBeCloseTo(agentsCost(s), 10)
@@ -160,8 +156,9 @@ describe('getAllParsedSessions', () => {
     expect(s.cache_creation_input_tokens).toBe(200)
     expect(s.model_usage!['claude-opus-4-8'].inputTokens).toBe(100)
 
-    expect(s.tool_counts).toEqual({ Bash: 1, mcp__foo__bar: 1 })
+    expect(s.tool_counts).toEqual({ Bash: 1, mcp__foo__bar: 1, TodoWrite: 1, TaskCreate: 1 })
     expect(s.uses_mcp).toBe(true)
+    expect(s.uses_task_agent).toBe(false)
     expect(s.has_thinking).toBe(true)
     expect(s.has_compaction).toBe(true)
 
@@ -180,7 +177,6 @@ describe('getAllParsedSessions', () => {
     const s = sessions.find(x => x.session_id === AGENT_SESSION_ID)!
     expect(s).toBeDefined()
 
-    // Orchestrator 10/20 + sonnet 2000/1000 + two model-less agents at 7/3
     expect(s.input_tokens).toBe(2024)
     expect(s.output_tokens).toBe(1026)
     expect(s.cache_read_input_tokens).toBe(3000)

@@ -19,20 +19,18 @@ describe('buildCompressedScale', () => {
   it('is linear when there is no gap above the threshold', () => {
     const s = buildCompressedScale([{ start: 0, end: 10 * MIN }, { start: 12 * MIN, end: 20 * MIN }], 30 * MIN, 5 * MIN)
     expect(s.breaks).toEqual([])
-    expect(s.total).toBe(20 * MIN)
+    expect(s.compressedWidth).toBe(20 * MIN)
     expect(s.toX(15 * MIN)).toBe(15 * MIN)
     expect(s.toTime(s.toX(7 * MIN))).toBe(7 * MIN)
   })
 
   it('collapses a long gap into a fixed width', () => {
     const s = buildCompressedScale([{ start: 0, end: 1 * H }, { start: 10 * H, end: 11 * H }], 30 * MIN, 5 * MIN)
-    expect(s.breaks).toEqual([{ x: 1 * H, width: 5 * MIN, from: 1 * H, to: 10 * H }])
-    expect(s.total).toBe(2 * H + 5 * MIN)
+    expect(s.breaks).toEqual([{ x: 1 * H, width: 5 * MIN, startTime: 1 * H, endTime: 10 * H }])
+    expect(s.compressedWidth).toBe(2 * H + 5 * MIN)
     expect(s.toX(10 * H)).toBe(1 * H + 5 * MIN)
     expect(s.toX(10.5 * H)).toBe(1.5 * H + 5 * MIN)
-    // inside the gap: midway maps to the middle of the break
     expect(s.toX(5.5 * H)).toBe(1 * H + 2.5 * MIN)
-    // round trip on both blocks
     expect(s.toTime(s.toX(0.25 * H))).toBe(0.25 * H)
     expect(s.toTime(s.toX(10.25 * H))).toBe(10.25 * H)
   })
@@ -45,7 +43,7 @@ describe('buildCompressedScale', () => {
 
   it('handles empty input', () => {
     const s = buildCompressedScale([], 10, 5)
-    expect(s.total).toBe(0)
+    expect(s.compressedWidth).toBe(0)
     expect(s.toX(123)).toBe(0)
     expect(clockTicks(s)).toEqual([])
   })
@@ -66,7 +64,6 @@ describe('clockTicks', () => {
       expect(t.x).toBe(s.toX(t.time))
       expect(new Date(t.time).getSeconds()).toBe(0)
     }
-    // ticks are strictly increasing in x
     for (let i = 1; i < ticks.length; i++) expect(ticks[i].x).toBeGreaterThan(ticks[i - 1].x)
   })
 })

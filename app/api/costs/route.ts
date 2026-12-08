@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSessions } from '@/lib/claude-reader'
-import { FALLBACK_MODEL, estimateTotalCostFromModel, cacheEfficiency, hasKnownPricing, pricedAs, rateTable, usageCost } from '@/lib/pricing'
+import { FALLBACK_MODEL, estimateTotalCostFromModel, cacheEfficiency, hasKnownPricing, isSyntheticModel, pricedAs, rateTable, usageCost } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import type { CostAnalytics, ModelCostBreakdown, DailyCost, ProjectCost, ModelUsage, SessionMeta } from '@/types/claude'
 
@@ -43,7 +43,7 @@ function addUsage(target: ModelUsage, usage: ModelUsage) {
   target.webSearchRequests += usage.webSearchRequests ?? 0
 }
 
-function sessionModelUsage(session: SessionMeta): Record<string, ModelUsage> {
+function modelUsageWithPricedFallback(session: SessionMeta): Record<string, ModelUsage> {
   if (session.model_usage && Object.keys(session.model_usage).length > 0) {
     return session.model_usage
   }
@@ -55,7 +55,6 @@ function sessionModelUsage(session: SessionMeta): Record<string, ModelUsage> {
     costUSD: 0,
     webSearchRequests: 0,
   }
-  // Priced here, like the ledger prices the others: a model's costUSD is summed across sessions
   return { [FALLBACK_MODEL]: { ...usage, costUSD: estimateTotalCostFromModel(FALLBACK_MODEL, usage) } }
 }
 
@@ -69,30 +68,28 @@ export async function GET(req: Request) {
     : sessions
 
   const modelUsage: Record<string, ModelUsage> = {}
-  // Models of the sessions priced from the table: only those can be charged at a borrowed rate
-  const estimatedModels = new Set<string>()
+  const tablePricedModels = new Set<string>()
   let sessionsEstimated = 0
   for (const session of filteredSessions) {
     if (!session.reported_cost) {
       sessionsEstimated++
-      for (const model of Object.keys(sessionModelUsage(session))) estimatedModels.add(model)
+      for (const model of Object.keys(modelUsageWithPricedFallback(session))) tablePricedModels.add(model)
     }
   }
   for (const session of filteredSessions) {
-    for (const [model, usage] of Object.entries(sessionModelUsage(session))) {
+    for (const [model, usage] of Object.entries(modelUsageWithPricedFallback(session))) {
       const tokenTotal =
         (usage.inputTokens ?? 0) +
         (usage.outputTokens ?? 0) +
         (usage.cacheReadInputTokens ?? 0) +
         (usage.cacheCreationInputTokens ?? 0)
-      if (model === '<synthetic>' || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
+      if (isSyntheticModel(model) || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
       const existing = modelUsage[model] ?? emptyUsage()
       addUsage(existing, usage)
       modelUsage[model] = existing
     }
   }
 
-  // ── Per-model breakdown ────────────────────────────────────────────────────
   let totalCost = 0
   let totalSavings = 0
   const models: ModelCostBreakdown[] = Object.entries(modelUsage).map(([model, usage]) => {
@@ -109,23 +106,22 @@ export async function GET(req: Request) {
       estimated_cost: cost,
       cache_savings: eff.savedUSD ?? 0,
       cache_hit_rate: eff.hitRate ?? 0,
-      ...(estimatedModels.has(model) && !hasKnownPricing(model) ? { priced_as: pricedAs(model) } : {}),
+      ...(tablePricedModels.has(model) && !hasKnownPricing(model) ? { priced_as: pricedAs(model) } : {}),
     }
   }).sort((a, b) => b.estimated_cost - a.estimated_cost)
 
-  // ── Daily cost by model ────────────────────────────────────────────────────
   const dailyUsage = new Map<string, Record<string, ModelUsage>>()
   for (const session of filteredSessions) {
     const date = session.start_time.slice(0, 10)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
     const day = dailyUsage.get(date) ?? {}
-    for (const [model, usage] of Object.entries(sessionModelUsage(session))) {
+    for (const [model, usage] of Object.entries(modelUsageWithPricedFallback(session))) {
       const tokenTotal =
         (usage.inputTokens ?? 0) +
         (usage.outputTokens ?? 0) +
         (usage.cacheReadInputTokens ?? 0) +
         (usage.cacheCreationInputTokens ?? 0)
-      if (model === '<synthetic>' || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
+      if (isSyntheticModel(model) || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
       const existing = day[model] ?? emptyUsage()
       addUsage(existing, usage)
       day[model] = existing
@@ -146,7 +142,6 @@ export async function GET(req: Request) {
     })
     .sort((a, b) => a.date.localeCompare(b.date))
 
-  // ── Cost by project ────────────────────────────────────────────────────────
   const projectMap = new Map<string, { cost: number; input: number; output: number }>()
   for (const s of filteredSessions) {
     const slug = s.project_path ?? ''
@@ -154,8 +149,8 @@ export async function GET(req: Request) {
     let cost = 0
     let input = 0
     let output = 0
-    for (const [model, usage] of Object.entries(sessionModelUsage(s))) {
-      if (model === '<synthetic>') continue
+    for (const [model, usage] of Object.entries(modelUsageWithPricedFallback(s))) {
+      if (isSyntheticModel(model)) continue
       cost += usageCost(model, usage)
       input += usage.inputTokens ?? 0
       output += usage.outputTokens ?? 0

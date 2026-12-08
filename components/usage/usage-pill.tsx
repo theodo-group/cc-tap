@@ -30,8 +30,6 @@ function useCountdown(resetMs: number | null | undefined) {
   return h > 0 ? `${h}h ${m}m` : `${m}m`
 }
 
-/** Compact always-in-view 5-hour gauge for the top bar. Hidden until data loads
- *  so it never flashes a misleading zero. */
 export function UsagePill() {
   const { data } = useSWR<UsageResponse>('/api/usage', fetcher, { refreshInterval: 10_000 })
   const block = data?.fiveHour
@@ -44,7 +42,7 @@ export function UsagePill() {
   return (
     <Link
       href="/usage"
-      title="5-hour session usage (estimated)"
+      title="5-hour block usage (estimated)"
       className="flex items-center gap-1.5 h-8 rounded-md border border-border px-2.5 text-xs hover:bg-accent transition-colors"
     >
       <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-emerald-500')} />

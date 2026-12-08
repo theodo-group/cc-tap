@@ -1,23 +1,10 @@
 #!/usr/bin/env node
-/* eslint-disable @typescript-eslint/no-require-imports */
-
-// Synthesize a fully fictional ~/.claude-shaped dataset for cc-lens demo mode.
-//
-// Nothing here is read from a real machine. It writes the same files the live
-// dashboard parses — stats-cache.json, projects/<slug>/*.jsonl, history.jsonl,
-// settings.json, plans/, tasks/, and project memory — so every page renders
-// with believable data and zero private exposure.
-//
-// Usage:
-//   node bin/generate-sample.js [--out <dir>] [--days <n>] [--seed <n>]
-//
-// Default --out is <package>/sample-data/.claude. The CLI's `--demo` flag
-// regenerates into a cache dir on each launch so dates always end "today".
 
 const fs = require('fs')
 const path = require('path')
+const os = require('os')
+const { enrichSessions, writeSessionFiles, FALLBACK_PRICED_MODEL } = require('./sample-agents')
 
-// ─── args ──────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
   const a = { _: [] }
   for (let i = 0; i < argv.length; i++) {
@@ -31,8 +18,7 @@ function parseArgs(argv) {
   return a
 }
 
-// ─── seeded RNG (mulberry32) so the demo is reproducible per seed ────────────
-function rng(seed) {
+function mulberry32(seed) {
   let s = seed >>> 0
   return function () {
     s |= 0; s = (s + 0x6D2B79F5) | 0
@@ -42,16 +28,26 @@ function rng(seed) {
   }
 }
 
-// ─── fictional content ───────────────────────────────────────────────────────
 const MODELS = [
   'claude-opus-4-8-20260115',
   'claude-sonnet-4-6-20251101',
   'claude-haiku-4-5-20251001',
 ]
+const SAMPLE_PRICING_PER_MTOK = {
+  'claude-opus-4-8':   { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+  'claude-sonnet-4-6': { input: 3, output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
+  'claude-haiku-4-5':  { input: 1, output: 5,  cacheWrite: 1.25, cacheRead: 0.1 },
+  'claude-opus-5':     { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+}
+
+function samplePricingFor(model) {
+  const key = Object.keys(SAMPLE_PRICING_PER_MTOK).find((k) => model.startsWith(k))
+  return SAMPLE_PRICING_PER_MTOK[key ?? 'claude-opus-4-8']
+}
+
 const VERSIONS = ['2.1.62', '2.1.59', '2.1.55', '2.1.52']
 const BRANCHES = ['main', 'feat/auth', 'fix/checkout', 'feat/dashboard', 'chore/deps', 'feat/api-v2']
 
-// slug dirs decode to /Users/<name>/<path> — all fictional
 const PROJECTS = [
   { slug: '-Users-devon-code-acme-web',        path: '/Users/devon/code/acme-web',        name: 'acme-web',        langs: ['TypeScript', 'CSS'] },
   { slug: '-Users-devon-code-payments-api',    path: '/Users/devon/code/payments-api',    name: 'payments-api',    langs: ['Go', 'SQL'] },
@@ -93,7 +89,7 @@ const TITLES = [
   'Settings dark mode', 'Terraform DB recreate fix', 'N+1 query batching',
 ]
 
-const TOOLS = ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob', 'TodoWrite']
+const TOOLS = ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob', 'MultiEdit']
 const MCP_TOOLS = ['mcp__github__create_pr', 'mcp__postgres__run_query', 'mcp__sentry__list_issues']
 const SKILLS = ['code-review', 'investigate', 'browse', 'ship', 'qa']
 
@@ -107,7 +103,6 @@ const ASSISTANT_TEXT = [
   "That recreate is triggered by a changed default. Pinning it keeps the DB in place.",
 ]
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
 function pick(rand, arr) { return arr[Math.floor(rand() * arr.length)] }
 function intBetween(rand, lo, hi) { return Math.floor(lo + rand() * (hi - lo + 1)) }
 function uuid(rand) {
@@ -119,16 +114,37 @@ function uuid(rand) {
   }
   return out
 }
+function sampleRng(rand) {
+  const hex = (n) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(rand() * 16)]).join('')
+  return {
+    rand,
+    hex,
+    int: (lo, hi) => intBetween(rand, lo, hi),
+    pick: (arr) => pick(rand, arr),
+    chance: (p) => rand() < p,
+    shuffle: (arr) => arr.map((x) => [rand(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x),
+    uuid: () => uuid(rand),
+    toolu: () => `toolu_${hex(12)}`,
+    agentId: () => `a${hex(16)}`,
+  }
+}
 function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
-// Written into every generated dataset: the only dirs this script will wipe
-// are empty ones and its own, never a real ~/.claude or a project's .claude/.
-const MARKER = '.cc-lens-sample'
+const DEMO_MARKER = '.cc-tap-demo'
+const DEMO_VERSION = '4'
 const ACCOUNT_STUB = { oauthAccount: { organizationType: 'max20x' } }
 
+function isDemoDir(dir) {
+  return fs.existsSync(path.join(dir, DEMO_MARKER))
+}
+
+function isCurrentDemo(dir) {
+  try { return fs.readFileSync(path.join(dir, DEMO_MARKER), 'utf8').trim() === DEMO_VERSION } catch { return false }
+}
+
 function isGeneratedDir(dir) {
-  if (fs.existsSync(path.join(dir, MARKER))) return true
-  // Datasets written before the marker existed carry this exact stub
+  if (isDemoDir(dir)) return true
+  // Datasets written before the marker existed carry exactly this stub
   try {
     return fs.readFileSync(path.join(dir, '.claude.json'), 'utf8') === JSON.stringify(ACCOUNT_STUB, null, 2) + '\n'
   } catch {
@@ -136,17 +152,21 @@ function isGeneratedDir(dir) {
   }
 }
 
-function assertSafeOutDir(dir) {
+function assertSafeOutDir(dir, env) {
   const resolved = path.resolve(dir)
-  if (path.basename(resolved) !== '.claude') {
-    throw new Error(
-      `refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`
-    )
+  if (
+    path.basename(resolved) !== '.claude' ||
+    resolved === path.parse(resolved).root ||
+    resolved === os.homedir()
+  ) {
+    throw new Error(`refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`)
+  }
+  const active = env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : null
+  if (resolved === path.join(os.homedir(), '.claude') || (resolved === active && !isDemoDir(resolved))) {
+    throw new Error(`refusing to generate into ${resolved}: it holds your real Claude Code data`)
   }
   if (fs.existsSync(resolved) && fs.readdirSync(resolved).length > 0 && !isGeneratedDir(resolved)) {
-    throw new Error(
-      `refusing to generate into ${resolved}: it holds files this generator did not write`
-    )
+    throw new Error(`refusing to generate into ${resolved}: it holds files this generator did not write`)
   }
 }
 function writeJSON(file, obj) {
@@ -154,7 +174,6 @@ function writeJSON(file, obj) {
   fs.writeFileSync(file, JSON.stringify(obj, null, 2) + '\n')
 }
 
-// Build one session JSONL as an array of line objects.
 function buildSession(rand, { project, dayStart, sessionId, slug, version, branch, title }) {
   const lines = []
   const model = rand() < 0.55 ? MODELS[0] : rand() < 0.7 ? MODELS[1] : MODELS[2]
@@ -172,12 +191,10 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
   })
   const advance = () => { t += intBetween(rand, 20, 240) * 1000 }
 
-  // first user prompt
   const firstPrompt = pick(rand, PROMPTS)
   const u0 = { ...common(), type: 'user', message: { role: 'user', content: firstPrompt }, uuid: uuid(rand), timestamp: new Date(t).toISOString() }
   lines.push(u0); parent = u0.uuid; advance()
 
-  // ai-title (refined name shown in the UI)
   lines.push({ ...common(), type: 'ai-title', aiTitle: title, uuid: uuid(rand), timestamp: new Date(t).toISOString() })
 
   const useThinking = rand() < 0.4
@@ -188,7 +205,6 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
 
   for (let i = 0; i < turns; i++) {
     advance()
-    // assistant turn
     const content = []
     if (useThinking && i === 0) content.push({ type: 'thinking', thinking: 'Let me reason about the failure mode before editing.', signature: 'demo' })
     content.push({ type: 'text', text: pick(rand, ASSISTANT_TEXT) })
@@ -205,13 +221,13 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
         name === 'Bash' ? { command: pick(rand, ['npm test', 'go build ./...', 'git status', 'npm run lint']) } :
         name === 'Read' || name === 'Edit' || name === 'Write' ? { file_path: `${project.path}/src/${pick(rand, ['index', 'handler', 'routes', 'db', 'utils'])}.${project.langs[0] === 'Go' ? 'go' : 'ts'}` } :
         name === 'Grep' || name === 'Glob' ? { pattern: pick(rand, ['TODO', 'function', 'export', 'import']) } :
+        name === 'MultiEdit' ? { file_path: `${project.path}/README.md`, edits: [] } :
         {}
       const tu = { type: 'tool_use', id: `toolu_${uuid(rand).slice(0, 12)}`, name, input }
       content.push(tu)
       toolCalls.push(tu)
     }
 
-    // token usage scaled by model + growth over the conversation
     const base = model.startsWith('claude-opus') ? 1.0 : model.startsWith('claude-sonnet') ? 0.6 : 0.3
     const inputTokens = intBetween(rand, 200, 1200)
     const outputTokens = Math.round(intBetween(rand, 150, 900) * base)
@@ -239,11 +255,9 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
     }
     lines.push(a); parent = a.uuid
 
-    // turn_duration system line
     advance()
     lines.push({ ...common(), type: 'system', subtype: 'turn_duration', durationMs: intBetween(rand, 4000, 90000), uuid: uuid(rand), timestamp: new Date(t).toISOString() })
 
-    // tool results come back as a user turn
     if (toolCalls.length) {
       advance()
       const tr = {
@@ -264,14 +278,12 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
       lines.push(tr); parent = tr.uuid
     }
 
-    // a follow-up user message mid-session
     if (i > 0 && i < turns - 1 && rand() < 0.35) {
       advance()
       const uf = { ...common(), type: 'user', message: { role: 'user', content: pick(rand, ['looks good, now add a test for the empty case', 'ship it', 'can you also handle the timeout path?', 'why did that change break the build?']) }, uuid: uuid(rand), timestamp: new Date(t).toISOString() }
       lines.push(uf); parent = uf.uuid
     }
 
-    // compaction midway through long sessions
     if (willCompact && i === Math.floor(turns / 2)) {
       advance()
       lines.push({
@@ -285,23 +297,20 @@ function buildSession(rand, { project, dayStart, sessionId, slug, version, branc
     }
   }
 
-  // trailing summary line
   lines.push({ type: 'summary', summary: title, leafUuid: parent })
   return lines
 }
 
 function generate(outDir, opts) {
-  const rand = rng(opts.seed)
+  const rand = mulberry32(opts.seed)
   const days = opts.days
   const now = Date.now()
   const dayMs = 86400_000
 
-  assertSafeOutDir(outDir)
+  assertSafeOutDir(outDir, process.env)
   rmrf(outDir)
   fs.mkdirSync(outDir, { recursive: true })
-  fs.writeFileSync(path.join(outDir, MARKER), '')
 
-  // ── aggregate accumulators for stats-cache.json ──
   const dailyActivity = []
   const tokensByDate = []
   const dailyModelTokens = []
@@ -313,16 +322,13 @@ function generate(outDir, opts) {
   const historyEntries = []
   let slugIdx = 0
 
+  const dayPlans = []
   for (let d = days - 1; d >= 0; d--) {
     const dayStart = now - d * dayMs
     const date = new Date(dayStart).toISOString().slice(0, 10)
-    // weekends quieter, ~30% of days idle
     const dow = new Date(dayStart).getDay()
     const idle = rand() < (dow === 0 || dow === 6 ? 0.6 : 0.2)
-    let dayMessages = 0
-    let daySessions = 0
-    let dayTools = 0
-    const dayTokensByModel = {}
+    const sessions = []
 
     const sessionsToday = idle ? 0 : intBetween(rand, 1, 4)
     for (let s = 0; s < sessionsToday; s++) {
@@ -333,20 +339,48 @@ function generate(outDir, opts) {
       const branch = pick(rand, BRANCHES)
       const titleIdx = intBetween(rand, 0, TITLES.length - 1)
       const title = TITLES[titleIdx]
-
       const lines = buildSession(rand, { project, dayStart, sessionId, slug, version, branch, title })
-      const jsonl = lines.map((l) => JSON.stringify(l)).join('\n') + '\n'
-      const file = path.join(outDir, 'projects', project.slug, `${sessionId}.jsonl`)
-      fs.mkdirSync(path.dirname(file), { recursive: true })
-      fs.writeFileSync(file, jsonl)
+      sessions.push({ project, sessionId, lines, files: [] })
+    }
+    dayPlans.push({ date, sessions })
+  }
 
-      // accumulate aggregates from generated lines
+  const agentSummary = enrichSessions(sampleRng(mulberry32((opts.seed ^ 0x5bd1e995) >>> 0)), dayPlans.flatMap((p) => p.sessions), outDir)
+
+  const addTokens = (dayTokensByModel, m, u) => {
+    const mu = (modelUsage[m] = modelUsage[m] ?? { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 })
+    mu.inputTokens += u.input_tokens
+    mu.outputTokens += u.output_tokens
+    mu.cacheReadInputTokens += u.cache_read_input_tokens
+    mu.cacheCreationInputTokens += u.cache_creation_input_tokens
+    const tot = u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
+    dayTokensByModel[m] = (dayTokensByModel[m] ?? 0) + tot
+  }
+
+  for (const { date, sessions } of dayPlans) {
+    let dayMessages = 0
+    let daySessions = 0
+    let dayTools = 0
+    const dayTokensByModel = {}
+
+    for (const { project, sessionId, lines, files } of sessions) {
+      const projectDir = path.join(outDir, 'projects', project.slug)
+      fs.mkdirSync(projectDir, { recursive: true })
+      fs.writeFileSync(path.join(projectDir, `${sessionId}.jsonl`), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
+      writeSessionFiles(fs, path.join(projectDir, sessionId), files)
+      for (const f of files) {
+        if (!f.lines) continue
+        for (const l of f.lines) {
+          if (l.type === 'assistant' && l.message?.usage && l.message.model) addTokens(dayTokensByModel, l.message.model, l.message.usage)
+        }
+      }
+
       let sessMsgs = 0
       let firstTs = null
       let lastTs = null
       for (const l of lines) {
         if (l.timestamp) { if (!firstTs) firstTs = l.timestamp; lastTs = l.timestamp }
-        if (l.type === 'user' && typeof l.message?.content === 'string') {
+        if (l.type === 'user' && typeof l.message?.content === 'string' && !l.origin) {
           historyEntries.push({ display: l.message.content, timestamp: Math.floor(new Date(l.timestamp).getTime()), project: project.path })
         }
         if (l.type === 'user' || l.type === 'assistant') { sessMsgs++; dayMessages++ }
@@ -355,15 +389,7 @@ function generate(outDir, opts) {
           hourCounts[h] = (hourCounts[h] ?? 0) + 1
           const u = l.message?.usage
           const m = l.message?.model
-          if (u && m) {
-            const mu = (modelUsage[m] = modelUsage[m] ?? { inputTokens: 0, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 })
-            mu.inputTokens += u.input_tokens
-            mu.outputTokens += u.output_tokens
-            mu.cacheReadInputTokens += u.cache_read_input_tokens
-            mu.cacheCreationInputTokens += u.cache_creation_input_tokens
-            const tot = u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
-            dayTokensByModel[m] = (dayTokensByModel[m] ?? 0) + tot
-          }
+          if (u && m) addTokens(dayTokensByModel, m, u)
           for (const c of l.message?.content ?? []) {
             if (c.type === 'tool_use') {
               dayTools++
@@ -380,25 +406,13 @@ function generate(outDir, opts) {
 
     totalMessages += dayMessages
     dailyActivity.push({ date, messageCount: dayMessages, sessionCount: daySessions, toolCallCount: dayTools })
-    const dayTotalTokens = Object.values(dayTokensByModel).reduce((a, b) => a + b, 0)
     tokensByDate.push({ date, tokensByModel: dayTokensByModel })
     dailyModelTokens.push({ date, tokensByModel: dayTokensByModel })
-    void dayTotalTokens
   }
 
-  // cost per model (mirror lib/pricing default rates / MTok)
-  const RATES = {
-    'claude-opus-4-8': { i: 5, o: 25, cw: 6.25, cr: 0.5 },
-    'claude-sonnet-4-6': { i: 3, o: 15, cw: 3.75, cr: 0.3 },
-    'claude-haiku-4-5': { i: 1, o: 5, cw: 1.25, cr: 0.1 },
-  }
-  function rateFor(model) {
-    for (const key of Object.keys(RATES)) if (model.startsWith(key)) return RATES[key]
-    return RATES['claude-opus-4-8']
-  }
   for (const [model, mu] of Object.entries(modelUsage)) {
-    const r = rateFor(model)
-    mu.costUSD = (mu.inputTokens * r.i + mu.outputTokens * r.o + mu.cacheCreationInputTokens * r.cw + mu.cacheReadInputTokens * r.cr) / 1_000_000
+    const r = samplePricingFor(model)
+    mu.costUSD = (mu.inputTokens * r.input + mu.outputTokens * r.output + mu.cacheCreationInputTokens * r.cacheWrite + mu.cacheReadInputTokens * r.cacheRead) / 1_000_000
   }
 
   const firstSessionDate = dailyActivity[0]?.date ?? new Date(now).toISOString().slice(0, 10)
@@ -418,11 +432,9 @@ function generate(outDir, opts) {
   }
   writeJSON(path.join(outDir, 'stats-cache.json'), statsCache)
 
-  // history.jsonl (most recent last)
   historyEntries.sort((a, b) => a.timestamp - b.timestamp)
   fs.writeFileSync(path.join(outDir, 'history.jsonl'), historyEntries.map((e) => JSON.stringify(e)).join('\n') + '\n')
 
-  // settings.json
   writeJSON(path.join(outDir, 'settings.json'), {
     model: 'claude-opus-4-8',
     includeCoAuthoredBy: false,
@@ -430,13 +442,11 @@ function generate(outDir, opts) {
     permissions: { allow: ['Bash(npm test)', 'Bash(go build:*)', 'Read(*)'], deny: [] },
   })
 
-  // a couple of plans
   const plansDir = path.join(outDir, 'plans')
   fs.mkdirSync(plansDir, { recursive: true })
   fs.writeFileSync(path.join(plansDir, 'payments-refactor.md'), '# Payments webhook hardening\n\n- [x] Reproduce the 500 on empty carts\n- [x] Add guard + unit test\n- [ ] Backfill idempotency keys\n- [ ] Roll out behind a flag\n')
   fs.writeFileSync(path.join(plansDir, 'dashboard-perf.md'), '# Dashboard performance\n\n- [x] Profile the project list query\n- [x] Batch the N+1\n- [ ] Add a covering index\n')
 
-  // tasks (TodoWrite-style, per session)
   const taskSession = uuid(rand)
   const tasksDir = path.join(outDir, 'tasks', taskSession)
   fs.mkdirSync(tasksDir, { recursive: true })
@@ -448,21 +458,16 @@ function generate(outDir, opts) {
   ]
   sampleTasks.forEach((t, i) => writeJSON(path.join(tasksDir, `task-${i + 1}.json`), { id: `task-${i + 1}`, ...t, activeForm: t.content }))
 
-  // project memory (workspace page)
   const memDir = path.join(outDir, 'projects', PROJECTS[0].slug, 'memory')
   fs.mkdirSync(memDir, { recursive: true })
   fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '# acme-web notes\n\n- Cart state lives in a Zustand store, not React context.\n- The checkout 500 was an empty-array assumption in the webhook handler.\n')
 
-  // ~/.claude.json equivalent for plan detection lives in $HOME, but we drop a
-  // copy beside the demo config dir so plan-aware UI has something to read. The
-  // reader prefers CLAUDE_CONFIG_DIR/.claude.json in demo mode and parses the
-  // real file's shape (oauthAccount.organizationType), so match it here.
   writeJSON(path.join(outDir, '.claude.json'), ACCOUNT_STUB)
+  fs.writeFileSync(path.join(outDir, DEMO_MARKER), DEMO_VERSION + '\n')
 
-  return { totalSessions, totalMessages, days, projects: PROJECTS.length }
+  return { totalSessions, totalMessages, days, projects: PROJECTS.length, ...agentSummary }
 }
 
-// ─── main ────────────────────────────────────────────────────────────────────
 if (require.main === module) {
   const args = parseArgs(process.argv.slice(2))
   const outDir = args.out
@@ -474,6 +479,7 @@ if (require.main === module) {
   const res = generate(outDir, { days, seed })
   console.log(`Generated demo dataset → ${outDir}`)
   console.log(`  ${res.totalSessions} sessions, ${res.totalMessages} messages, ${res.projects} projects, ${res.days} days`)
+  console.log(`  ${res.agents} agents in ${res.agentSessions} sessions, ${res.workflows.length} workflow runs`)
 }
 
-module.exports = { generate }
+module.exports = { generate, assertSafeOutDir, isCurrentDemo, MODELS, FALLBACK_PRICED_MODEL, samplePricingFor }

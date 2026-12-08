@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils'
 interface Props {
   filters: ToolFilter[]
   states: Map<string, SearchState>
-  /** matches inside the current window, per filter key */
   countsInWindow: Map<string, number>
   hasWindow: boolean
   onChange(filters: ToolFilter[]): void

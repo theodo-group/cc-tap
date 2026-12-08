@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getAllParsedSessions } from '@/lib/claude-reader'
-import { sessionPrices, unpricedModels } from '@/lib/pricing'
+import { sessionPrices, fallbackPricedModels } from '@/lib/pricing'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,8 +19,7 @@ export async function GET(
     session: {
       ...resolved,
       ...sessionPrices(resolved),
-      // Claude Code priced a session that reported its cost: no rate was borrowed
-      unpriced_models: resolved.reported_cost ? [] : unpricedModels(resolved.model_usage),
+      unpriced_models: resolved.reported_cost ? [] : fallbackPricedModels(resolved.model_usage),
       slug: resolved.slug_name,
       ai_title: resolved.ai_title,
       version: resolved.cc_version,

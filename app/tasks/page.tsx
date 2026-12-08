@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import { cn } from '@/lib/utils'
 import { CheckCircle2, Circle, CircleDot, ListTodo, ExternalLink } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -101,7 +102,6 @@ function SessionCard({ session }: { session: TaskSession }) {
             </Link>
           </div>
         </div>
-        {/* Progress */}
         <div className="hidden sm:block w-28 shrink-0 pt-1.5">
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
             <div
@@ -154,7 +154,6 @@ export default function TasksPage() {
 
         {data && (
           <>
-            {/* Search + count */}
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
               <div className="flex-1 border border-border rounded-lg bg-card w-full focus-within:border-primary/40 transition-colors">
                 <input
@@ -168,7 +167,7 @@ export default function TasksPage() {
                 <span className="text-[#fbbf24] font-bold">{filtered.length}</span>
                 {filtered.length !== sessions.length && (
                   <span className="text-muted-foreground/60"> of {sessions.length}</span>
-                )} sessions
+                )} {pluralize(sessions.length, 'session')}
               </p>
             </div>
 

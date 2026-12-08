@@ -1,9 +1,6 @@
 import type { SessionMeta, ModelUsage } from '@/types/claude'
-import { getPricing, estimateTotalCostFromModel, cacheEfficiency, sessionCost } from '@/lib/pricing'
-
-// Savings insights: each detector looks at a window of sessions and, where it
-// can, attaches a dollar figure. Estimates are deliberately conservative —
-// an insight that overpromises savings destroys trust in all the others.
+import { getPricing, estimateTotalCostFromModel, cacheEfficiency, isSyntheticModel, sessionCost } from '@/lib/pricing'
+import { ESTIMATED_PLAN_CAPS } from '@/lib/usage-windows'
 
 export type InsightSeverity = 'high' | 'medium' | 'info'
 
@@ -12,7 +9,6 @@ export interface Insight {
   severity: InsightSeverity
   title: string
   detail: string
-  /** Estimated savings per 30 days; 0 for purely informational findings */
   monthly_savings_usd: number
   affected_sessions: number
 }
@@ -20,14 +16,12 @@ export interface Insight {
 export interface SpendAnomaly {
   date: string
   cost: number
-  /** Trailing median daily cost the spike is measured against */
   baseline: number
 }
 
 export interface InsightsReport {
   window_days: number
   window_cost: number
-  /** Window cost scaled to 30 days */
   monthly_run_rate: number
   cache_hit_rate: number
   total_monthly_savings: number
@@ -41,7 +35,7 @@ type SessionLike = SessionMeta & { has_compaction?: boolean }
 function mergeUsage(target: Record<string, ModelUsage>, source?: Record<string, ModelUsage>) {
   if (!source) return
   for (const [model, u] of Object.entries(source)) {
-    if (model === '<synthetic>') continue
+    if (isSyntheticModel(model)) continue
     const t = target[model] ?? {
       inputTokens: 0,
       outputTokens: 0,
@@ -58,17 +52,13 @@ function mergeUsage(target: Record<string, ModelUsage>, source?: Record<string, 
   }
 }
 
-/** Input-token price per MTok, used to classify premium vs economy models */
 function inputPricePerMTok(model: string): number {
   return getPricing(model).input * 1_000_000
 }
 
-const PREMIUM_INPUT_THRESHOLD = 4 // $/MTok — Opus 4.5 and up (Opus 5.5 is $4)
-// Current Sonnet: the model /model would actually pick as the cheaper default
+const PREMIUM_INPUT_USD_PER_MTOK = 4
 const ECONOMY_MODEL = 'claude-sonnet-5-5'
 const TARGET_CACHE_HIT_RATE = 0.9
-
-// ─── Detectors ───────────────────────────────────────────────────────────────
 
 function detectLowCacheHitRate(byModel: Record<string, ModelUsage>, monthlyFactor: number): Insight | null {
   let extraSavings = 0
@@ -108,8 +98,8 @@ function detectPremiumModelOnLightSessions(sessions: SessionLike[], monthlyFacto
     let premiumCost = 0
     let economyCost = 0
     for (const [model, usage] of Object.entries(s.model_usage)) {
-      if (model === '<synthetic>') continue
-      if (inputPricePerMTok(model) < PREMIUM_INPUT_THRESHOLD) continue
+      if (isSyntheticModel(model)) continue
+      if (inputPricePerMTok(model) < PREMIUM_INPUT_USD_PER_MTOK) continue
       premiumCost += estimateTotalCostFromModel(model, usage)
       economyCost += estimateTotalCostFromModel(ECONOMY_MODEL, usage)
     }
@@ -153,8 +143,8 @@ function detectCompactionThrash(sessions: SessionLike[]): Insight | null {
 }
 
 const SUBSCRIPTION_TIERS = [
-  { name: 'Max 20x', monthly: 200 },
-  { name: 'Max 5x', monthly: 100 },
+  { name: ESTIMATED_PLAN_CAPS.max20x.label, monthly: 200 },
+  { name: ESTIMATED_PLAN_CAPS.max5x.label, monthly: 100 },
 ] as const
 
 function detectPlanOptimizer(monthlyRunRate: number): Insight | null {
@@ -173,33 +163,30 @@ function detectPlanOptimizer(monthlyRunRate: number): Insight | null {
   }
 }
 
-// ─── Anomaly detection ───────────────────────────────────────────────────────
+const ANOMALY_LOOKBACK_DAYS = 14
+const BASELINE_DAYS = 7
+const MIN_BASELINE_DAYS = 3
+const ANOMALY_MEDIAN_MULTIPLE = 3
+const MIN_ANOMALY_USD = 5
 
-/**
- * Flag days whose spend is far above the trailing 7-day median. Returns
- * anomalies within the most recent 14 days so old spikes don't linger as
- * alerts forever.
- */
 export function detectSpendAnomalies(dailyCosts: Array<{ date: string; cost: number }>, today = new Date()): SpendAnomaly[] {
   const sorted = [...dailyCosts].sort((a, b) => a.date.localeCompare(b.date))
   const recentCutoff = new Date(today)
-  recentCutoff.setDate(recentCutoff.getDate() - 14)
+  recentCutoff.setDate(recentCutoff.getDate() - ANOMALY_LOOKBACK_DAYS)
   const cutoffStr = recentCutoff.toISOString().slice(0, 10)
 
   const anomalies: SpendAnomaly[] = []
   for (let i = 0; i < sorted.length; i++) {
     if (sorted[i].date < cutoffStr) continue
-    const trailing = sorted.slice(Math.max(0, i - 7), i).map(d => d.cost).sort((a, b) => a - b)
-    if (trailing.length < 3) continue
+    const trailing = sorted.slice(Math.max(0, i - BASELINE_DAYS), i).map(d => d.cost).sort((a, b) => a - b)
+    if (trailing.length < MIN_BASELINE_DAYS) continue
     const median = trailing[Math.floor(trailing.length / 2)]
-    if (sorted[i].cost > Math.max(median * 3, 5)) {
+    if (sorted[i].cost > Math.max(median * ANOMALY_MEDIAN_MULTIPLE, MIN_ANOMALY_USD)) {
       anomalies.push({ date: sorted[i].date, cost: sorted[i].cost, baseline: median })
     }
   }
   return anomalies.sort((a, b) => b.date.localeCompare(a.date))
 }
-
-// ─── Report ──────────────────────────────────────────────────────────────────
 
 function fmtUsd(n: number): string {
   return `$${n < 10 ? n.toFixed(2) : Math.round(n).toLocaleString()}`
@@ -258,7 +245,6 @@ export function buildInsightsReport(sessions: SessionLike[], windowDays = 30, no
   }
 }
 
-/** Sum of cacheEfficiency savings across a usage map — what caching already saved */
 export function totalCacheSavings(byModel: Record<string, ModelUsage>): number {
   return Object.entries(byModel).reduce((sum, [model, usage]) => sum + cacheEfficiency(model, usage).savedUSD, 0)
 }
