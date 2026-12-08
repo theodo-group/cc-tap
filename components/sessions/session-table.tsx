@@ -16,18 +16,13 @@ type SortDir = 'asc' | 'desc'
 
 interface Props {
   sessions: SessionWithFacet[]
-  /** Set when the list was fetched for a time range; rows then carry a `slice` */
   range?: SessionsRangeSummary
 }
 
-/** The numbers a row displays and sorts on. When the list is restricted to a
- *  time range they come from the slice, and `whole` keeps the full-session
- *  values for the hover. */
 interface RowMetrics {
   shown: SessionMetrics
   whole?: SessionMetrics
   agentCount: number
-  /** false when Claude Code reported the session's cost, true when the rate table priced it */
   estimated: boolean
 }
 
@@ -87,7 +82,6 @@ export function SessionTable({ sessions, range }: Props) {
     return s
   }, [sessions, filterCompacted, filterAgent, filterMcp, search])
 
-  // Sorting and cells read the same numbers, sliced to the range when one is set
   const metrics = useMemo(() => {
     const m = new Map<string, RowMetrics>()
     for (const s of sessions) m.set(s.session_id, rowMetrics(s))
@@ -115,7 +109,6 @@ export function SessionTable({ sessions, range }: Props) {
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE)
   const paginated = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  // j/k keyboard navigation for rows
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       const el = document.activeElement
@@ -156,7 +149,6 @@ export function SessionTable({ sessions, range }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
         <input
           type="text"
@@ -206,7 +198,6 @@ export function SessionTable({ sessions, range }: Props) {
         </span>
       </div>
 
-      {/* Table; one tooltip provider for every cost cell rather than one per row */}
       <TooltipProvider delayDuration={100}>
       <div className="border border-border rounded overflow-hidden">
         <div className="overflow-x-auto">
@@ -314,7 +305,6 @@ export function SessionTable({ sessions, range }: Props) {
       </div>
       </TooltipProvider>
 
-      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-[13px]">
           <span className="text-muted-foreground">
@@ -359,7 +349,6 @@ export function SessionTable({ sessions, range }: Props) {
 
 const HINT = 'cursor-help underline decoration-dotted decoration-primary/40 underline-offset-2'
 
-/** A range-sliced number; when a whole-session value differs, hover shows it */
 function SlicedValue({ value, whole }: { value: string; whole?: string }) {
   if (whole === undefined || whole === value) return <>{value}</>
   return (
@@ -378,7 +367,6 @@ function tokenBreakdown(m: SessionMetrics): string {
   return `in ${formatTokens(m.input_tokens)} · out ${formatTokens(m.output_tokens)} · cache read ${formatTokens(m.cache_read_input_tokens)} · cache write ${formatTokens(m.cache_creation_input_tokens)}`
 }
 
-/** Total tokens of the row (input + output + cache read + cache write) */
 function TokensCell({ metrics: m }: { metrics: RowMetrics }) {
   const tokens = metricTokens(m.shown)
   const wholeTokens = m.whole && metricTokens(m.whole)
@@ -395,7 +383,6 @@ function TokensCell({ metrics: m }: { metrics: RowMetrics }) {
   )
 }
 
-/** Session total, `~` when the rate table priced it; hover shows the orchestrator / agents split */
 function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
   const total = m.shown.estimated_cost
   const agents = m.shown.agents_cost

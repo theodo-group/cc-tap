@@ -9,7 +9,6 @@ import type { UsageResponse } from '@/app/usage/page'
 const ENABLED_KEY = 'cclens_usage_alerts_enabled'
 const FIRED_KEY = 'cclens_usage_alerts_fired'
 
-// Dedupe across reloads: a bounded list of alert ids already shown.
 function firedHas(id: string): boolean {
   try { return (JSON.parse(localStorage.getItem(FIRED_KEY) || '[]') as string[]).includes(id) }
   catch { return false }
@@ -19,21 +18,16 @@ function firedAdd(id: string) {
     const arr = JSON.parse(localStorage.getItem(FIRED_KEY) || '[]') as string[]
     if (!arr.includes(id)) arr.push(id)
     localStorage.setItem(FIRED_KEY, JSON.stringify(arr.slice(-100)))
-  } catch { /* storage unavailable */ }
+  } catch {}
 }
 
 type Permission = 'default' | 'granted' | 'denied' | 'unsupported'
 
 export function UsageAlerts({ data }: { data: UsageResponse }) {
-  // This component only mounts client-side (the page gates it behind resolved
-  // SWR data), so reading localStorage / Notification in a lazy initializer is
-  // safe and avoids a synchronous setState in a mount effect.
   const [enabled, setEnabled] = useState(() =>
     typeof window !== 'undefined' && localStorage.getItem(ENABLED_KEY) === '1')
   const [permission, setPermission] = useState<Permission>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
-  // Last open 5h/weekly reset timestamps, so we can detect the open -> reset
-  // transition that a reset ping announces.
   const prev5h = useRef<number | null>(null)
   const prev7d = useRef<number | null>(null)
 
@@ -42,20 +36,17 @@ export function UsageAlerts({ data }: { data: UsageResponse }) {
     try {
       new Notification(def.title, { body: def.body, tag: def.id })
       firedAdd(def.id)
-    } catch { /* ignore */ }
+    } catch {}
   }, [permission])
 
-  // Evaluate alerts whenever fresh data arrives.
   useEffect(() => {
     if (!enabled || permission !== 'granted') {
-      // Still track window instances so we don't fire a stale reset on enable.
       prev5h.current = data.fiveHour.startMs !== null ? data.fiveHour.resetMs : prev5h.current
       prev7d.current = data.weekly.startMs !== null ? data.weekly.resetMs : prev7d.current
       return
     }
     const now = data.now
 
-    // Reset pings (transition: a window we saw open has passed its reset).
     const b = data.fiveHour
     if (b.startMs !== null && b.resetMs !== null) {
       prev5h.current = b.resetMs
@@ -74,7 +65,6 @@ export function UsageAlerts({ data }: { data: UsageResponse }) {
       }
     }
 
-    // Cap-threshold + pace alerts.
     for (const def of computeActiveAlerts(data, now)) fire(def)
   }, [data, enabled, permission, fire])
 

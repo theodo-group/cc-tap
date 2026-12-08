@@ -79,7 +79,6 @@ export default function ProjectDetailPage() {
     )
   }
 
-  // ── Derived data ────────────────────────────────────────────────────────────
   const sessions = data.sessions ?? []
   const costBySessions = data.cost_by_session ?? []
   const branches = data.branches ?? []
@@ -107,7 +106,6 @@ export default function ProjectDetailPage() {
       <TopBar title={data.display_name} subtitle={data.project_path} />
 
       <div className="p-6 space-y-6">
-        {/* Breadcrumb */}
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
@@ -122,7 +120,6 @@ export default function ProjectDetailPage() {
           </BreadcrumbList>
         </Breadcrumb>
 
-        {/* Stat cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <Card>
             <CardHeader className="pb-2">
@@ -177,7 +174,6 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
-        {/* Sessions table + Tool sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6">
           <Card className="gap-0 py-8">
             <CardHeader className="space-y-1.5 px-8 pb-5 pt-2">
@@ -263,7 +259,6 @@ export default function ProjectDetailPage() {
           </Card>
         </div>
 
-        {/* Cost per session chart */}
         {costBySessions.length > 1 && (
           <Card>
             <CardHeader>
@@ -308,7 +303,6 @@ export default function ProjectDetailPage() {
           </Card>
         )}
 
-        {/* Languages + Branches — two columns only when both exist; otherwise full width so one card isn’t stranded half-row */}
         <div
           className={
             topLangs.length > 0 && branches.length > 0

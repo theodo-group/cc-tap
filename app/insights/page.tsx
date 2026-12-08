@@ -165,7 +165,6 @@ export default function InsightsPage() {
               </Alert>
             )}
 
-            {/* Hero cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -191,7 +190,6 @@ export default function InsightsPage() {
               <BudgetCard budget={data.budget} onSaved={() => mutate()} />
             </div>
 
-            {/* Insight cards */}
             {data.insights.length === 0 ? (
               <Card>
                 <CardContent className="flex items-center gap-3 py-8 justify-center text-muted-foreground">

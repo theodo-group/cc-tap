@@ -28,8 +28,6 @@ describe('buildContextSeries', () => {
   })
 
   it('counts what was written to the cache, not only what was read', () => {
-    // A cold cache after a /login or a resume writes the whole prompt instead
-    // of reading it. The context did not shrink, so the reading must not either.
     const cold = buildContextSeries([
       turn({ timestamp: '2026-09-10T12:02:00.000Z', model: 'claude-opus-5', usage: usage(150_000, 0) }),
       turn({ timestamp: '2026-09-10T12:02:06.000Z', model: 'claude-opus-5', usage: usage(2, 0, 146_337) }),
@@ -40,8 +38,6 @@ describe('buildContextSeries', () => {
   })
 
   it('numbers a point by its place among the assistant turns, as the Replay does', () => {
-    // turns[0] is a user turn, so the two assistant turns are #1 and #2 —
-    // not 2 and 3, which is where they sit in the full list
     expect(buildContextSeries(turns, T).map(p => p.turn)).toEqual([1, 2])
   })
 
@@ -114,7 +110,6 @@ describe('buildContextMarks', () => {
   })
 
   it('lands between the assistant turns it sits between, not on the full-list index', () => {
-    // user, assistant, user, assistant: index 3 has one assistant turn before it
     const list: ReplayTurn[] = [
       turn({ timestamp: '2026-09-10T10:00:00.000Z', type: 'user' }),
       turn({ timestamp: '2026-09-10T10:00:01.000Z', model: 'claude-opus-5', usage: usage(0, 1) }),
@@ -170,8 +165,6 @@ describe('deltaPoints', () => {
 })
 
 describe('synthetic turns', () => {
-  // Claude Code writes these locally — a usage limit, a missing credit — with
-  // every count at zero. A real assistant turn always reads a system prompt.
   const turns: ReplayTurn[] = [
     turn({ timestamp: '2026-09-10T10:00:00.000Z', model: 'claude-opus-5', usage: usage(0, 150_000) }),
     turn({ timestamp: '2026-09-10T11:00:00.000Z', model: '<synthetic>', usage: usage(0, 0), text: "You've hit your session limit" }),

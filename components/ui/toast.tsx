@@ -65,7 +65,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      {/* Polite live region so screen readers announce each toast as it lands. */}
       <div
         aria-live="polite"
         aria-atomic="false"
@@ -89,7 +88,6 @@ function Toast({
   const [leaving, setLeaving] = useState(false)
   const Icon = ICONS[item.variant]
 
-  // Auto-dismiss: start the leave animation, then unmount once it has played.
   useEffect(() => {
     const t = window.setTimeout(() => setLeaving(true), 3400)
     return () => window.clearTimeout(t)

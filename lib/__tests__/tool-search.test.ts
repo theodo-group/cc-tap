@@ -48,7 +48,7 @@ describe('helpers', () => {
     expect(searchTerms('"unclosed')).toEqual(['"unclosed'])
     const phrase = searchTerms('"pnpm ci-verify"')
     expect(matchesAll('cd x && pnpm ci-verify', phrase)).toBe(true)
-    expect(matchesAll('cd x && pnpm\n  ci-verify', phrase)).toBe(true) // line break inside the phrase
+    expect(matchesAll('cd x && pnpm\n  ci-verify', phrase)).toBe(true)
     expect(matchesAll('pnpm run ci-verify', phrase)).toBe(false)
     expect(matchesAll('pnpm install && make ci-verify', phrase)).toBe(false)
     expect(matchesAll('pnpm install && make ci-verify', searchTerms('pnpm ci-verify'))).toBe(true)
@@ -75,7 +75,7 @@ describe('searchToolCalls', () => {
     expect(r.matches[0].agent_description).toBe('Backend agent')
     expect(r.matches[1].snippet).toBe('cd repo && pnpm run ci-verify Verify')
     expect(r.matches[1].in_result).toBeUndefined()
-    expect(r.matches[1].end_timestamp).toBe(T(5)) // result time, even without result scope
+    expect(r.matches[1].end_timestamp).toBe(T(5))
     expect(r.truncated).toBe(false)
   })
 

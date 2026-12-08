@@ -33,7 +33,7 @@ function CopyButton({ text }: { text: string }) {
           await navigator.clipboard.writeText(text)
           setCopied(true)
           setTimeout(() => setCopied(false), 1500)
-        } catch { /* ignore — clipboard may be blocked in some contexts */ }
+        } catch {}
       }}
       aria-label="Copy to clipboard"
     >

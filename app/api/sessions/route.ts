@@ -7,7 +7,6 @@ import type { SessionSlice, SessionWithFacet, SessionsResponse } from '@/types/c
 
 export const dynamic = 'force-dynamic'
 
-/** Public shape of a parsed session */
 function toSessionWithFacet(p: ParsedSession): SessionWithFacet {
   return {
     ...p,
@@ -21,11 +20,6 @@ function toSessionWithFacet(p: ParsedSession): SessionWithFacet {
   }
 }
 
-/**
- * GET /api/sessions            → every session
- * GET /api/sessions?from&to    → sessions overlapping [from, to] (ISO or ms),
- *                                each with a `slice` of the turns inside it
- */
 export async function GET(req: NextRequest) {
   const records = await getAllSessionRecords()
   const window = windowFromSearch(req.nextUrl.search)

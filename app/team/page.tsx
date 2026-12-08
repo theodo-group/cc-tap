@@ -125,7 +125,6 @@ export default function TeamPage() {
               </Alert>
             )}
 
-            {/* Hero cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -157,7 +156,6 @@ export default function TeamPage() {
               </Card>
             </div>
 
-            {/* Cost over time by member */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Cost over time by member</CardTitle>
@@ -198,7 +196,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* Member table */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Members</CardTitle>
@@ -256,7 +253,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* Feature adoption */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -299,7 +295,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* MCP governance */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -335,7 +330,6 @@ export default function TeamPage() {
               </CardContent>
             </Card>
 
-            {/* Version skew */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -363,7 +357,6 @@ export default function TeamPage() {
           </>
         )}
 
-        {/* Managed version interest */}
         <Card className="border-dashed">
           <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
             <div>

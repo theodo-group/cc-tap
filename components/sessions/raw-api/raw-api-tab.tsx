@@ -28,8 +28,6 @@ export function RawApiTab({ sessionId }: { sessionId: string }) {
 
   const [userSelectedId, setUserSelectedId] = useState<string | null>(null)
 
-  // Effective selection: user's pick if set, otherwise the first capture in the list.
-  // Derived state — no useEffect needed.
   const selectedId =
     userSelectedId ??
     (data?.captures && data.captures.length > 0 ? data.captures[0].request_id : null)

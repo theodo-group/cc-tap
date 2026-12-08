@@ -12,13 +12,6 @@ import { RankSlide } from '@/components/wrapped/rank-slide'
 import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
 import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, type ArtColors, type ArtName } from '@/components/wrapped/art'
 
-// The year, one screen at a time. Each slide opens on a teaser line, then
-// reveals its number, then lands a punchline; the player auto-advances like a
-// story, cuts between slides with a different transition each time, and ends
-// on the share card.
-
-// ─── Themes ─────────────────────────────────────────────────────────────────
-
 interface Theme {
   bg: string
   fg: string
@@ -102,8 +95,6 @@ function Bars({ rows, startAt }: { rows: Array<{ name: string; share: number; va
     </div>
   )
 }
-
-// ─── Bespoke slides ─────────────────────────────────────────────────────────
 
 function IntroSlide({ year }: { year: number }) {
   return (
@@ -217,10 +208,7 @@ function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
   const t = AFTER_TEASER
   const days = data.longest_streak_days
   const cells = Math.min(days, 60)
-  // Every cell lit within about 1.6 s, however long the streak is.
   const step = cells > 0 ? Math.min(90, 1600 / cells) : 0
-  // A rising run of pops while the days light up: at most a dozen, so a long
-  // streak does not turn into a buzz.
   useEffect(() => {
     const pops = Math.min(cells, 12)
     const timers = Array.from({ length: pops }, (_, i) =>
@@ -259,7 +247,6 @@ function StreakSlide({ data, punch }: { data: WrappedData; punch: string }) {
 
 function ProjectsSlide({ data, punch }: { data: WrappedData; punch: string }) {
   const t = AFTER_TEASER
-  // Third place first: the favorite is the last thing to land.
   const order = data.top_projects.map((p, i) => ({ ...p, rank: i + 1 })).reverse()
   const step = 1000
   return (
@@ -354,21 +341,15 @@ function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors
   )
 }
 
-// ─── Slide list ─────────────────────────────────────────────────────────────
-
 interface Slide {
   id: string
   theme: ThemeName
   transition: Transition
   pattern?: Pattern
-  /** Which side the illustration sits on (content takes the other) */
   side?: 'left' | 'right'
   art?: ArtName
-  /** Extra motion for the illustration */
   artClass?: string
-  /** Overrides the theme's accent, e.g. with the rank color */
   accent?: string
-  /** ms before auto-advance; null holds until the viewer moves on */
   duration: number | null
   node: React.ReactNode
 }
@@ -482,7 +463,6 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
     },
     {
       id: 'rank', theme: 'dark', transition: 'zoom', pattern: 'grid', side: 'right', accent: RANK_COLORS[data.mastery.rank],
-      // Auto-advance is held while the gate is closed, so its wait is not counted.
       duration: rankSlideMs(data.mastery.rank, AFTER_TEASER),
       node: <RankSlide data={data} />,
     },
@@ -490,8 +470,6 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
   ]
   return slides.filter((s): s is Slide => s !== null)
 }
-
-// ─── Player ─────────────────────────────────────────────────────────────────
 
 function Layer({ slide, position, total, year }: { slide: Slide; position: number; total: number; year: number }) {
   const theme: Theme = THEMES[slide.theme]
@@ -501,7 +479,6 @@ function Layer({ slide, position, total, year }: { slide: Slide; position: numbe
     '--wr-fg': theme.fg,
     '--wr-accent': slide.accent ?? theme.accent,
     '--wr-shadow': theme.shadow,
-    // Where the illustration, its disc and the radial patterns are centered.
     '--wr-cx': side === 'right' ? '76%' : '24%',
     '--wr-fade': side === 'right' ? '100deg' : '260deg',
   } as React.CSSProperties
@@ -526,7 +503,6 @@ function Layer({ slide, position, total, year }: { slide: Slide; position: numbe
 
 interface Nav {
   index: number
-  /** The slide being covered while the next one transitions in */
   prev: number | null
 }
 
@@ -534,7 +510,6 @@ export function WrappedStory({
   data, recap, onClose, startAt = 'intro',
 }: {
   data: WrappedData
-  /** The last slide: the share card and its controls */
   recap: React.ReactNode
   onClose: () => void
   startAt?: 'intro' | 'recap'
@@ -544,7 +519,6 @@ export function WrappedStory({
   const [nav, setNav] = useState<Nav>({ index: startAt === 'recap' ? last : 0, prev: null })
   const [paused, setPaused] = useState(false)
   const barRef = useRef<HTMLSpanElement | null>(null)
-  // Pausing stops the story clock, which everything on screen runs on, and the sound with it.
   const pausedRef = useRef(false)
   useEffect(() => {
     pausedRef.current = paused
@@ -552,10 +526,6 @@ export function WrappedStory({
     sound.setPaused(paused)
   }, [paused])
   useEffect(() => () => { storyClock.setPaused(false); sound.setPaused(false) }, [])
-  // A hidden tab gets no frames while real time runs on: without a pause,
-  // everything due in the meantime would fire at once on the way back. The
-  // clock is stopped here, not only through state, so no hidden time leaks in.
-  // A story that was playing picks up again when the tab comes back.
   useEffect(() => {
     let resumeOnReturn = false
     const onVisibility = () => {
@@ -574,16 +544,12 @@ export function WrappedStory({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
   const [audio, setAudio] = useState(() => ({ muted: sound.muted, unlocked: sound.unlocked }))
-  // Browsers keep a page silent until the viewer clicks or presses a key.
-  // The sound button is left out: it decides for itself, from the state it was
-  // showing when it was pressed, whether the press means "on" or "mute".
   const unlockSound = useCallback((e?: { target: EventTarget | null }) => {
     if (e?.target instanceof Element && e.target.closest('[data-sound-toggle]')) return
     sound.unlock()
     setAudio(a => (a.unlocked === sound.unlocked ? a : { ...a, unlocked: sound.unlocked }))
   }, [])
   const toggleSound = useCallback(() => {
-    // Still locked: this press is the gesture that turns sound on, never a mute.
     const wasPlaying = sound.unlocked && !sound.muted
     sound.unlock()
     sound.setMuted(wasPlaying)
@@ -615,13 +581,10 @@ export function WrappedStory({
     return later(() => sound.play('slam'), AFTER_TEASER + 200)
   }, [slide.id])
 
-  // The covered slide stays mounted until the transition over it has finished.
   useEffect(() => {
     return later(() => setNav(n => (n.prev === null ? n : { ...n, prev: null })), 950)
   }, [nav.index])
 
-  // Counted on story time, so a pause holds the progress segment along with
-  // the slide; a slide waiting for the viewer holds it on its own.
   useEffect(() => {
     const duration = slide.duration
     if (duration === null) return
@@ -669,8 +632,6 @@ export function WrappedStory({
     go((e.clientX - rect.left) / rect.width < 0.3 ? index - 1 : index + 1)
   }
 
-  // Covered slide first, incoming slide on top. Keyed by slide, so the one
-  // being covered keeps its finished state instead of replaying.
   const layers = nav.prev !== null && nav.prev !== index && slides[nav.prev] ? [nav.prev, index] : [index]
 
   return createPortal(
@@ -684,8 +645,6 @@ export function WrappedStory({
             onClick={() => go(i)}
             className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"
           >
-            {/* Keyed by state: the clock writes to this node's style directly, so a
-                segment that stops being active must remount to drop that width. */}
             <span
               key={i === index ? 'active' : i < index ? 'done' : 'todo'}
               ref={i === index ? barRef : undefined}

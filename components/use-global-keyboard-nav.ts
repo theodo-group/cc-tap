@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-// g + letter → navigate to page
 const G_MAP: Record<string, string> = {
   h: '/',
   s: '/sessions',
@@ -41,10 +40,8 @@ export function useGlobalKeyboardNav(): boolean {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (isTyping()) return
-      // Ignore if any modifier key is held (except shift)
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
-      // '/' opens search
       if (e.key === '/' && !gMode) {
         e.preventDefault()
         window.dispatchEvent(new CustomEvent('open-search'))

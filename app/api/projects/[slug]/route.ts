@@ -4,11 +4,9 @@ import { getSessions, listProjectJSONLFiles, readJSONLLines, resolveProjectPath 
 import { sessionCost } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import type { SessionWithFacet } from '@/types/claude'
+import type { TranscriptLine } from '@/lib/transcript-line'
 
 export const dynamic = 'force-dynamic'
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyLine = Record<string, any>
 
 export async function GET(
   _req: Request,
@@ -26,7 +24,6 @@ export async function GET(
     )
   }
 
-  // Gather per-session branch data from JSONL
   const files = await listProjectJSONLFiles(slug)
   const branchTurns = new Map<string, number>()
   const sessionMeta = new Map<string, { slug?: string; version?: string; has_compaction?: boolean }>()
@@ -36,7 +33,7 @@ export async function GET(
       const sessionId = path.basename(f, '.jsonl')
       const meta: { slug?: string; version?: string; has_compaction?: boolean } = {}
 
-      await readJSONLLines(f, (line: AnyLine) => {
+      await readJSONLLines(f, (line: TranscriptLine) => {
         if (!meta.slug && line.slug) meta.slug = line.slug
         if (!meta.version && line.version) meta.version = line.version
         if (line.type === 'system' && line.subtype === 'compact_boundary') meta.has_compaction = true
@@ -60,7 +57,6 @@ export async function GET(
     }
   })
 
-  // Aggregate tools
   const toolCounts: Record<string, number> = {}
   for (const s of sessions) {
     for (const [t, c] of Object.entries(s.tool_counts ?? {})) {
@@ -68,7 +64,6 @@ export async function GET(
     }
   }
 
-  // Cost per session (for chart)
   const costBySession = enrichedSessions.map(s => ({
     session_id: s.session_id,
     start_time: s.start_time,

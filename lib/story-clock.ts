@@ -1,17 +1,7 @@
-/** A clock that can stand still, and timers that run on it.
- *
- *  The Wrapped story is a timeline of reveals. Pausing has to stop all of it,
- *  not only what is on screen: a `setTimeout` keeps counting behind a pause,
- *  so a reveal paused half-way would have finished by the time it is resumed.
- *  Timers made here are checked once a frame against story time instead, and
- *  story time does not move while the clock is paused. */
 export interface StoryClock {
-  /** Milliseconds of story time: real time minus everything spent paused */
   now(): number
   setPaused(paused: boolean): void
-  /** `setTimeout` on story time. Returns the cancel function. */
   later(fn: () => void, ms: number): () => void
-  /** `setInterval` on story time. Returns the cancel function. */
   every(fn: () => void, ms: number): () => void
 }
 

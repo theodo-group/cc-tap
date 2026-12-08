@@ -1,6 +1,7 @@
 'use client'
 
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
@@ -36,7 +37,7 @@ const fetcher = (url: string) =>
 
 type ReplayResponse = ReplayData
 
-export default function SessionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
 
   const { data: replayData, error: replayError, isLoading: replayLoading } =
@@ -48,21 +49,16 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
   const meta = metaData?.session
 
   const { data: timeline } = useSWR<AgentTimeline>(`/api/sessions/${id}/agents`, fetcher, {
-    // Keep polling while an agent is still running
     refreshInterval: latest => (latest?.agents.some(a => a.outcome === 'running') || latest?.workflows?.some(w => w.status === 'running') ? 10_000 : 0),
   })
-  // ─── Selected time window, kept in the URL (?from=&to=) so it can be shared
-  const [win, setWin] = useState<TimeWindow | null>(null)
-  // Read the URL once after mount; the server render has no access to the query string
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setWin(windowFromSearch(window.location.search)) }, [])
+  const searchParams = useSearchParams()
+  const [win, setWin] = useState(() => windowFromSearch(searchParams.toString()))
   const onWindowChange = useCallback((w: TimeWindow | null) => {
     setWin(w)
     const url = `${window.location.pathname}${windowToSearch(window.location.search, w)}${window.location.hash}`
     window.history.replaceState(null, '', url)
   }, [])
 
-  // Top-level agents plus workflow runs; a run counts once, not once per agent
   const agentCount = timeline
     ? timeline.agents.filter(a => !a.parent_id && !a.workflow_id && intersectsWindow(a.start, a.end, win)).length
       + (timeline.workflows ?? []).filter(w => intersectsWindow(w.start, w.end, win)).length
@@ -73,7 +69,6 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
     if (!win) return replayData
     const keep = new Set<string>()
     const turns = replayData.turns.filter(t => { const ok = inWindow(t.timestamp, win); if (ok) keep.add(t.uuid); return ok })
-    // Compactions keep their position relative to the turn they preceded
     const compactions = replayData.compactions
       .filter(c => inWindow(c.timestamp, win))
       .map(c => {
@@ -85,17 +80,11 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
     return { ...replayData, turns, compactions, total_cost }
   }, [replayData, win])
 
-  // Whole-session cost includes sub-agent transcripts (from /api/sessions/[id]);
-  // the replay's per-turn sum is orchestrator-only and is used for a time window.
   const sessionTotalCost = meta?.estimated_cost ?? replayData?.total_cost ?? 0
-  // Memoised for the React Compiler: a bare call on `meta` reads as a possible
-  // mutation, and the drawer callbacks below then lose their manual memoization
   const agentsCost = useMemo(() => (meta ? priceAgents(meta) : 0), [meta])
-  // Claude Code's own figure when its cost-state line covers the whole session, else the table's
   const costSource = meta?.reported_cost ? 'Reported by Claude Code' : 'Estimated from the rate table'
   const sessionAgentCount = meta?.agent_count ?? 0
   const headerCost = win ? (view?.total_cost ?? 0) : sessionTotalCost
-  // Models charged at another entry's rates; a window only shows its own turns' models
   const unpriced = useMemo(() => {
     const all = meta?.unpriced_models ?? []
     if (!win || !view) return all
@@ -105,14 +94,10 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
 
   const [tab, setTab] = useState('replay')
 
-  // ─── One set of drawers for the whole page, opened from the Agents tab and from the Context tab
   const [selectedAgent, setSelectedAgent] = useState<AgentRun | null>(null)
   const [selectedRun, setSelectedRun] = useState<WorkflowRun | null>(null)
-  /** Time under the pointer when the agent was picked; the drawer scrolls its transcript there */
   const [selectedAt, setSelectedAt] = useState<number | undefined>(undefined)
-  /** Time picked on the orchestrator; opens the orchestrator drawer */
   const [orchestratorAt, setOrchestratorAt] = useState<number | null>(null)
-  // An agent drawer and a run drawer never show at once: opening one closes the other
   const onSelectAgent = useCallback((a: AgentRun, atMs?: number) => { setSelectedRun(null); setSelectedAt(atMs); setSelectedAgent(a) }, [])
   const onSelectWorkflow = useCallback((w: WorkflowRun) => { setSelectedAgent(null); setSelectedRun(w) }, [])
   const onOpenOrchestratorAt = useCallback((atMs: number) => setOrchestratorAt(atMs), [])
@@ -122,12 +107,8 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
     const grouped = groupByRun(timeline?.agents ?? [])
     return new Map([...grouped].map(([id, list]) => [id, sortWorkflowAgents(list)]))
   }, [timeline])
-  // ─── The turn list is virtualised, so a jump costs the same wherever it lands.
-  /** A jump asked for by hand; its token makes the same turn ask again */
   const [jump, setJump] = useState<{ index: number; token: number } | null>(null)
 
-  // ─── Search over the whole conversation, held by one hook for the Replay
-  //     and for the drawers alike
   const toolResults = useMemo(() => {
     const map = new Map<string, { content: string; is_error: boolean }>()
     for (const t of replayData?.turns ?? []) {
@@ -149,8 +130,6 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
     jumpRef.current = null
     let undo: (() => void) | undefined
     let frame = 0
-    // The sheet has to close, the panel to lay out and the virtual list to
-    // mount the turn, so the flash waits for the card instead of a fixed delay
     const deadline = performance.now() + 2000
     const look = () => {
       const el = document.getElementById(`turn-${uuid}`)
@@ -162,13 +141,10 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
   }, [tab])
   const jumpToTurn = (uuid: string) => {
     jumpRef.current = uuid
-    // The list shows the whole session, window or not, so the index is taken on
-    // the full turn list; the virtualiser mounts that turn and nothing before it.
     const idx = replayData?.turns.findIndex(t => t.uuid === uuid) ?? -1
     if (idx >= 0) setJump(j => ({ index: idx, token: (j?.token ?? 0) + 1 }))
     setTab('replay')
   }
-  /** Open the Replay at the orchestrator turn that was in progress at `timeMs` */
   const jumpToTime = (timeMs: number) => {
     const t = replayData ? turnAtTime(replayData.turns, timeMs) : undefined
     if (t) jumpToTurn(t.uuid)
@@ -208,7 +184,6 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
 
   const projectName = meta ? projectDisplayName(meta.project_path ?? '') : id.slice(0, 8)
 
-  // Every metric below is computed on `view`: the replay restricted to the selected window
   const replay = view
   let totalInput = 0, totalOutput = 0, totalCacheRead = 0, totalCacheWrite = 0
   for (const t of replay.turns) {
@@ -219,27 +194,21 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
       totalCacheRead  += t.usage.cache_read_input_tokens ?? 0
     }
   }
-  // Whole-session tokens include sub-agent transcripts, matching the Cost card;
-  // a time window falls back to the orchestrator turns it contains
   const totalTokens = !win && meta
     ? meta.input_tokens + meta.output_tokens + (meta.cache_creation_input_tokens ?? 0) + (meta.cache_read_input_tokens ?? 0)
     : totalInput + totalOutput + totalCacheWrite + totalCacheRead
   const discardedTurns = replay.turns.filter(t => t.type === 'assistant' && t.discarded).length
   const durationMinutes = win ? (win.to - win.from) / 60_000 : (meta?.duration_minutes ?? 0)
 
-  // The turn list always shows the whole session; turns outside the window are dimmed.
-  // A jump from the Agents tab can then land on any turn while the window stays selected.
   const allTurns = replayData.turns
 
   return (
     <div className="flex flex-col min-h-screen">
-      {/* Header */}
       <TopBar
         title={replay.ai_title ?? `${projectName} · ${replay.slug ?? id.slice(0, 8)}`}
         subtitle={`${projectName} · ${replay.git_branch ?? '?'} · v${replay.version ?? '?'} · ${formatCost(sessionTotalCost)}`}
       />
 
-      {/* Stats cards — match project detail page */}
       <div className="border-b border-border bg-muted/30 px-4 py-4 md:px-6">
         <div className="mb-4">
           <TimeWindowBar
@@ -367,7 +336,6 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
         )}
       </div>
 
-      {/* Tabs: Replay (default) | Agents | Raw API */}
       <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col overflow-hidden">
         <div className="border-b border-border px-4 pt-2">
           <TabsList variant="line">
@@ -375,7 +343,6 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
               <MessageSquare className="h-4 w-4" />
               Replay
             </TabsTrigger>
-            {/* Always present; the agents payload is the slowest fetch, so the badge shows a spinner until it lands */}
             <TabsTrigger value="agents" className="gap-2">
               <Bot className="h-4 w-4" />
               Agents
@@ -396,9 +363,7 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
         </div>
 
         <TabsContent value="replay" className="flex flex-1 flex-col overflow-hidden data-[state=inactive]:hidden">
-          {/* Two-column layout */}
           <div className="flex flex-1 overflow-hidden">
-            {/* Conversation replay */}
             <div className="flex-1 min-w-0 overflow-y-auto px-4 py-6 max-w-6xl">
               {win && replay.turns.length === 0 && (
                 <p className="py-3 text-center text-sm text-muted-foreground">No turns in the selected window. The whole session is shown dimmed.</p>
@@ -430,7 +395,6 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
 
-            {/* Sidebar */}
             <div className="w-64 shrink-0 overflow-y-auto border-l border-border px-4 py-6">
               <SessionSidebar replay={replay} meta={meta} />
             </div>
@@ -501,5 +465,13 @@ export default function SessionDetailPage({ params }: { params: Promise<{ id: st
         onJumpToTurn={uuid => { setSelectedRun(null); jumpToTurn(uuid) }}
       />
     </div>
+  )
+}
+
+export default function SessionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={null}>
+      <SessionDetailPageInner params={params} />
+    </Suspense>
   )
 }

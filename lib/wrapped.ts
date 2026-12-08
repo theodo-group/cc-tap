@@ -4,10 +4,6 @@ import { projectDisplayName } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import { toolDisplayName } from '@/lib/tool-categories'
 
-// The year in review, as numbers and as copy. Everything here is an aggregate:
-// no prompt text and no path beyond a project folder name, because the result
-// ends up on a card people post in public.
-
 export type WrappedSession = Pick<
   SessionMeta,
   | 'project_path' | 'start_time' | 'user_message_count' | 'assistant_message_count'
@@ -25,7 +21,6 @@ export interface Archetype {
   id: ArchetypeId
   name: string
   tagline: string
-  /** The number that earned it */
   proof: string
 }
 
@@ -36,7 +31,6 @@ export const RANKS: RankId[] = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 
 export interface MasteryAxis {
   key: 'volume' | 'consistency' | 'delegation' | 'toolbox' | 'efficiency'
   label: string
-  /** 0..1 */
   value: number
 }
 
@@ -44,7 +38,6 @@ export interface Mastery {
   rank: RankId
   title: string
   line: string
-  /** 0..100, the mean of the axes */
   score: number
   axes: MasteryAxis[]
 }
@@ -54,13 +47,10 @@ export interface WrappedData {
   sessions: number
   messages: number
   active_days: number
-  /** Distinct (day, hour) slots with activity. A transcript's user lines include
-   *  tool results, so these timestamps measure activity, not typed prompts. */
   active_hours: number
   longest_streak_days: number
   first_day: string | null
   total_cost: number
-  /** Every token billed: fresh input, output, cache writes and cache reads */
   total_tokens: number
   input_tokens: number
   output_tokens: number
@@ -70,19 +60,15 @@ export interface WrappedData {
   project_count: number
   top_projects: Array<{ name: string; sessions: number; share: number }>
   tool_calls: number
-  /** Distinct tools called at least once, MCP tools included */
   tool_variety: number
   top_tools: Array<{ name: string; calls: number; share: number }>
-  /** Shares of all tool calls, 0..1 */
   tool_mix: { edit: number; explore: number; shell: number; agent: number; mcp: number }
   models: Array<{ label: string; share: number }>
-  /** Messages per local hour of day */
   hours: number[]
   busiest_hour: number | null
   night_share: number
   morning_share: number
   weekend_share: number
-  /** Activity per day of the week, Monday first */
   weekdays: number[]
   busiest_day: { date: string; messages: number } | null
   biggest_session: { messages: number; project: string; date: string } | null
@@ -90,7 +76,6 @@ export interface WrappedData {
   mcp_sessions: number
   skill_calls: number
   top_skill: { name: string; calls: number } | null
-  /** Most invoked skills, plugin prefix dropped from the name */
   top_skills: Array<{ name: string; calls: number; share: number }>
   skill_variety: number
   compacted_sessions: number
@@ -113,9 +98,6 @@ export interface WrappedCopy {
   marathon: string
 }
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-/** Days since epoch for a yyyy-MM-dd string; avoids local/UTC mixing around DST. */
 function epochDay(day: string): number {
   return Math.floor(new Date(day + 'T00:00:00Z').getTime() / 86_400_000)
 }
@@ -175,8 +157,6 @@ export function money(usd: number): string {
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`
 
-// ─── Archetype ──────────────────────────────────────────────────────────────
-
 type Stats = Omit<WrappedData, 'archetype' | 'mastery'>
 
 export const ARCHETYPE_NAMES: Record<ArchetypeId, string> = {
@@ -193,8 +173,6 @@ export const ARCHETYPE_NAMES: Record<ArchetypeId, string> = {
   'pair-programmer': 'The Pair Programmer',
 }
 
-/** Each candidate scores value / threshold; the highest score at or above 1 wins,
- *  so the trait that stands out most from its own bar names the year. */
 function pickArchetype(s: Stats): Archetype {
   const topShare = s.top_projects[0]?.share ?? 0
   const candidates: Array<Omit<Archetype, 'name'> & { score: number }> = [
@@ -265,10 +243,7 @@ function pickArchetype(s: Stats): Archetype {
   }
 }
 
-// ─── Mastery rank ───────────────────────────────────────────────────────────
-
 const RANK_TABLE: Array<{ floor: number; rank: RankId; title: string; line: string }> = [
-  // G needs every axis at its ceiling: it exists, but next to nobody gets it.
   { floor: 100, rank: 'G', title: 'GOAT', line: 'Off the chart. Are you sure you are not the model?' },
   { floor: 97, rank: 'SSS', title: 'Legend', line: 'People will ask for your settings file. Do not give it to them.' },
   { floor: 92, rank: 'SS', title: 'Maestro', line: 'You do not use Claude Code. You conduct it.' },
@@ -278,21 +253,15 @@ const RANK_TABLE: Array<{ floor: number; rank: RankId; title: string; line: stri
   { floor: 44, rank: 'C', title: 'Regular', line: 'A solid habit. A few tricks left to steal.' },
   { floor: 30, rank: 'D', title: 'Apprentice', line: 'You have the basics. Now let it off the leash.' },
   { floor: 0, rank: 'E', title: 'Tourist', line: 'You came, you prompted, you left.' },
-  // Nobody is graded F: it is only where the reveal starts its climb, so that
-  // everyone gets to watch the letter move at least once.
   { floor: -1, rank: 'F', title: 'Hello, World', line: '' },
 ]
 
-/** The year whose Wrapped the app should be pushing on `now`, or null. The
- *  season runs from December 1st to January 15th: in January it is still
- *  last year's story that people have not seen yet. */
 export function wrappedSeason(now: Date): number | null {
   if (now.getMonth() === 11) return now.getFullYear()
   if (now.getMonth() === 0 && now.getDate() <= 15) return now.getFullYear() - 1
   return null
 }
 
-/** The rank a 0..100 score earns. Never F: the lowest grade handed out is E. */
 export function rankForScore(score: number): RankId {
   return RANK_TABLE.find(r => r.rank !== 'F' && score >= r.floor)?.rank ?? 'E'
 }
@@ -303,9 +272,6 @@ export function rankTitle(rank: RankId): string {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0))
 
-/** A tongue-in-cheek grade from five habits, each scored 0..1 against a bar a
- *  heavy user reaches: how much, how regularly, how delegated, how wide a
- *  toolbox, how well the cache is used. */
 function gradeMastery(s: Stats): Mastery {
   const n = Math.max(1, s.sessions)
   const axes: MasteryAxis[] = [
@@ -325,8 +291,6 @@ function gradeMastery(s: Stats): Mastery {
   const row = RANK_TABLE.find(r => r.rank === rankForScore(score))!
   return { rank: row.rank, title: row.title, line: row.line, score, axes }
 }
-
-// ─── Aggregation ────────────────────────────────────────────────────────────
 
 export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   const sessions = all.filter(s => s.start_time && s.start_time.startsWith(String(year)))
@@ -408,7 +372,6 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   const days = ranked(activityByDay)
   const topSkill = ranked(skills)[0]
   const skillCalls = Array.from(skills.values()).reduce((a, b) => a + b, 0)
-  // Everything sent as prompt context: fresh input, cache writes and cache reads.
   const context = inputTok + cacheRead + cacheWrite
   const sortedDays = Array.from(new Set(sessionDays)).sort()
 
@@ -459,15 +422,10 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   return { ...stats, archetype: pickArchetype(stats), mastery: gradeMastery(stats) }
 }
 
-// ─── Copy ───────────────────────────────────────────────────────────────────
-
-/** Stable per-person variety: the same year always reads the same, two people
- *  in the same tier usually do not get the same line. */
 function seedOf(d: WrappedData): number {
   return (d.year * 31 + d.sessions * 17 + d.messages * 7 + d.tool_calls) >>> 0
 }
 
-/** `plugin:skill` reads better as just `skill` on a slide. */
 function skillName(raw: string): string {
   return raw.split(':').pop() || raw
 }
@@ -476,7 +434,6 @@ function pick(seed: number, salt: number, lines: string[]): string {
   return lines[(seed + salt * 2654435761) % lines.length >>> 0] ?? lines[0]
 }
 
-/** First tier whose floor the value reaches; tiers are listed highest first. */
 function tier<T>(value: number, tiers: Array<[number, T]>): T {
   for (const [floor, v] of tiers) if (value >= floor) return v
   return tiers[tiers.length - 1][1]

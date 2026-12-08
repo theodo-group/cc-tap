@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import type { AgentRun, AgentTimeline, WorkflowRun } from '@/types/claude'
 import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, NUDGE_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, type MarkLayer } from './agent-flame-chart'
 import { ToolFilterBar } from './tool-filter-bar'
@@ -18,11 +19,8 @@ interface Props {
   timeline: AgentTimeline
   window: TimeWindow | null
   onWindowChange(w: TimeWindow | null): void
-  /** Open the agent drawer; `atMs` scrolls its transcript to that moment */
   onSelectAgent(agent: AgentRun, atMs?: number): void
-  /** Open the drawer of a Workflow run */
   onSelectWorkflow(run: WorkflowRun): void
-  /** Open the orchestrator drawer at that moment */
   onOpenOrchestratorAt(timeMs: number): void
 }
 
@@ -79,16 +77,11 @@ const MATCH_LIST_PAGE = 100
 
 export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowChange, onSelectAgent, onSelectWorkflow, onOpenOrchestratorAt }: Props) {
   const runs = useMemo(() => timeline.workflows ?? [], [timeline])
-  // A lone run opens expanded; several stay collapsed, each bar carrying its counts
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(runs.length === 1 ? [runs[0].id] : []))
-  // Zoom shows only the selected window on a linear scale
   const [zoom, setZoom] = useState(true)
 
-  // ─── Tool call filters, kept in the URL (?f= / ?fr=)
-  const [filters, setFilters] = useState<ToolFilter[]>([])
-  // Read the URL once after mount; the server render has no access to the query string
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setFilters(filtersFromSearch(window.location.search)) }, [])
+  const searchParams = useSearchParams()
+  const [filters, setFilters] = useState<ToolFilter[]>(() => filtersFromSearch(searchParams.toString()))
   const onFiltersChange = useCallback((next: ToolFilter[]) => {
     setFilters(next)
     const url = `${window.location.pathname}${filtersToSearch(window.location.search, next)}${window.location.hash}`
@@ -115,11 +108,9 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     [timeline, runs],
   )
 
-  // Everything below respects the selected window: an agent counts when its lifetime overlaps it
   const visibleAgents = useMemo(() => timeline.agents.filter(a => intersectsWindow(a.start, a.end, win)), [timeline, win])
   const events = useMemo(() => timeline.context_events.filter(e => inWindow(e.timestamp, win)), [timeline, win])
 
-  // One layer per filter: match times per agent, restricted to the window
   const layers = useMemo<MarkLayer[]>(() => filters.map((f, i) => {
     const key = filterKey(f)
     const st = searches.get(key)
@@ -138,7 +129,6 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
 
   const countsInWindow = useMemo(() => new Map(layers.map(l => [l.key, [...l.byAgent.values()].reduce((s, xs) => s + xs.length, 0)])), [layers])
 
-  // Combined match list, sorted by time, restricted to the window
   const matchList = useMemo(() => {
     const out: Array<ToolMatch & { color: string }> = []
     filters.forEach((f, i) => {

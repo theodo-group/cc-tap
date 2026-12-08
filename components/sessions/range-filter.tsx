@@ -34,7 +34,6 @@ function endOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - 1
 }
 
-/** Snap to the minute so the datetime-local input and the URL agree */
 function floorMinute(t: number): number {
   return Math.floor(t / 60_000) * 60_000
 }
@@ -45,13 +44,7 @@ const ClearButton = ({ onClick }: { onClick: () => void }) => (
   </Button>
 )
 
-/**
- * Time range control for the sessions list. `dates` picks two calendar days
- * (local, inclusive); `5h` picks a precise start and derives the end as
- * start + 5h, the length of the subscription usage window.
- */
 export function RangeFilter({ window: w, mode, onChange }: Props) {
-  // Half-picked calendar range, before both days are known
   const [draft, setDraft] = useState<DateRange>({})
   const { data: windowsData } = useSWR<{ windows: UsageWindow[] }>(
     mode === '5h' ? '/api/usage-windows' : null,
@@ -72,7 +65,6 @@ export function RangeFilter({ window: w, mode, onChange }: Props) {
     if (next === mode) return
     setDraft({})
     if (next === '5h' && w) {
-      // keep the start, re-derive the end
       const from = floorMinute(w.from)
       onChange({ from, to: from + FIVE_HOURS_MS }, next)
     } else if (next === 'dates' && w) {

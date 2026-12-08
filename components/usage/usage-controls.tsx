@@ -69,7 +69,6 @@ export function UsageControls({
         </p>
       )}
 
-      {/* Plan */}
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-muted-foreground w-28 shrink-0">Plan</span>
         <Select
@@ -90,7 +89,6 @@ export function UsageControls({
         )}
       </div>
 
-      {/* Caps */}
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-muted-foreground w-28 shrink-0">Caps (USD)</span>
         <label className="flex items-center gap-1.5">
@@ -128,7 +126,6 @@ export function UsageControls({
         )}
       </div>
 
-      {/* Calibration */}
       <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
         <div className="flex items-center gap-2 font-medium">
           <Sparkles className="w-4 h-4 text-[#d97706]" />
@@ -151,7 +148,6 @@ export function UsageControls({
         </div>
       </div>
 
-      {/* Weekly reset pin */}
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">
           <span className="text-muted-foreground text-xs">

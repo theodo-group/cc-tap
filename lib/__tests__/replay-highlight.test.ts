@@ -8,7 +8,6 @@ describe('flattenPieces', () => {
   })
 
   it('leaves out a piece that yields nothing', () => {
-    // The trailing whitespace piece adds nothing: the run before it already ended
     const { flat, pieces } = flattenPieces(['one ', '\n   ', 'two'])
     expect(flat).toBe('one two')
     expect(pieces.map(p => p.index)).toEqual([0, 2])

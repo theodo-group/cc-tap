@@ -4,10 +4,6 @@ import { createContext, useEffect, useState } from 'react'
 import { createStoryClock } from '@/lib/story-clock'
 import { sound, type Sfx } from '@/components/wrapped/sound'
 
-// What every slide is built from: the story clock, the timing helpers and the
-// small pieces a slide is assembled out of.
-
-/** When the slide's content starts, after its transition and teaser line. */
 export const AFTER_TEASER = 2250
 
 export const delay = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties
@@ -16,11 +12,6 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-// ─── Story time ─────────────────────────────────────────────────────────────
-
-/** The clock every slide runs on: it stands still while the story is paused,
- *  so a reveal paused half-way picks up where it stopped. One story plays at
- *  a time, hence one clock. */
 export const storyClock = createStoryClock()
 export const { later, every } = storyClock
 
@@ -34,7 +25,6 @@ export function CountUp({ to, format, startAt, duration = 1300 }: {
     const t0 = storyClock.now() + startAt
     const tick = () => {
       const p = Math.min(1, Math.max(0, (storyClock.now() - t0) / duration))
-      // easeOutExpo: races up, then settles on the final figure
       setValue(to * (p === 1 ? 1 : 1 - Math.pow(2, -10 * p)))
       if (p < 1) raf = requestAnimationFrame(tick)
     }
@@ -52,7 +42,6 @@ export function Teaser({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Play a sound `at` milliseconds after the component mounts. */
 function useCue(name: Sfx, at: number, n = 0) {
   useEffect(() => {
     return later(() => sound.play(name, n), at)
@@ -66,7 +55,6 @@ export function Punch({ at, children }: { at: number; children: React.ReactNode 
 
 const CONFETTI_COLORS = ['#bef264', '#f472b6', '#fbbf24', '#38bdf8', '#fff7e6', '#f97316']
 
-/** A one-shot burst. Positions come from the index, so renders stay pure. */
 export function Confetti({ count = 40, at = 0 }: { count?: number; at?: number }) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
@@ -87,5 +75,4 @@ export function Confetti({ count = 40, at = 0 }: { count?: number; at?: number }
   )
 }
 
-/** Lets a slide hold auto-advance while it waits for the viewer. The story clock keeps running. */
 export const HoldContext = createContext<(held: boolean) => void>(() => {})

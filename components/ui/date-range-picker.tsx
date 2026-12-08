@@ -12,15 +12,12 @@ export type DateRange = { from?: Date; to?: Date }
 interface Props {
   value: DateRange
   onChange: (range: DateRange) => void
-  /** Button label when no complete range is selected */
   placeholder?: string
   align?: 'start' | 'end'
-  /** Days after this one cannot be picked; defaults to today */
   maxDate?: Date
   className?: string
 }
 
-/** Calendar range picker in a popover; closes once both ends are picked */
 export function DateRangePicker({ value, onChange, placeholder = 'Pick a date', align = 'end', maxDate, className }: Props) {
   const [open, setOpen] = useState(false)
   const complete = !!(value.from && value.to)

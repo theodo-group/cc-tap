@@ -9,9 +9,7 @@ interface Props {
   data: DailyActivity[]
 }
 
-// dark:  empty → dark gray → dim green → mid green → bright green
 const DARK_SHADES  = ['#1e2128', '#1e3a2f', '#16a34a', '#22c55e', '#86efac']
-// light: empty cell reads against zinc canvas; greens stay saturated for contrast
 const LIGHT_SHADES = ['#d4d4d8', '#86efac', '#4ade80', '#16a34a', '#14532d']
 
 const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', '']
@@ -62,7 +60,6 @@ export function ActivityHeatmap({ data }: Props) {
         className="grid w-full gap-x-1 gap-y-1"
         style={gridStyle}
       >
-        {/* Month row */}
         <div aria-hidden className="min-h-4" />
         {weeks.map((week, wi) => (
           <div
@@ -73,7 +70,6 @@ export function ActivityHeatmap({ data }: Props) {
           </div>
         ))}
 
-        {/* Day rows + cells */}
         {[0, 1, 2, 3, 4, 5, 6].map(di => (
           <Fragment key={di}>
             <div className="flex min-w-0 items-center text-[9px] leading-none text-muted-foreground/80">
@@ -94,7 +90,6 @@ export function ActivityHeatmap({ data }: Props) {
         ))}
       </div>
 
-      {/* Legend */}
       <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-2">
         <span className="text-xs text-muted-foreground">Less</span>
         {shades.map((s, i) => (

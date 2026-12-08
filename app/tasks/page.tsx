@@ -101,7 +101,6 @@ function SessionCard({ session }: { session: TaskSession }) {
             </Link>
           </div>
         </div>
-        {/* Progress */}
         <div className="hidden sm:block w-28 shrink-0 pt-1.5">
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
             <div
@@ -154,7 +153,6 @@ export default function TasksPage() {
 
         {data && (
           <>
-            {/* Search + count */}
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
               <div className="flex-1 border border-border rounded-lg bg-card w-full focus-within:border-primary/40 transition-colors">
                 <input

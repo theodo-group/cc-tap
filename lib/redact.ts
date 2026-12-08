@@ -1,21 +1,6 @@
 import type { SessionMeta, RedactionLevel } from '@/types/claude'
 import { projectDisplayName } from '@/lib/decode'
 
-// Team exports must be safe to drop in a shared folder by default. The
-// 'metrics' level keeps only numeric aggregates and coarse identifiers:
-// prompts are removed, full project paths collapse to their display name
-// (no home directory or org folder structure leaks), and timing series that
-// could fingerprint a member's exact working pattern are dropped.
-// 'titles' additionally keeps the first prompt so teammates can tell
-// sessions apart.
-//
-// Built as an explicit allowlist (not a spread) so enrichment fields that
-// ride along on parsed sessions — cwd, slug_name, and whatever gets added
-// next — can never leak into an export by default.
-
-/** Truncate an ISO timestamp to the hour. Exact times would fingerprint a
- *  member's working pattern; hour granularity matches what message_hours
- *  already shares while keeping daily rollups exact. */
 function coarsenTimestamp(ts: string): string
 function coarsenTimestamp(ts: string | undefined): string | undefined
 function coarsenTimestamp(ts: string | undefined): string | undefined {

@@ -1,18 +1,7 @@
-// Parsing + reassembly of Anthropic Messages SSE streams, for the inspector's
-// raw-API view. The proxy stores the response as the literal SSE bytes; these
-// helpers turn that back into (a) a structured event list and (b) the final
-// assembled Message object — the same accumulation an SDK performs.
-//
-// Pure + dependency-free so it can run in the client bundle and be unit-tested.
-
 export interface SseEvent {
-  /** `event:` name, or `message` if the block omitted one. */
   event: string
-  /** Parsed `data:` JSON, or null when the payload isn't valid JSON. */
   data: unknown
-  /** Raw `data:` payload (joined, trimmed) — kept for unparseable lines. */
   raw: string
-  /** True when `raw` could not be JSON-parsed. */
   parseError?: boolean
 }
 
@@ -28,10 +17,6 @@ function asNumber(v: unknown): number | null {
   return typeof v === 'number' ? v : null
 }
 
-/**
- * Split a raw SSE stream into events. Anthropic pads each `data:` line with
- * trailing spaces; JSON.parse tolerates that, so payloads parse cleanly.
- */
 export function parseSseEvents(text: string): SseEvent[] {
   const events: SseEvent[] = []
   for (const block of text.split(/\r?\n\r?\n/)) {
@@ -54,13 +39,6 @@ export function parseSseEvents(text: string): SseEvent[] {
   return events
 }
 
-/**
- * Reassemble the final Message object from a Messages SSE stream: concatenates
- * text/thinking deltas, builds `tool_use.input` from accumulated
- * `input_json_delta`s, and folds `message_delta` into the final stop_reason +
- * usage. Returns null when the stream has no `message_start` (e.g. an error
- * body), so callers can fall back to the raw view.
- */
 export function assembleSseMessage(text: string): JsonObject | null {
   const events = parseSseEvents(text)
   let message: JsonObject | null = null

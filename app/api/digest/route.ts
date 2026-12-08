@@ -9,9 +9,6 @@ import type { SpendAnomaly } from '@/lib/insights'
 
 export const dynamic = 'force-dynamic'
 
-// Compact summary rendered by `cc-lens digest` in the terminal.
-// One shape for both scopes: `top` holds projects locally, members for teams.
-
 export interface DigestResponse {
   scope: 'local' | 'team'
   period_days: number
@@ -27,8 +24,6 @@ export interface DigestResponse {
 }
 
 function dayCutoff(daysAgo: number, now: Date): string {
-  // Stay in UTC throughout: toISOString() converts back to UTC, so mixing in
-  // local setters would shift the cutoff by a day in non-UTC timezones.
   const d = new Date(now)
   d.setUTCHours(0, 0, 0, 0)
   d.setUTCDate(d.getUTCDate() - (daysAgo - 1))

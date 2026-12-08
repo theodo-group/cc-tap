@@ -13,10 +13,8 @@ import { ExternalLink, MessageSquare } from 'lucide-react'
 interface Props {
   sessionId: string
   timeline: AgentTimeline
-  /** Time under the pointer when the orchestrator bar was clicked; null keeps the sheet closed */
   atMs: number | null
   onClose(): void
-  /** Open the Replay tab at the turn in progress at this time */
   onJumpToTime?(timeMs: number): void
 }
 
@@ -29,7 +27,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-/** The orchestrator's own conversation, in the same drawer as a sub-agent */
 export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpToTime }: Props) {
   const start = new Date(timeline.start).getTime()
   const end = new Date(timeline.end).getTime()
@@ -70,7 +67,6 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
               <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 <MessageSquare className="h-3.5 w-3.5" /> Conversation
               </h3>
-              {/* Keyed by time so a new click scrolls again */}
               <AgentTranscript key={atMs} sessionId={sessionId} scrollToMs={atMs} />
             </div>
           </>

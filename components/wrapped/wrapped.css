@@ -1,8 +1,4 @@
-/* Styles for the Wrapped story and its landing panel. */
-
-/* A solid block of extrusion under the big figures: many small steps, so the
-   edge stays smooth even when the figure is a third of the screen tall. Set on
-   the figures themselves so var(--wr-shadow) resolves against their slide. */
+/* Set on the figures themselves so var(--wr-shadow) resolves against their slide. */
 .wr-big, .wr-big-text, .wr-rank-letter, .wr-rank-step {
   --wr-extrude: 0.003em 0.003em 0 var(--wr-shadow), 0.006em 0.006em 0 var(--wr-shadow), 0.009em 0.009em 0 var(--wr-shadow), 0.012em 0.012em 0 var(--wr-shadow), 0.015em 0.015em 0 var(--wr-shadow), 0.018em 0.018em 0 var(--wr-shadow), 0.021em 0.021em 0 var(--wr-shadow), 0.024em 0.024em 0 var(--wr-shadow), 0.027em 0.027em 0 var(--wr-shadow), 0.030em 0.030em 0 var(--wr-shadow), 0.033em 0.033em 0 var(--wr-shadow), 0.036em 0.036em 0 var(--wr-shadow), 0.039em 0.039em 0 var(--wr-shadow), 0.042em 0.042em 0 var(--wr-shadow), 0.045em 0.045em 0 var(--wr-shadow), 0.048em 0.048em 0 var(--wr-shadow), 0.051em 0.051em 0 var(--wr-shadow), 0.054em 0.054em 0 var(--wr-shadow), 0.057em 0.057em 0 var(--wr-shadow), 0.060em 0.060em 0 var(--wr-shadow), 0.063em 0.063em 0 var(--wr-shadow), 0.066em 0.066em 0 var(--wr-shadow), 0.069em 0.069em 0 var(--wr-shadow), 0.072em 0.072em 0 var(--wr-shadow), 0.075em 0.075em 0 var(--wr-shadow), 0.078em 0.078em 0 var(--wr-shadow), 0.081em 0.081em 0 var(--wr-shadow), 0.084em 0.084em 0 var(--wr-shadow);
 }
@@ -11,7 +7,6 @@
 .wr-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 28px; background: #0f0b09; }
 .wr-layer { position: absolute; inset: 0; overflow: hidden; background: var(--wr-bg); color: var(--wr-fg); }
 
-/* Slide transitions: the incoming slide is drawn over the outgoing one. */
 .wr-t-wipe  { animation: wr-t-wipe  .8s cubic-bezier(.7,0,.2,1) both; }
 .wr-t-split { animation: wr-t-split .8s cubic-bezier(.7,0,.2,1) both; }
 .wr-t-circle{ animation: wr-t-circle .9s cubic-bezier(.6,0,.2,1) both; }
@@ -29,7 +24,6 @@
 @keyframes wr-t-drop   { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 @keyframes wr-t-zoom   { from { transform: scale(.35) rotate(-7deg); opacity: 0; border-radius: 80px; } to { transform: scale(1) rotate(0); opacity: 1; border-radius: 0; } }
 
-/* Backdrops: one quiet pattern per slide, drawn in the slide's own text color. */
 .wr-pattern { position: absolute; inset: 0; pointer-events: none; }
 .wr-p-rings { background: repeating-radial-gradient(circle at var(--wr-cx) 50%, transparent 0 6vmin, color-mix(in srgb, var(--wr-fg) 9%, transparent) 6vmin 6.5vmin); }
 .wr-p-grid { background-image: linear-gradient(color-mix(in srgb, var(--wr-fg) 9%, transparent) 2px, transparent 2px), linear-gradient(90deg, color-mix(in srgb, var(--wr-fg) 9%, transparent) 2px, transparent 2px); background-size: 8vmin 8vmin; animation: wr-scroll 9s linear infinite; }

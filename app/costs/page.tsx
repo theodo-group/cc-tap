@@ -56,7 +56,6 @@ export default function CostsPage() {
           <>
             <UnpricedModelsAlert models={data.models} />
 
-            {/* Hero stat cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Card>
                 <CardHeader className="pb-2">
@@ -106,7 +105,6 @@ export default function CostsPage() {
               </Card>
             </div>
 
-            {/* Cost over time */}
             {data.daily.length > 0 && (
               <Card>
                 <CardHeader>
@@ -119,7 +117,6 @@ export default function CostsPage() {
               </Card>
             )}
 
-            {/* Cost by project */}
             {data.by_project.length > 0 && (
               <Card>
                 <CardHeader>
@@ -132,7 +129,6 @@ export default function CostsPage() {
               </Card>
             )}
 
-            {/* Per-model table */}
             <Card>
               <CardHeader>
                 <CardTitle>Per-Model Token Breakdown</CardTitle>
@@ -143,7 +139,6 @@ export default function CostsPage() {
               </CardContent>
             </Card>
 
-            {/* Cache efficiency */}
             <Card>
               <CardHeader>
                 <CardTitle>Cache Efficiency</CardTitle>
@@ -154,7 +149,6 @@ export default function CostsPage() {
               </CardContent>
             </Card>
 
-            {/* Pricing reference */}
             <Card>
               <CardHeader>
                 <CardTitle>Pricing Reference</CardTitle>

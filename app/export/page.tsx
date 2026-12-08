@@ -223,7 +223,6 @@ export default function ExportPage() {
           </Alert>
         )}
 
-        {/* Summary — fills the page so it never feels empty */}
         <section className="space-y-3">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">What will be exported</h2>
@@ -299,7 +298,6 @@ export default function ExportPage() {
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-stretch">
-          {/* Export */}
           <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
@@ -393,7 +391,6 @@ export default function ExportPage() {
             </CardContent>
           </Card>
 
-          {/* Import */}
           <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
@@ -517,7 +514,6 @@ export default function ExportPage() {
           </Card>
         </div>
 
-        {/* Team export */}
         <Card className="shadow-sm border-border/80">
           <CardHeader>
             <div className="flex items-start gap-3">

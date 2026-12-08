@@ -26,7 +26,7 @@ function useLogoDataUrl(): string | null {
         fr.readAsDataURL(blob)
       }))
       .then(url => { if (active) setLogo(url) })
-      .catch(() => { /* the card still renders without the logo */ })
+      .catch(() => {})
     return () => { active = false }
   }, [])
   return logo

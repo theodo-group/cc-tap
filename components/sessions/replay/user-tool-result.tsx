@@ -19,9 +19,6 @@ function restAfterAction(s: string, idx: number, needleLen: number): string | un
   return rest || undefined
 }
 
-/**
- * Best-effort parse of common Claude Code / tool sandbox result strings.
- */
 export function parseToolResultMessage(raw: string): ParsedToolResult {
   const s = raw.trim()
   if (!s) return { kind: 'plain', text: raw }
@@ -64,7 +61,6 @@ function formatPathForUi(path: string, max = 100): string {
 interface Props {
   content: string
   isError: boolean
-  /** the search found a term in this result, so the block opens */
   matched?: boolean
 }
 

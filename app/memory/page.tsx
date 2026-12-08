@@ -14,7 +14,14 @@ import { projectDisplayName, projectShortPath, formatRelativeDate } from '@/lib/
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
-// ── Type config ───────────────────────────────────────────────────────────────
+type MemoriesResponse = { memories: MemoryEntry[]; fetchedAt: number }
+
+const fetchMemories = (url: string): Promise<MemoriesResponse> =>
+  fetcher(url).then(body => ({ ...body, fetchedAt: Date.now() }))
+
+const STALE_AFTER_MS = 30 * 86_400_000
+
+const isStale = (mtime: string, now: number) => now - new Date(mtime).getTime() >= STALE_AFTER_MS
 
 const TYPE_META: Record<MemoryType, { label: string; color: string; bg: string; border: string; dot: string }> = {
   user:      { label: 'user',      color: 'text-blue-700 dark:text-blue-400', bg: 'bg-blue-700/10 dark:bg-blue-400/10', border: 'border-blue-700/30 dark:border-blue-400/30', dot: 'var(--viz-sky)' },
@@ -37,10 +44,8 @@ function TypeBadge({ type }: { type: MemoryType }) {
   )
 }
 
-function StaleBadge({ mtime }: { mtime: string }) {
-  // eslint-disable-next-line react-hooks/purity
-  const daysOld = Math.floor((Date.now() - new Date(mtime).getTime()) / 86_400_000)
-  if (daysOld < 30) return null
+function StaleBadge({ mtime, now }: { mtime: string; now: number }) {
+  if (!isStale(mtime, now)) return null
   return (
     <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[#f87171]/30 bg-[#f87171]/10 text-[#f87171]">
       stale
@@ -48,9 +53,7 @@ function StaleBadge({ mtime }: { mtime: string }) {
   )
 }
 
-// ── Memory card ───────────────────────────────────────────────────────────────
-
-function MemoryCard({ entry, onClick, expanded }: { entry: MemoryEntry; onClick: () => void; expanded: boolean }) {
+function MemoryCard({ entry, now, onClick, expanded }: { entry: MemoryEntry; now: number; onClick: () => void; expanded: boolean }) {
   const projectName = projectDisplayName(entry.projectPath)
   const shortPath = projectShortPath(entry.projectPath)
   const m = TYPE_META[entry.type] ?? TYPE_META.unknown
@@ -125,18 +128,16 @@ function MemoryCard({ entry, onClick, expanded }: { entry: MemoryEntry; onClick:
       style={expanded ? { borderColor: m.dot + '66' } : undefined}
     >
       <div className="px-4 py-3.5 flex items-start gap-3">
-        {/* Type dot */}
         <div
           className="flex-shrink-0 w-2 h-2 rounded-full mt-2"
           style={{ backgroundColor: m.dot }}
         />
 
         <div className="flex-1 min-w-0 space-y-1.5">
-          {/* Header row */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-mono font-semibold text-foreground truncate">{entry.name}</span>
             <TypeBadge type={entry.type} />
-            <StaleBadge mtime={entry.mtime} />
+            <StaleBadge mtime={entry.mtime} now={now} />
             {expanded && !editing && (
               <Button
                 variant="outline"
@@ -149,24 +150,20 @@ function MemoryCard({ entry, onClick, expanded }: { entry: MemoryEntry; onClick:
             )}
           </div>
 
-          {/* Description */}
           {entry.description && (
             <p className="text-xs text-muted-foreground leading-relaxed">{entry.description}</p>
           )}
 
-          {/* Body preview (collapsed) */}
           {!expanded && preview && (
             <p className="text-xs text-muted-foreground/70 line-clamp-2 leading-relaxed">{preview}</p>
           )}
 
-          {/* Full body (expanded, read mode) */}
           {expanded && !editing && (
             <pre className="mt-2 text-xs font-mono text-foreground/80 whitespace-pre-wrap bg-muted/40 rounded-md p-3 overflow-x-auto max-h-96 overflow-y-auto">
               {entry.body}
             </pre>
           )}
 
-          {/* Edit mode */}
           {expanded && editing && (
             <div className="mt-2 space-y-2" onClick={e => e.stopPropagation()}>
               <textarea
@@ -189,7 +186,6 @@ function MemoryCard({ entry, onClick, expanded }: { entry: MemoryEntry; onClick:
             </div>
           )}
 
-          {/* Footer */}
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
             <span className="text-[10px] text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded">
               {projectName}
@@ -204,8 +200,6 @@ function MemoryCard({ entry, onClick, expanded }: { entry: MemoryEntry; onClick:
     </Card>
   )
 }
-
-// ── Stat card ─────────────────────────────────────────────────────────────────
 
 function StatCard({ value, label, color, icon }: { value: number; label: string; color: string; icon: React.ReactNode }) {
   return (
@@ -226,11 +220,9 @@ function StatCard({ value, label, color, icon }: { value: number; label: string;
   )
 }
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-
 export default function MemoryPage() {
-  const { data, error, isLoading } = useSWR<{ memories: MemoryEntry[] }>(
-    '/api/memory', fetcher, { refreshInterval: 15_000 }
+  const { data, error, isLoading } = useSWR<MemoriesResponse>(
+    '/api/memory', fetchMemories, { refreshInterval: 15_000 }
   )
   const [filter, setFilter] = useState<FilterType>('all')
   const [search, setSearch] = useState('')
@@ -246,10 +238,11 @@ export default function MemoryPage() {
     return c
   }, [memories])
 
+  const fetchedAt = data?.fetchedAt ?? 0
+
   const staleCount = useMemo(
-    // eslint-disable-next-line react-hooks/purity
-    () => memories.filter(m => (Date.now() - new Date(m.mtime).getTime()) / 86_400_000 >= 30).length,
-    [memories]
+    () => memories.filter(m => isStale(m.mtime, fetchedAt)).length,
+    [memories, fetchedAt]
   )
 
   const projectCount = useMemo(
@@ -301,7 +294,6 @@ export default function MemoryPage() {
 
         {data && (
           <>
-            {/* Stat cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <StatCard value={memories.length}      label="Total memories" color="#fbbf24"        icon={<Brain />} />
               <StatCard value={projectCount}         label="Projects"       color="var(--viz-sky)" icon={<FolderGit2 />} />
@@ -309,7 +301,6 @@ export default function MemoryPage() {
               <StatCard value={staleCount}           label="Stale (>30d)"   color="#94a3b8"        icon={<Clock3 />} />
             </div>
 
-            {/* Toolbar: type filters + search — sticky below the top bar for quick access */}
             <div className="sticky top-[57px] z-20 -mx-4 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                 <div className="flex flex-wrap gap-2">
@@ -350,7 +341,6 @@ export default function MemoryPage() {
                 </div>
               </div>
 
-              {/* Result count */}
               {(search || filter !== 'all') && (
                 <p className="mt-2 text-xs text-muted-foreground/70">
                   Showing <span className="font-medium text-foreground">{filtered.length}</span> of {memories.length} memories
@@ -358,7 +348,6 @@ export default function MemoryPage() {
               )}
             </div>
 
-            {/* Memory list */}
             {filtered.length === 0 ? (
               <div className="text-center py-16">
                 <p className="text-3xl mb-3">🧠</p>
@@ -376,6 +365,7 @@ export default function MemoryPage() {
                     <MemoryCard
                       key={id}
                       entry={entry}
+                      now={fetchedAt}
                       expanded={expandedId === id}
                       onClick={() => toggleExpand(id)}
                     />

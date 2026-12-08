@@ -8,21 +8,15 @@ import { useTheme } from '@/components/theme-provider'
 
 interface StatCardProps {
   title: string
-  /** Pre-formatted display string. Used as-is when `numericValue` is absent. */
   value: string
-  /** When provided, the figure counts up to this number through `format`. */
   numericValue?: number
-  /** Formats the counting value; defaults to a rounded, localized integer. */
   format?: (n: number) => string
   description?: string
-  /** Percentage change vs previous period: positive = up, negative = down */
   trend?: number
-  /** Raw values for sparkline (last N days) */
   sparkData?: number[]
   accentColor?: string
 }
 
-/** Recharts sets SVG stroke/fill from strings; `var(--*)` often does not resolve on SVG → black. */
 function resolveChartColor(accentColor: string | undefined, theme: 'light' | 'dark'): string {
   if (!accentColor) return theme === 'light' ? '#f97316' : '#d97706'
   switch (accentColor) {
@@ -65,7 +59,6 @@ export function StatCard({ title, value, numericValue, format, description, tren
           {numericValue !== undefined ? (
             <AnimatedNumber value={numericValue} format={format} />
           ) : (
-            /* key by value so the digit pop-in replays when the figure changes */
             <span key={value} className="t-num">{value}</span>
           )}
         </p>

@@ -1,5 +1,3 @@
-// ─── Stats Cache ─────────────────────────────────────────────────────────────
-
 export interface DailyActivity {
   date: string
   messageCount: number
@@ -17,19 +15,13 @@ export interface ModelUsage {
   outputTokens: number
   cacheReadInputTokens: number
   cacheCreationInputTokens: number
-  /** The part of cacheCreationInputTokens written to the 1-hour cache (2× input, vs 1.25× for
-   *  the 5-minute one). Absent in Claude Code's own files and in older records: all 5-minute. */
   cacheCreation1hInputTokens?: number
-  /** The model's cost: Claude Code's figure when the session reported one, else the
-   *  pricing table's. 0 means not priced yet (Claude Code's own files may carry it). */
   costUSD: number
   webSearchRequests: number
 }
 
-/** A session's cost as Claude Code wrote it in its last cost-state line */
 export interface ReportedCost {
   total: number
-  /** per model id, as the transcript's assistant lines name it */
   by_model: Record<string, number>
 }
 
@@ -55,8 +47,6 @@ export interface StatsCache {
   totalSpeculationTimeSavedMs: number
 }
 
-// ─── Session Meta ─────────────────────────────────────────────────────────────
-
 export interface SessionMeta {
   session_id: string
   project_path: string
@@ -66,7 +56,6 @@ export interface SessionMeta {
   user_message_count: number
   assistant_message_count: number
   tool_counts: Record<string, number>
-  /** Skill (slash-command) invocations by skill name, e.g. { browse: 3 } */
   skill_counts?: Record<string, number>
   languages: Record<string, number>
   git_commits: number
@@ -89,18 +78,11 @@ export interface SessionMeta {
   files_modified: number
   message_hours: number[]
   user_message_timestamps: string[]
-  /** Per-model usage across the orchestrator and every sub-agent transcript */
   model_usage?: Record<string, ModelUsage>
-  /** Per-model usage of the sub-agent / workflow transcripts alone, a subset of model_usage */
   agent_model_usage?: Record<string, ModelUsage>
-  /** The cost Claude Code reported in the transcript, when it covers the whole session
-   *  (lib/reported-cost.ts); null or absent means the cost is the pricing table's estimate */
   reported_cost?: ReportedCost | null
-  /** Sub-agent transcripts (Agent, Task, Workflow runs) that were read for this session */
   agent_count?: number
 }
-
-// ─── Facets ──────────────────────────────────────────────────────────────────
 
 export interface Facet {
   session_id: string
@@ -116,39 +98,27 @@ export interface Facet {
   brief_summary: string
 }
 
-// ─── Session with Facet joined ───────────────────────────────────────────────
-
-/** The numbers a session is measured by, whole or restricted to a time window.
- *  Whole-session values come from `sessionMetrics()`, windowed ones from
- *  `sliceSession()`; both live in lib/session-ledger.ts. */
 export interface SessionMetrics {
   input_tokens: number
   output_tokens: number
   cache_read_input_tokens: number
   cache_creation_input_tokens: number
   user_message_count: number
-  /** orchestrator turns only, like SessionMeta.assistant_message_count */
   assistant_message_count: number
-  /** orchestrator tool_use blocks only, like SessionMeta.tool_counts */
   tool_calls: number
   duration_minutes: number
-  /** tokens (all four kinds) spent by sub-agent turns */
   agents_tokens: number
   agents_cost: number
   model_usage: Record<string, ModelUsage>
   estimated_cost: number
 }
 
-/** A session's metrics restricted to the turns inside a time window */
 export interface SessionSlice extends SessionMetrics {
-  /** ms, inclusive */
   from: number
   to: number
-  /** the session starts before `from` or keeps going after `to` */
   partial: boolean
 }
 
-/** A model the pricing table has no entry for, and the entry whose rates it was charged at */
 export interface UnpricedModel {
   model: string
   priced_as: string
@@ -157,7 +127,6 @@ export interface UnpricedModel {
 export interface SessionWithFacet extends SessionMeta {
   facet?: Facet
   estimated_cost: number
-  /** Models in model_usage priced at another entry's rates, so estimated_cost is an estimate */
   unpriced_models?: UnpricedModel[]
   slug?: string
   ai_title?: string
@@ -165,11 +134,9 @@ export interface SessionWithFacet extends SessionMeta {
   git_branch?: string
   has_compaction?: boolean
   has_thinking?: boolean
-  /** Present when the list was requested with ?from&to */
   slice?: SessionSlice
 }
 
-/** GET /api/sessions?from&to */
 export interface SessionsRangeSummary {
   from: number
   to: number
@@ -184,18 +151,12 @@ export interface SessionsResponse {
   range?: SessionsRangeSummary
 }
 
-/** GET /api/usage-windows: one 5h usage window in which a request was
- *  rejected for hitting the subscription limit. `start` is inferred as
- *  reset − 5h; the quota is shared with claude.ai and other devices. */
 export interface UsageWindow {
-  /** ms */
   reset: number
   start: number
   first_hit_at: number
   sessions: number
 }
-
-// ─── Live Sessions (~/.claude/sessions) ──────────────────────────────────────
 
 export interface LiveSession {
   pid: number
@@ -208,8 +169,6 @@ export interface LiveSession {
   status?: string
   updatedAt?: number
 }
-
-// ─── Replay / JSONL ──────────────────────────────────────────────────────────
 
 export interface TurnUsage {
   input_tokens: number
@@ -249,7 +208,6 @@ export interface ReplayTurn {
   estimated_cost?: number
   turn_duration_ms?: number
   response_time_s?: number
-  /** True when a later rewind dropped this turn from the conversation */
   discarded?: boolean
 }
 
@@ -280,8 +238,6 @@ export interface ReplayData {
   total_cost: number
 }
 
-// ─── Project Summary ──────────────────────────────────────────────────────────
-
 export interface ProjectSummary {
   slug: string
   project_path: string
@@ -305,8 +261,6 @@ export interface ProjectSummary {
   uses_task_agent: boolean
   branches: string[]
 }
-
-// ─── Project Trends ──────────────────────────────────────────────────────────
 
 export interface ProjectTrendPoint {
   date: string
@@ -339,8 +293,6 @@ export interface ProjectTrend {
   delta: ProjectTrendDelta
   series: ProjectTrendPoint[]
 }
-
-// ─── Tool Analytics ───────────────────────────────────────────────────────────
 
 export interface ToolSummary {
   name: string
@@ -382,8 +334,6 @@ export interface ToolsAnalytics {
   total_errors: number
 }
 
-// ─── Cost Analytics ───────────────────────────────────────────────────────────
-
 export interface ModelCostBreakdown {
   model: string
   input_tokens: number
@@ -393,8 +343,6 @@ export interface ModelCostBreakdown {
   estimated_cost: number
   cache_savings: number
   cache_hit_rate: number
-  /** Set when the pricing table has no entry for this model's release: the
-   *  entry whose rates were used instead, so the cost is an estimate */
   priced_as?: string
 }
 
@@ -415,7 +363,6 @@ export interface ProjectCost {
 export interface CostAnalytics {
   total_cost: number
   total_savings: number
-  /** Sessions in range, and how many of them are priced from the table rather than by Claude Code */
   sessions: number
   sessions_estimated: number
   models: ModelCostBreakdown[]
@@ -423,16 +370,12 @@ export interface CostAnalytics {
   by_project: ProjectCost[]
 }
 
-// ─── History ──────────────────────────────────────────────────────────────────
-
 export interface HistoryEntry {
   display: string
   timestamp: number
   project: string
   sessionId?: string
 }
-
-// ─── Export ──────────────────────────────────────────────────────────────────
 
 export interface ExportPayload {
   exportedAt: string
@@ -450,17 +393,11 @@ export interface ImportDiff {
   sessions_to_add: SessionMeta[]
 }
 
-// ─── Team Mode ────────────────────────────────────────────────────────────────
-
-/** How much detail a member shares in a team export. */
 export type RedactionLevel = 'metrics' | 'titles'
 
 export interface TeamMember {
-  /** Display name chosen by the member (e.g. "Arindam" or git author name) */
   name: string
-  /** Optional, for PR/commit attribution */
   email?: string
-  /** Optional machine label to distinguish multiple machines per person */
   machine?: string
 }
 
@@ -470,12 +407,10 @@ export interface TeamExportPayload {
   exportedAt: string
   member: TeamMember
   redaction: RedactionLevel
-  /** Claude Code versions seen in this member's sessions */
   cc_versions: string[]
   sessions: SessionMeta[]
 }
 
-/** Per-member counts of sessions that used each Claude Code capability */
 export interface TeamFeatureAdoption {
   plan_mode: number
   agents: number
@@ -484,7 +419,6 @@ export interface TeamFeatureAdoption {
   skills: number
 }
 
-/** One MCP server observed in team tool_counts, for governance review */
 export interface TeamMcpServer {
   server: string
   total_calls: number
@@ -518,9 +452,7 @@ export interface TeamMemberSummary {
 
 export interface TeamDailyPoint {
   date: string
-  /** member name → estimated cost that day */
   cost_by_member: Record<string, number>
-  /** member name → session count that day */
   sessions_by_member: Record<string, number>
   total_cost: number
   total_sessions: number
@@ -536,15 +468,11 @@ export interface TeamAnalytics {
   total_cache_savings: number
   members: TeamMemberSummary[]
   daily: TeamDailyPoint[]
-  /** Claude Code version → members running it (version skew view) */
   version_skew: Array<{ version: string; members: string[] }>
   models: Record<string, ModelUsage>
-  /** Every MCP server seen in member tool counts, most-used first */
   mcp_servers: TeamMcpServer[]
   errors: string[]
 }
-
-// ─── Agent Timeline ───────────────────────────────────────────────────────────
 
 export type AgentOutcome = 'completed' | 'failed' | 'killed' | 'running' | 'unknown'
 
@@ -573,51 +501,41 @@ export interface AgentRun {
   usage: TurnUsage
   estimated_cost: number
   outcome: AgentOutcome
-  /** Timestamps of SendMessage calls that continued this agent */
   nudges: string[]
   launch_tool_use_id?: string
-  /** uuid of the assistant message in the orchestrator log that launched it (depth 1 only) */
   launch_turn_uuid?: string
   children_count: number
-  // ─── Set when the agent was started by a Workflow run
   workflow_id?: string
-  /** position of the agent() call in the run */
   workflow_index?: number
   workflow_phase?: string
   workflow_phase_index?: number
   workflow_state?: WorkflowAgentState
   workflow_error?: string
   workflow_attempt?: number
-  /** why the previous attempt was retried, e.g. "stalled" */
   workflow_attempt_reason?: string
   workflow_tool_calls?: number
   workflow_result_preview?: string
   queued_at?: string
-  /** false for rows synthesized from the run record (blocked, never started, transcript missing) */
   has_transcript?: boolean
 }
 
 export type WorkflowAgentState = 'done' | 'error' | 'blocked' | 'cached' | 'running' | 'queued'
 
 export interface WorkflowPhase {
-  /** 1-based, as in the run record */
   index: number
   title: string
   detail?: string
 }
 
-/** One Workflow tool run: <session>/workflows/wf_<id>.json plus <session>/subagents/workflows/wf_<id>/ */
 export interface WorkflowRun {
   id: string
   name: string
   summary?: string
   status: AgentOutcome
-  /** one per launch; a resume adds a new task id for the same run */
   task_ids: string[]
   attempts: number
   resumed: boolean
   launch_tool_use_id?: string
-  /** uuid of the assistant message in the orchestrator log that launched it first */
   launch_turn_uuid?: string
   start: string
   end: string
@@ -630,12 +548,10 @@ export interface WorkflowRun {
   running_count: number
   total_tokens?: number
   total_tool_calls?: number
-  /** sum over the run's agents */
   estimated_cost: number
   error?: string
   script_path?: string
   default_model?: string
-  /** the record is written when the run ends; false while it runs, or after a crash */
   has_record: boolean
 }
 
@@ -654,7 +570,6 @@ export interface WorkflowJournalEntry {
   result?: CappedText
 }
 
-/** GET /api/sessions/[id]/workflows/[runId] */
 export interface WorkflowRunDetail {
   id: string
   has_record: boolean
@@ -668,7 +583,6 @@ export interface WorkflowRunDetail {
   result?: CappedText
   logs: string[]
   phases: WorkflowPhase[]
-  /** raw workflowProgress entries of the record, as written by Claude Code */
   progress: Record<string, unknown>[]
   default_model?: string
   total_tokens?: number
@@ -685,12 +599,10 @@ export interface ContextEvent {
   type: ContextEventType
   timestamp: string
   uuid: string
-  /** compact */
   trigger?: 'auto' | 'manual'
   pre_tokens?: number
   post_tokens?: number
   duration_ms?: number
-  /** rewind */
   rewound_to_uuid?: string
   discarded_turns?: number
 }

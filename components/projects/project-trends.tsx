@@ -10,6 +10,7 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from 'recharts'
 import { formatCost, formatDuration, formatTokens } from '@/lib/decode'
 import type { ProjectTrend } from '@/types/claude'
@@ -65,8 +66,7 @@ function movementScore(value: number | null): number {
   return value === null ? 999 : value
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function TrendTooltip({ active, payload, label }: any) {
+function TrendTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   return (
     <div className="rounded-lg border border-border bg-card px-3 py-2 text-[12px] shadow-sm">

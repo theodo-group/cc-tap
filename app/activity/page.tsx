@@ -94,7 +94,6 @@ export default function ActivityPage() {
 
         {data && (
           <>
-            {/* Stat tiles */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <StatTile
                 label="Current Streak"
@@ -126,7 +125,6 @@ export default function ActivityPage() {
               />
             </div>
 
-            {/* Row 1: Activity calendar | Peak hours */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-stretch">
               <Card className="flex h-full min-h-0 min-w-0 flex-col gap-2 py-4">
                 <CardHeader className="space-y-1 pb-0">
@@ -155,7 +153,6 @@ export default function ActivityPage() {
               </Card>
             </div>
 
-            {/* Row 2: Usage over time | Day of week */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-stretch">
               <Card className="flex h-full min-h-0 min-w-0 flex-col gap-2 py-4">
                 <CardHeader className="space-y-1 pb-0">

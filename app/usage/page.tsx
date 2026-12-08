@@ -43,7 +43,6 @@ export interface UsageResponse {
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
-/** Small bordered icon box used in every section header. */
 function IconChip({ children }: { children: React.ReactNode }) {
   return (
     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
@@ -52,7 +51,6 @@ function IconChip({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Threshold status derived from a window's consumed fraction. */
 function statusOf(open: boolean, fraction: number) {
   if (!open) return { label: 'Idle', cls: 'border-border bg-muted text-muted-foreground' }
   if (fraction >= 0.9) return { label: 'Critical', cls: 'border-red-500/20 bg-red-500/10 text-red-500' }
@@ -60,7 +58,6 @@ function statusOf(open: boolean, fraction: number) {
   return { label: 'Healthy', cls: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500' }
 }
 
-/** Header used across all section cards: icon chip + title/subtitle + optional trailing slot. */
 function SectionHeader({
   icon, title, subtitle, trailing,
 }: {
@@ -202,7 +199,6 @@ export default function UsagePage() {
 
         {data && (
           <>
-            {/* Gauges + pace */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <GaugeCard
                 icon={<Clock />}
@@ -220,7 +216,6 @@ export default function UsagePage() {
               <PaceCard data={data} />
             </div>
 
-            {/* Controls */}
             <Card className="gap-0 py-0">
               <SectionHeader
                 icon={<Gauge />}
@@ -232,7 +227,6 @@ export default function UsagePage() {
               </CardContent>
             </Card>
 
-            {/* Alerts */}
             <Card className="gap-0 py-0">
               <SectionHeader
                 icon={<Bell />}
@@ -244,7 +238,6 @@ export default function UsagePage() {
               </CardContent>
             </Card>
 
-            {/* Footnotes / pitfalls */}
             <Card className="gap-0 py-0">
               <SectionHeader
                 icon={<Info className="text-amber-500" />}
@@ -262,7 +255,6 @@ export default function UsagePage() {
               </CardContent>
             </Card>
 
-            {/* Roadmap */}
             <Card className="gap-0 py-0">
               <SectionHeader
                 icon={<Map className="text-primary" />}

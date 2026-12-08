@@ -3,16 +3,13 @@ import { getSessions, listProjectSlugs, listProjectJSONLFiles, readJSONLLines, r
 import { sessionCost } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import type { ProjectSummary } from '@/types/claude'
+import type { TranscriptLine } from '@/lib/transcript-line'
 
 export const dynamic = 'force-dynamic'
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyLine = Record<string, any>
 
 export async function GET() {
   const [sessions, slugDirs] = await Promise.all([getSessions(), listProjectSlugs()])
 
-  // Build path→slug lookup from actual project directories
   const pathToSlugMap = new Map<string, string>()
   await Promise.all(
     slugDirs.map(async (slug) => {
@@ -21,7 +18,6 @@ export async function GET() {
     })
   )
 
-  // Group sessions by project_path
   const byPath = new Map<string, typeof sessions>()
   for (const s of sessions) {
     const pp = s.project_path ?? ''
@@ -29,7 +25,6 @@ export async function GET() {
     byPath.get(pp)!.push(s)
   }
 
-  // Gather branches per slug from JSONL
   const slugBranches = new Map<string, Set<string>>()
   await Promise.all(
     slugDirs.map(async (slug) => {
@@ -37,7 +32,7 @@ export async function GET() {
       const branches = new Set<string>()
       await Promise.all(
         files.map(async (f) => {
-          await readJSONLLines(f, (line: AnyLine) => {
+          await readJSONLLines(f, (line: TranscriptLine) => {
             if (line.gitBranch && line.gitBranch !== 'HEAD') {
               branches.add(line.gitBranch)
             }
@@ -65,8 +60,6 @@ export async function GET() {
     const inputTokens = sessionList.reduce((s, m) => s + (m.input_tokens ?? 0), 0)
     const outputTokens = sessionList.reduce((s, m) => s + (m.output_tokens ?? 0), 0)
 
-    // Same per-model pricing as /api/sessions and /api/costs, so a project's
-    // total is the sum of what its sessions show
     const estimatedCost = sessionList.reduce((sum, s) => sum + sessionCost(s), 0)
 
     const languages: Record<string, number> = {}

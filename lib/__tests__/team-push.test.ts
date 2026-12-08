@@ -40,8 +40,6 @@ afterAll(async () => {
 })
 
 beforeEach(() => {
-  // Most tests exercise the payload handling, not auth — opt into tokenless
-  // mode so they don't trip the fail-closed default.
   process.env.CC_LENS_TEAM_INSECURE_LOCAL = '1'
 })
 

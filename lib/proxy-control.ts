@@ -20,8 +20,6 @@ export interface ProxyStatus {
   startedAt?: number
 }
 
-// ─── port discovery ──────────────────────────────────────────────────────────
-
 export function findFreePort(start = 8089): Promise<number> {
   return new Promise((resolve, reject) => {
     const tryPort = (p: number) => {
@@ -39,8 +37,6 @@ export function findFreePort(start = 8089): Promise<number> {
   })
 }
 
-// ─── PID file ────────────────────────────────────────────────────────────────
-
 function readState(): ProxyState | null {
   try {
     if (!fs.existsSync(PID_FILE)) return null
@@ -56,7 +52,7 @@ function writeState(s: ProxyState): void {
 }
 
 function clearState(): void {
-  try { fs.unlinkSync(PID_FILE) } catch { /* fine */ }
+  try { fs.unlinkSync(PID_FILE) } catch {}
 }
 
 function isAlive(pid: number): boolean {
@@ -70,12 +66,6 @@ function isAlive(pid: number): boolean {
   }
 }
 
-// ─── public API ──────────────────────────────────────────────────────────────
-
-/**
- * Returns the current proxy state, reconciling stale PID files.
- * If the PID file points to a dead process, it's deleted and we report not-running.
- */
 export function getStatus(): ProxyStatus {
   const s = readState()
   if (!s) return { running: false }
@@ -86,10 +76,6 @@ export function getStatus(): ProxyStatus {
   return { running: true, pid: s.pid, port: s.port, startedAt: s.startedAt }
 }
 
-/**
- * Spawns the proxy as a detached child. Idempotent: if already running,
- * returns the existing state without respawning.
- */
 export async function startProxy(): Promise<ProxyState> {
   const existing = getStatus()
   if (existing.running) {
@@ -116,10 +102,9 @@ export async function startProxy(): Promise<ProxyState> {
     throw new Error('failed to spawn proxy (no PID)')
   }
 
-  // Wait briefly for the proxy to bind to the port (at most ~2s).
   const ok = await waitForListen(port, 2000)
   if (!ok) {
-    try { process.kill(child.pid, 'SIGTERM') } catch { /* */ }
+    try { process.kill(child.pid, 'SIGTERM') } catch {}
     throw new Error(`proxy spawned (pid=${child.pid}) but did not bind to :${port} within 2s`)
   }
 
@@ -133,22 +118,14 @@ export function stopProxy(): { stopped: boolean; pid?: number } {
   if (!s) return { stopped: false }
   try {
     process.kill(s.pid, 'SIGTERM')
-  } catch {
-    // Already dead — fall through to clear state
-  }
+  } catch {}
   clearState()
   return { stopped: true, pid: s.pid }
 }
 
-// ─── helpers ─────────────────────────────────────────────────────────────────
-
 function resolveProxyScript(): string | null {
-  // 1. cwd-relative (works for both `npm run dev` and `npx cc-tap` since
-  //    bin/cli.js cd's into CACHE_DIR before spawning Next.)
   const cwdPath = path.join(process.cwd(), 'proxy', 'server.js')
   if (fs.existsSync(cwdPath)) return cwdPath
-  // 2. CACHE_DIR fallback (defensive — covers the case where Next is started
-  //    from elsewhere by an end user.)
   const cachePath = path.join(ROOT, 'proxy', 'server.js')
   if (fs.existsSync(cachePath)) return cachePath
   return null

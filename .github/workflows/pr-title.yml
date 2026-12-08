@@ -11,8 +11,6 @@ jobs:
     name: Conventional PR title
     runs-on: ubuntu-latest
     steps:
-      # PRs are squash-merged, so the title becomes the commit on main, and
-      # release-please reads that commit to pick the version and write the changelog.
       - name: Check the title
         env:
           TITLE: ${{ github.event.pull_request.title }}

@@ -13,8 +13,6 @@ let _db: DatabaseSync | null = null
 
 function getDb(): DatabaseSync | null {
   if (_db) return _db
-  // A readOnly open on a missing file throws, so bail early and treat the
-  // inspector as absent until the proxy has created the DB.
   if (!fs.existsSync(DB_PATH)) return null
   _db = new DatabaseSync(DB_PATH, { readOnly: true })
   _db.exec('PRAGMA journal_mode = WAL')
@@ -84,7 +82,7 @@ export function getCapture(requestId: string): CaptureDetail | null {
       const buf = zlib.gunzipSync(fs.readFileSync(reqAbs))
       request_body = JSON.parse(buf.toString('utf8')) as AnthropicRequestBody
     }
-  } catch { /* leave null */ }
+  } catch {}
 
   let response_body: unknown = null
   let response_text: string | null = null
@@ -97,12 +95,10 @@ export function getCapture(requestId: string): CaptureDetail | null {
         if (!summary.is_streaming) {
           try {
             response_body = JSON.parse(response_text)
-          } catch {
-            // keep raw text
-          }
+          } catch {}
         }
       }
-    } catch { /* leave null */ }
+    } catch {}
   }
 
   return { summary, request_body, response_body, response_text }
