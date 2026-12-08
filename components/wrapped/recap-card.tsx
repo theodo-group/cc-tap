@@ -129,7 +129,7 @@ export function RecapCard({
 
         {[
           { x: LEFT, label: 'TOKENS', value: compact(data.total_tokens), sub: 'in and out, cache included' },
-          { x: 540, label: 'API VALUE', value: money(data.total_cost), sub: 'at list prices' },
+          { x: 540, label: 'ESTIMATED COST', value: money(data.total_cost), sub: 'at list prices' },
         ].map(hero => (
           <g key={hero.label}>
             <text x={hero.x} y="842" fill={CREAM} fillOpacity="0.6" fontSize="22" fontWeight="700" letterSpacing="4" fontFamily={MONO}>

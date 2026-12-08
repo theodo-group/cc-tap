@@ -137,7 +137,7 @@ export interface SessionWithFacet extends SessionMeta {
   slice?: SessionSlice
 }
 
-export interface SessionsRangeSummary {
+export interface SessionsWindowSummary {
   from: number
   to: number
   sessions: number
@@ -148,10 +148,10 @@ export interface SessionsRangeSummary {
 export interface SessionsResponse {
   sessions: SessionWithFacet[]
   total: number
-  range?: SessionsRangeSummary
+  window_summary?: SessionsWindowSummary
 }
 
-export interface UsageWindow {
+export interface RateLimitWindow {
   reset: number
   inferred_start: number
   first_hit_at: number

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { getAllSessionRecords, type ParsedSession } from '@/lib/claude-reader'
 import { sessionCost } from '@/lib/pricing'
-import { sliceSession, summarizeRange } from '@/lib/session-ledger'
+import { sliceSession, summarizeWindow } from '@/lib/session-ledger'
 import { windowFromSearch } from '@/lib/time-window'
 import type { SessionSlice, SessionWithFacet, SessionsResponse } from '@/types/claude'
 
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   const body: SessionsResponse = {
     sessions,
     total: sessions.length,
-    range: summarizeRange(window, slices),
+    window_summary: summarizeWindow(window, slices),
   }
   return NextResponse.json(body)
 }

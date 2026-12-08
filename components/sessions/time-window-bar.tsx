@@ -69,7 +69,7 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">Whole session</SelectItem>
-          {presetValue === 'custom' && <SelectItem value="custom">Custom range</SelectItem>}
+          {presetValue === 'custom' && <SelectItem value="custom">Custom window</SelectItem>}
           {blocks.length > 1 && (
             <SelectGroup>
               <SelectLabel>Activity blocks</SelectLabel>

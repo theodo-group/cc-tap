@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { LedgerBuilder, NO_MODEL, TERM_FAST, TERM_US, ledgerCost, ledgerMetrics, metricTokens, sessionMetrics, sliceSession, summarizeRange, termsFlags, type LedgeredSession } from '@/lib/session-ledger'
+import { LedgerBuilder, NO_MODEL, TERM_FAST, TERM_US, ledgerCost, ledgerMetrics, metricTokens, sessionMetrics, sliceSession, summarizeWindow, termsFlags, type LedgeredSession } from '@/lib/session-ledger'
 import { FALLBACK_MODEL, estimateTotalCostFromModel } from '@/lib/pricing'
 import type { SessionMeta, SessionSlice } from '@/types/claude'
 
@@ -194,11 +194,11 @@ describe('metricTokens', () => {
   })
 })
 
-describe('summarizeRange', () => {
+describe('summarizeWindow', () => {
   const w = { from: T0, to: T0 + 60 * MIN }
 
   it('reports an empty window as zero sessions, tokens and cost', () => {
-    expect(summarizeRange(w, [])).toEqual({ from: w.from, to: w.to, sessions: 0, tokens: 0, cost: 0 })
+    expect(summarizeWindow(w, [])).toEqual({ from: w.from, to: w.to, sessions: 0, tokens: 0, cost: 0 })
   })
 
   it('counts slices and adds up their tokens and cost', () => {
@@ -206,12 +206,12 @@ describe('summarizeRange', () => {
       slice({ input_tokens: 100, output_tokens: 10, estimated_cost: 0.5 }),
       slice({ cache_read_input_tokens: 1000, cache_creation_input_tokens: 50, estimated_cost: 0.25 }),
     ]
-    expect(summarizeRange(w, slices)).toEqual({ from: w.from, to: w.to, sessions: 2, tokens: 1160, cost: 0.75 })
+    expect(summarizeWindow(w, slices)).toEqual({ from: w.from, to: w.to, sessions: 2, tokens: 1160, cost: 0.75 })
   })
 
   it('matches sliceSession output for a real ledger', () => {
     const s = sliceSession(regular(T0, T0 + 60 * MIN), w)!
-    const summary = summarizeRange(w, [s])
+    const summary = summarizeWindow(w, [s])
     expect(summary.sessions).toBe(1)
     expect(summary.tokens).toBe(metricTokens(s))
     expect(summary.cost).toBe(s.estimated_cost)

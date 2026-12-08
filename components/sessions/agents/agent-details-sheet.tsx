@@ -91,7 +91,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
               {a.workflow?.tool_calls != null && <Row label="Tool calls">{a.workflow?.tool_calls}</Row>}
               {a.children_count > 0 && <Row label="Sub-agents">{a.children_count}</Row>}
               {a.continued_at.length > 0 && (
-                <Row label={parent ? 'Messages from parent agent' : 'Messages from orchestrator'}>
+                <Row label="Continuations">
                   {a.continued_at.map(n => formatClock(new Date(n).getTime())).join(', ')}
                 </Row>
               )}

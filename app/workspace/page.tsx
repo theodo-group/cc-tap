@@ -111,9 +111,9 @@ export default function WorkspacePage() {
       <div className="p-4 md:p-6 space-y-6">
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <CountCard title="Skills" count={data.skills.length} description="Reusable /slash workflows" icon={Sparkles} />
+          <CountCard title="Skills" count={data.skills.length} description="Reusable /slash instructions" icon={Sparkles} />
           <CountCard title="Plugins" count={data.plugins.length} description="Installed from marketplaces" icon={Puzzle} />
-          <CountCard title="Agents" count={data.agents.length} description="Custom subagents" icon={Bot} />
+          <CountCard title="Agents" count={data.agents.length} description="Agent definitions" icon={Bot} />
           <CountCard title="Commands" count={data.commands.length} description="Single-file commands" icon={TerminalSquare} />
         </div>
 
@@ -192,14 +192,14 @@ export default function WorkspacePage() {
             <CardHeader>
               <div className="flex items-start justify-between">
                 <div>
-                  <CardTitle>Subagents ({data.agents.length})</CardTitle>
+                  <CardTitle>Agent definitions ({data.agents.length})</CardTitle>
                   <CardDescription>Custom agents in ~/.claude/agents</CardDescription>
                 </div>
                 <Bot className="w-4 h-4 text-muted-foreground mt-0.5" />
               </div>
             </CardHeader>
             <CardContent>
-              <ConfigList items={data.agents} emptyHint="No custom subagents yet. Create them with /agents in Claude Code." />
+              <ConfigList items={data.agents} emptyHint="No agent definitions yet. Create them with /agents in Claude Code." />
             </CardContent>
           </Card>
 

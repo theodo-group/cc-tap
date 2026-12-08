@@ -132,12 +132,12 @@ export function UsageControls({
           Calibrate to Claude Code&apos;s real numbers
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Run <code className="bg-muted px-1 rounded">/usage</code> in Claude Code and type the percentages it shows.
+          Run <code className="bg-muted px-1 rounded">/usage</code> in Claude Code and type the percentages it shows. Its &ldquo;Current session&rdquo; figure is the 5-hour %.
           We back out your personal cap from the matching consumption we already measured, so the gauge tracks the official figure.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted-foreground">Session %</span>
+            <span className="text-xs text-muted-foreground">5-hour %</span>
             <Input value={pct5h} onChange={(e) => setPct5h(e.target.value)} placeholder="63" inputMode="decimal" className="w-24" />
           </label>
           <label className="flex flex-col gap-1">

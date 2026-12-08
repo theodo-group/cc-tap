@@ -116,7 +116,7 @@ describe('buildInsightsReport', () => {
     const report = buildInsightsReport([s], 30, NOW)
     const insight = report.insights.find(i => i.id === 'plan-optimizer')
     expect(insight).toBeDefined()
-    expect(insight!.title).toContain('Max 20x')
+    expect(insight!.title).toContain('Max 20×')
   })
 
   it('only counts sessions inside the window', () => {

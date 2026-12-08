@@ -45,7 +45,7 @@ export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)'
         {open && (
           <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
             <Button variant={mode === 'tokens' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('tokens')}>Tokens</Button>
-            <Button variant={mode === 'pct' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('pct')}>% of max</Button>
+            <Button variant={mode === 'pct' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('pct')}>% of limit</Button>
             <Button variant={mode === 'diff' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('diff')}>Diff</Button>
           </div>
         )}
