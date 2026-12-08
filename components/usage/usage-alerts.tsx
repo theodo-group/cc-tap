@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { Bell, BellOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { computeActiveAlerts, type AlertDef } from '@/lib/usage-alerts'
@@ -21,13 +21,43 @@ function firedAdd(id: string) {
   } catch {}
 }
 
-type Permission = 'default' | 'granted' | 'denied' | 'unsupported'
+type Permission = NotificationPermission | 'unsupported'
+
+const settingListeners = new Set<() => void>()
+
+function subscribeToSettings(listener: () => void) {
+  settingListeners.add(listener)
+  return () => { settingListeners.delete(listener) }
+}
+
+function notifySettings() {
+  settingListeners.forEach(listener => listener())
+}
+
+function storedEnabled(): boolean {
+  return localStorage.getItem(ENABLED_KEY) === '1'
+}
+
+function storeEnabled(enabled: boolean) {
+  localStorage.setItem(ENABLED_KEY, enabled ? '1' : '0')
+  notifySettings()
+}
+
+function currentPermission(): Permission {
+  return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
+}
+
+async function requestPermission(): Promise<Permission> {
+  if (typeof Notification === 'undefined') return 'unsupported'
+  if (Notification.permission !== 'default') return Notification.permission
+  const permission = await Notification.requestPermission()
+  notifySettings()
+  return permission
+}
 
 export function UsageAlerts({ data }: { data: UsageResponse }) {
-  const [enabled, setEnabled] = useState(() =>
-    typeof window !== 'undefined' && localStorage.getItem(ENABLED_KEY) === '1')
-  const [permission, setPermission] = useState<Permission>(() =>
-    typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
+  const enabled = useSyncExternalStore(subscribeToSettings, storedEnabled, () => false)
+  const permission = useSyncExternalStore(subscribeToSettings, currentPermission, () => 'default')
   const prev5h = useRef<number | null>(null)
   const prev7d = useRef<number | null>(null)
 
@@ -70,18 +100,10 @@ export function UsageAlerts({ data }: { data: UsageResponse }) {
 
   async function toggle() {
     if (enabled) {
-      setEnabled(false)
-      localStorage.setItem(ENABLED_KEY, '0')
+      storeEnabled(false)
       return
     }
-    if (typeof Notification === 'undefined') { setPermission('unsupported'); return }
-    let perm = Notification.permission
-    if (perm === 'default') perm = await Notification.requestPermission()
-    setPermission(perm)
-    if (perm === 'granted') {
-      setEnabled(true)
-      localStorage.setItem(ENABLED_KEY, '1')
-    }
+    if (await requestPermission() === 'granted') storeEnabled(true)
   }
 
   const active = enabled && permission === 'granted'

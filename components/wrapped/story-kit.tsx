@@ -42,10 +42,12 @@ export function Teaser({ children }: { children: React.ReactNode }) {
   )
 }
 
+export function cue(name: Sfx, { at = 0, n = 0 }: { at?: number; n?: number } = {}): () => void {
+  return later(() => sound.play(name, n), at)
+}
+
 function useCue(name: Sfx, at: number, n = 0) {
-  useEffect(() => {
-    return later(() => sound.play(name, n), at)
-  }, [name, at, n])
+  useEffect(() => cue(name, { at, n }), [name, at, n])
 }
 
 export function Punch({ at, children }: { at: number; children: React.ReactNode }) {
