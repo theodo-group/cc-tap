@@ -8,11 +8,12 @@ const turn = (p: Partial<ReplayTurn>): ReplayTurn => ({
 } as ReplayTurn)
 
 describe('turnParts', () => {
-  it('lists an assistant turn as its card shows it: thinking, tool inputs, then text', () => {
+  it('lists an assistant turn as its card shows it: thinking, each call header and input, then text', () => {
     const parts = turnParts(turn({ text: 'hello', thinking_text: 'pondering', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'ls -la' } }] }))
     expect(parts).toEqual([
       { part: 'thinking', text: 'pondering' },
-      { part: 'input:t1', text: 'Bash\nls -la' },
+      { part: 'call:t1', text: 'Bash ls -la' },
+      { part: 'input:t1', text: '{\n  "command": "ls -la"\n}' },
       { part: 'text', text: 'hello' },
     ])
   })
@@ -237,11 +238,38 @@ describe('listOccurrences', () => {
     ])
   })
 
-  it('follows the card order inside a turn: thinking, tool inputs, then text', () => {
+  it('follows the card order inside a turn: thinking, call header, tool input, then text', () => {
     const t = turn({ uuid: 'a', text: 'flaky', thinking_text: 'flaky? flaky.', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'grep flaky' } }] })
     expect(occurrences([t], 'flaky').map(o => [o.part, o.ordinal])).toEqual([
-      ['thinking', 0], ['thinking', 1], ['input:t1', 0], ['text', 0],
+      ['thinking', 0], ['thinking', 1], ['call:t1', 0], ['input:t1', 0], ['text', 0],
     ])
+  })
+
+  it('counts a command once in the call header and once in the input it shows', () => {
+    const t = turn({ uuid: 'a', tool_calls: [{ id: 't1', name: 'Bash', input: { command: 'echo token token' } }] })
+    expect(occurrences([t], 'token').map(o => [o.part, o.ordinal])).toEqual([
+      ['call:t1', 0], ['call:t1', 1], ['input:t1', 0], ['input:t1', 1],
+    ])
+  })
+
+  it('counts only the part of a long command the call header shows', () => {
+    const command = `${'x'.repeat(70)} token`
+    const t = turn({ uuid: 'a', tool_calls: [{ id: 't1', name: 'Bash', input: { command } }] })
+    expect(occurrences([t], 'token').map(o => o.part)).toEqual(['input:t1'])
+  })
+
+  it('finds a tool by the name its header shows', () => {
+    const t = turn({ uuid: 'a', tool_calls: [{ id: 't1', name: 'mcp__github__create_pr', input: {} }] })
+    expect(occurrences([t], 'github · create_pr').map(o => o.part)).toEqual(['call:t1'])
+    expect(occurrences([t], 'mcp__github')).toEqual([])
+  })
+
+  it('indexes a file result as the path and note its card shows, not the raw message', () => {
+    const path = `/Users/dev/${'deep/'.repeat(25)}cart.ts`
+    const t = turn({ uuid: 'r', type: 'user', tool_results: [{ tool_use_id: 't1', content: `The file ${path} has been updated successfully.`, is_error: false }] })
+    expect(occurrences([t], 'has been updated')).toEqual([])
+    expect(occurrences([t], path)).toEqual([])
+    expect(occurrences([t], '/Users/…/cart.ts')).toEqual([{ index: 0, uuid: 'r', part: 'result:t1', ordinal: 0 }])
   })
 
   it('orders the terms of a word-by-word search by where they appear', () => {

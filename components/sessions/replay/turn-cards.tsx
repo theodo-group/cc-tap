@@ -9,7 +9,7 @@ import { useSearchDisclosure } from './use-search-disclosure'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import type { ReplayTurn, CompactionEvent } from '@/types/claude'
-import { inputPart, resultPart, type TurnMatch } from '@/lib/replay-search'
+import { resultPart, type TurnMatch } from '@/lib/replay-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -168,7 +168,6 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
               tool={tc}
               failed={toolResults.get(tc.id)?.is_error}
               inInput={match?.inputs.has(tc.id)}
-              searchPart={inputPart(tc.id)}
             />
           ))}
         </div>

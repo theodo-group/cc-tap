@@ -1,10 +1,12 @@
 import type { ReplayTurn } from '@/types/claude'
-import { findTerm, fold, foldText, inputText, matchesAny, searchTerms, type SearchOptions } from '@/lib/search-query'
+import { findTerm, fold, foldText, matchesAny, searchTerms, type SearchOptions } from '@/lib/search-query'
+import { toolCallHeaderText, toolInputJson, toolResultShownText } from '@/lib/tool-display'
 
 export type { SearchOptions } from '@/lib/search-query'
 
-export type SearchPart = 'text' | 'thinking' | `input:${string}` | `result:${string}`
+export type SearchPart = 'text' | 'thinking' | `call:${string}` | `input:${string}` | `result:${string}`
 
+export const callPart = (toolUseId: string): SearchPart => `call:${toolUseId}`
 export const inputPart = (toolUseId: string): SearchPart => `input:${toolUseId}`
 export const resultPart = (toolUseId: string): SearchPart => `result:${toolUseId}`
 
@@ -29,11 +31,14 @@ export function turnParts(turn: ReplayTurn): TurnPart[] {
   const parts: TurnPart[] = turn.type === 'user'
     ? [
         { part: 'text', text: turn.text ?? '' },
-        ...(turn.tool_results ?? []).map(r => ({ part: resultPart(r.tool_use_id), text: r.content })),
+        ...(turn.tool_results ?? []).map(r => ({ part: resultPart(r.tool_use_id), text: toolResultShownText(r.content, r.is_error) })),
       ]
     : [
         { part: 'thinking', text: turn.thinking_text ?? '' },
-        ...(turn.tool_calls ?? []).map(c => ({ part: inputPart(c.id), text: `${c.name}\n${inputText(c.input)}` })),
+        ...(turn.tool_calls ?? []).flatMap(c => [
+          { part: callPart(c.id), text: toolCallHeaderText(c) },
+          { part: inputPart(c.id), text: toolInputJson(c) },
+        ]),
         { part: 'text', text: turn.text ?? '' },
       ]
   return parts.filter(p => p.text)
@@ -207,10 +212,10 @@ export function matchTurnParts(
   match.text = holds(turn.text, terms, options)
   match.thinking = holds(turn.thinking_text, terms, options)
   for (const call of turn.tool_calls ?? []) {
-    if (holds(`${call.name}\n${inputText(call.input)}`, terms, options)) match.inputs.add(call.id)
+    if (holds(toolInputJson(call), terms, options)) match.inputs.add(call.id)
   }
   for (const r of turn.tool_results ?? []) {
-    if (holds(r.content, terms, options)) match.results.add(r.tool_use_id)
+    if (holds(toolResultShownText(r.content, r.is_error), terms, options)) match.results.add(r.tool_use_id)
   }
   return match
 }

@@ -1,7 +1,9 @@
 'use client'
 
 import { useSearchDisclosure } from './use-search-disclosure'
-import { categoryColorMix, parseMcpTool, isMcpTool, toolBarColor } from '@/lib/tool-categories'
+import { categoryColorMix, isMcpTool, toolBarColor, toolDisplayName } from '@/lib/tool-categories'
+import { toolCallArg, toolInputJson } from '@/lib/tool-display'
+import { callPart, inputPart } from '@/lib/replay-search'
 import type { ToolCall } from '@/types/claude'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -18,11 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-function truncate(s: string, n = 80): string {
-  return s.length > n ? s.slice(0, n) + '…' : s
-}
-
-function ExpandableBlock({ label, text, autoOpen = false }: { label: string; text: string; autoOpen?: boolean }) {
+function ExpandableBlock({ label, text, autoOpen = false, searchPart }: { label: string; text: string; autoOpen?: boolean; searchPart?: string }) {
   const { open: isOpen, toggle } = useSearchDisclosure(autoOpen)
   const long = text.length > 1000
   return (
@@ -42,6 +40,7 @@ function ExpandableBlock({ label, text, autoOpen = false }: { label: string; tex
         )}
       </div>
       <pre
+        data-search-part={searchPart}
         className={cn(
           'overflow-auto whitespace-pre-wrap break-all rounded-md border p-2 text-xs',
           isOpen ? 'max-h-[60vh]' : 'max-h-48',
@@ -52,20 +51,6 @@ function ExpandableBlock({ label, text, autoOpen = false }: { label: string; tex
       </pre>
     </div>
   )
-}
-
-function getToolArg(tool: ToolCall): string {
-  const inp = tool.input ?? {}
-  if (inp.command) return String(inp.command).slice(0, 60)
-  if (inp.file_path) return String(inp.file_path).split('/').slice(-2).join('/')
-  if (inp.path) return String(inp.path).split('/').slice(-2).join('/')
-  if (inp.pattern) return String(inp.pattern).slice(0, 60)
-  if (inp.query) return String(inp.query).slice(0, 60)
-  if (inp.url) return String(inp.url).slice(0, 60)
-  if (inp.description) return String(inp.description).slice(0, 60)
-  const keys = Object.keys(inp)
-  if (keys.length > 0) return truncate(String(inp[keys[0]]))
-  return ''
 }
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
@@ -82,17 +67,13 @@ function ToolIcon({ name, color }: { name: string; color: string }) {
   return <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" style={{ color }} />
 }
 
-export function ToolCallBadge({ tool, failed = false, inInput = false, searchPart }: { tool: ToolCall; failed?: boolean; inInput?: boolean; searchPart?: string }) {
+export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool: ToolCall; failed?: boolean; inInput?: boolean }) {
   const { open: isExpanded, toggle } = useSearchDisclosure(inInput)
-  const input = JSON.stringify(tool.input, null, 2)
   const color = toolBarColor(tool.name)
-  const mcp = parseMcpTool(tool.name)
-  const arg = getToolArg(tool)
-  const displayName = mcp ? `${mcp.server} · ${mcp.tool}` : tool.name
+  const arg = toolCallArg(tool)
 
   return (
     <div
-      data-search-part={searchPart}
       className="overflow-hidden rounded-lg border text-sm font-mono"
       style={{
         borderColor: categoryColorMix(color, 32),
@@ -112,10 +93,12 @@ export function ToolCallBadge({ tool, failed = false, inInput = false, searchPar
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <ToolIcon name={tool.name} color={color} />
-          <span className="font-bold" style={{ color }}>
-            {displayName}
+          <span data-search-part={callPart(tool.id)} className="contents">
+            <span className="font-bold" style={{ color }}>
+              {toolDisplayName(tool.name)}
+            </span>
+            {arg ? <>{' '}<span className="truncate text-muted-foreground">{arg}</span></> : null}
           </span>
-          {arg ? <span className="truncate text-muted-foreground">{arg}</span> : null}
           {failed ? (
             <span className="shrink-0 rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide text-red-400">
               Error
@@ -130,8 +113,9 @@ export function ToolCallBadge({ tool, failed = false, inInput = false, searchPar
         <div className="space-y-2 border-t px-2.5 py-2.5" style={{ borderColor: categoryColorMix(color, 24) }}>
           <ExpandableBlock
             label="Input"
-            text={input}
+            text={toolInputJson(tool)}
             autoOpen={inInput}
+            searchPart={inputPart(tool.id)}
           />
         </div>
       )}
