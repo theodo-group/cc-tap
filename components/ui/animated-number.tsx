@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 
 interface AnimatedNumberProps {
@@ -18,19 +18,28 @@ export function AnimatedNumber({
   duration = 650,
   className,
 }: AnimatedNumberProps) {
-  const [display, setDisplay] = useState(value)
+  const textRef = useRef<HTMLSpanElement>(null)
   const fromRef = useRef(0)
   const rafRef = useRef<number | null>(null)
   const startedRef = useRef(false)
+  const formatRef = useRef(format)
 
   useEffect(() => {
+    formatRef.current = format
+  })
+
+  useEffect(() => {
+    const el = textRef.current
+    const write = (n: number) => {
+      if (el) el.textContent = formatRef.current(n)
+    }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const to = value
     const from = startedRef.current ? fromRef.current : 0
     startedRef.current = true
 
     if (reduce || from === to) {
-      setDisplay(to)
+      write(to)
       fromRef.current = to
       return
     }
@@ -38,15 +47,10 @@ export function AnimatedNumber({
     const start = performance.now()
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration)
-      const current = from + (to - from) * easeOutCubic(t)
-      setDisplay(current)
+      const current = t < 1 ? from + (to - from) * easeOutCubic(t) : to
+      write(current)
       fromRef.current = current
-      if (t < 1) {
-        rafRef.current = requestAnimationFrame(tick)
-      } else {
-        fromRef.current = to
-        setDisplay(to)
-      }
+      if (t < 1) rafRef.current = requestAnimationFrame(tick)
     }
     rafRef.current = requestAnimationFrame(tick)
 
@@ -57,7 +61,9 @@ export function AnimatedNumber({
 
   return (
     <span className={cn('tabular-nums', className)}>
-      <span aria-hidden="true">{format(display)}</span>
+      <span ref={textRef} aria-hidden="true" suppressHydrationWarning>
+        {format(value)}
+      </span>
       <span className="sr-only">{format(value)}</span>
     </span>
   )

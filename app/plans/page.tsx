@@ -4,6 +4,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ClipboardList } from 'lucide-react'
 import { pluralize } from '@/lib/decode'
@@ -164,7 +165,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
   return (
     <div
       className={[
-        'border rounded-xl transition-all duration-200 shadow-sm',
+        'border rounded-xl transition-[border-color,box-shadow] duration-200 ease-out shadow-sm',
         expanded ? 'border-primary/40 bg-card ring-1 ring-primary/10' : 'border-border bg-card hover:border-primary/25',
       ].join(' ')}
     >
@@ -247,7 +248,7 @@ export default function PlansPage() {
         {isLoading && (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-28 bg-muted rounded-lg animate-pulse" />
+              <Skeleton key={i} className="h-28 rounded-lg" />
             ))}
           </div>
         )}

@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { CheckCircle2, Circle, CircleDot, ListTodo, ExternalLink } from 'lucide-react'
 import { pluralize } from '@/lib/decode'
@@ -105,8 +106,8 @@ function SessionCard({ session }: { session: TaskSession }) {
         <div className="hidden sm:block w-28 shrink-0 pt-1.5">
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
             <div
-              className="h-full rounded-full bg-emerald-500/80 transition-all"
-              style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }}
+              className="h-full w-full rounded-full bg-emerald-500/80 transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(-${100 - (total ? Math.round((done / total) * 100) : 0)}%)` }}
             />
           </div>
           <p className="mt-1 text-right font-mono text-[10px] text-muted-foreground/60">
@@ -147,7 +148,7 @@ export default function TasksPage() {
         {isLoading && (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-28 bg-muted rounded-lg animate-pulse" />
+              <Skeleton key={i} className="h-28 rounded-lg" />
             ))}
           </div>
         )}

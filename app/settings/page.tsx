@@ -4,6 +4,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
+import { Skeleton } from '@/components/ui/skeleton'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -88,7 +89,7 @@ export default function SettingsPage() {
         {isLoading && (
           <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-32 bg-muted rounded animate-pulse" />
+              <Skeleton key={i} className="h-32 rounded" />
             ))}
           </div>
         )}

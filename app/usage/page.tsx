@@ -139,7 +139,7 @@ function PaceCard({ data }: { data: UsageResponse }) {
           <div className="space-y-5">
             <div>
               <p className="text-4xl font-bold tabular-nums tracking-tight text-foreground">
-                <span key={pace.usdPerMin} className="t-num">{formatCost(pace.usdPerMin * 60)}</span>
+                <span className="t-num">{formatCost(pace.usdPerMin * 60)}</span>
                 <span className="text-base font-normal text-muted-foreground">/hr</span>
               </p>
               <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">current burn rate</p>
@@ -154,8 +154,8 @@ function PaceCard({ data }: { data: UsageResponse }) {
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full transition-all"
-                  style={{ width: `${projFrac * 100}%`, backgroundColor: onTrack ? '#34d399' : '#ef4444' }}
+                  className="h-full w-full rounded-full transition-transform duration-300 ease-out"
+                  style={{ transform: `translateX(-${100 - Math.min(100, projFrac * 100)}%)`, backgroundColor: onTrack ? '#34d399' : '#ef4444' }}
                 />
               </div>
             </div>

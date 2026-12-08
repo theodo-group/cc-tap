@@ -138,7 +138,7 @@ export default function ProjectDetailPage() {
               <CardDescription className="flex items-center gap-2">
                 <Clock className="w-4 h-4" /> Duration
               </CardDescription>
-              <CardTitle className="text-3xl font-bold tabular-nums"><span key={totalDuration} className="t-num">{formatDuration(totalDuration)}</span></CardTitle>
+              <CardTitle className="text-3xl font-bold tabular-nums"><span className="t-num">{formatDuration(totalDuration)}</span></CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">Total time</p>
