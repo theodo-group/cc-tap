@@ -536,8 +536,6 @@ export function WrappedStory({
       }
       if (pausedRef.current) return
       resumeOnReturn = true
-      storyClock.setPaused(true)
-      sound.setPaused(true)
       setPaused(true)
     }
     document.addEventListener('visibilitychange', onVisibility)
