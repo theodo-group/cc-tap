@@ -280,7 +280,7 @@ function ModelsSlide({ data, punch }: { data: WrappedData; punch: string }) {
         <div className="wr-in" style={delay(t)}><span className="wr-kicker">favorite model</span></div>
         <div className="wr-big-text wr-slam" style={delay(t + 200)}>{data.models[0]?.label}</div>
         <Bars startAt={t + 900} rows={data.models.map(m => ({ name: m.label, share: m.share, value: pct(m.share) }))} />
-        <div className="wr-detail wr-in" style={delay(t + 1900)}>Share of your API value, by model.</div>
+        <div className="wr-detail wr-in" style={delay(t + 1900)}>Share of your estimated cost, by model.</div>
         <Punch at={t + 2900}>{punch}</Punch>
       </div>
     </>
@@ -403,10 +403,10 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
       node: (
         <StatSlide
           teaser="What would that cost at API prices?"
-          kicker="api value"
+          kicker="cost"
           value={data.total_cost}
           format={money}
-          label="of API value"
+          label="estimated cost"
           detail={`${pct(data.cache_hit_rate)} cache hit rate. An estimate at list prices, not your bill.`}
           punch={copy.cost}
         />
