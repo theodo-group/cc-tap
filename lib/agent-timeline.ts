@@ -5,7 +5,7 @@ import { ledgerCost } from '@/lib/session-ledger'
 import { mapPool } from '@/lib/jsonl'
 import {
   emptyUsage, readLines, scanFile, scanTranscript,
-  type LaunchInfo, type Notification, type TranscriptScan,
+  type LaunchInfo, type Notification, type TranscriptScan, type WorkflowLaunchInfo, type WorkflowLaunchResult,
 } from '@/lib/transcript-scan'
 import type { TranscriptLine } from '@/lib/transcript-line'
 import {
@@ -15,7 +15,7 @@ import {
 import {
   journalByAgent, normalizeAgentState, outcomeForState, parseWorkflowLaunchText, progressAgents, readWorkflowJournal,
   readWorkflowRecord, recordPhases, recordStatus, stateFromJournal, stripModelSuffix, summarizeRecord,
-  type JournalEntry, type WorkflowProgressAgent, type WorkflowRecordSummary,
+  type JournalEntry, type JournalFacts, type WorkflowProgressAgent, type WorkflowRecordSummary,
 } from '@/lib/workflow-runs'
 
 export const RUNNING_WINDOW_MS = 2 * 60_000
@@ -121,7 +121,7 @@ export interface AgentFacts {
 }
 
 export interface BuildWorkflowRunsArgs {
-  agents: AgentRun[]
+  agents: readonly Readonly<AgentRun>[]
   facts: Map<string, AgentFacts>
   main: Pick<TranscriptScan, 'first' | 'workflowLaunches' | 'workflowResults'>
   notifications: Notification[]
@@ -134,30 +134,32 @@ const iso = (ms: number | undefined): string | undefined => (typeof ms === 'numb
 const maxIso = (xs: Array<string | undefined>): string | undefined => xs.filter((x): x is string => !!x).sort().pop()
 const minIso = (xs: Array<string | undefined>): string | undefined => xs.filter((x): x is string => !!x).sort()[0]
 
-function setSpan(row: AgentRun, start: string, end: string) {
-  row.start = start
-  row.end = end
-  row.duration_ms = Math.max(0, new Date(end).getTime() - new Date(start).getTime())
+function span(start: string, end: string): Pick<AgentRun, 'start' | 'end' | 'duration_ms'> {
+  return { start, end, duration_ms: Math.max(0, new Date(end).getTime() - new Date(start).getTime()) }
 }
 
-function overlayProgress(row: AgentRun, p: WorkflowProgressAgent, state: WorkflowAgentState, runStatus: AgentOutcome, facts: AgentFacts | undefined, now: number) {
-  row.workflow_index = p.index
-  row.workflow_phase = row.workflow_phase ?? p.phaseTitle
-  row.workflow_phase_index = p.phaseIndex
-  row.workflow_state = state
-  row.workflow_error = p.error
-  row.workflow_attempt = p.attempt
-  row.workflow_attempt_reason = p.lastAttemptReason
-  row.workflow_tool_calls = p.toolCalls
-  row.workflow_result_preview = p.resultPreview?.slice(0, 500)
-  row.queued_at = iso(p.queuedAt)
-  if (row.description === row.id && p.label) row.description = p.label
-  if (!row.model) row.model = stripModelSuffix(p.model)
-  if (!row.prompt) row.prompt = p.promptPreview ?? ''
-  row.outcome = outcomeForState(state, runStatus)
+function overlayProgress(row: Readonly<AgentRun>, p: WorkflowProgressAgent, state: WorkflowAgentState, runStatus: AgentOutcome, facts: AgentFacts | undefined, now: number): AgentRun {
+  const outcome = outcomeForState(state, runStatus)
   const start = facts?.first ?? iso(p.startedAt ?? p.queuedAt) ?? row.start
-  const end = row.outcome === 'running' ? new Date(now).toISOString() : facts?.last ?? iso(p.lastProgressAt) ?? start
-  setSpan(row, start, end)
+  const end = outcome === 'running' ? new Date(now).toISOString() : facts?.last ?? iso(p.lastProgressAt) ?? start
+  return {
+    ...row,
+    workflow_index: p.index,
+    workflow_phase: row.workflow_phase ?? p.phaseTitle,
+    workflow_phase_index: p.phaseIndex,
+    workflow_state: state,
+    workflow_error: p.error,
+    workflow_attempt: p.attempt,
+    workflow_attempt_reason: p.lastAttemptReason,
+    workflow_tool_calls: p.toolCalls,
+    workflow_result_preview: p.resultPreview?.slice(0, 500),
+    queued_at: iso(p.queuedAt),
+    description: row.description === row.id && p.label ? p.label : row.description,
+    model: row.model || stripModelSuffix(p.model),
+    prompt: row.prompt || (p.promptPreview ?? ''),
+    outcome,
+    ...span(start, end),
+  }
 }
 
 function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowAgentState, runStatus: AgentOutcome, fallbackStart: string, now: number): AgentRun {
@@ -172,9 +174,7 @@ function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowA
     agent_type: p.agentType ?? 'workflow-subagent',
     model: stripModelSuffix(p.model),
     prompt: p.promptPreview ?? '',
-    start,
-    end,
-    duration_ms: Math.max(0, new Date(end).getTime() - new Date(start).getTime()),
+    ...span(start, end),
     turns: 0,
     usage: emptyUsage(),
     estimated_cost: 0,
@@ -196,121 +196,211 @@ function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowA
   }
 }
 
-export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: WorkflowRun[]; extraAgents: AgentRun[] } {
-  const { agents, facts, main, notifications, stops, runs, now } = args
-  const workflows: WorkflowRun[] = []
-  const extraAgents: AgentRun[] = []
-  const fresh = (t: string | undefined) => !!t && now - new Date(t).getTime() < RUNNING_WINDOW_MS
+function journalState(j: JournalFacts | undefined, outcome: AgentOutcome): WorkflowAgentState {
+  if (j && (j.done || j.failed)) return stateFromJournal(j)
+  if (outcome === 'running') return 'running'
+  return j ? stateFromJournal(j) : 'queued'
+}
 
-  for (const { runId, record, journal, journalMtime } of runs) {
-    const rows = agents.filter(a => a.workflow_id === runId)
-    const byId = new Map(rows.map(r => [r.id, r]))
+function overlayJournal(row: Readonly<AgentRun>, j: JournalFacts | undefined, runStatus: AgentOutcome, facts: AgentFacts | undefined, now: number): AgentRun {
+  const state = journalState(j, row.outcome)
+  const outcome = outcomeForState(state, runStatus)
+  return {
+    ...row,
+    workflow_state: state,
+    workflow_phase: row.workflow_phase ?? j?.phase,
+    description: row.description === row.id && j?.label ? j.label : row.description,
+    outcome,
+    ...span(row.start, outcome === 'running' ? new Date(now).toISOString() : facts?.last ?? row.start),
+  }
+}
 
-    const launches = [...main.workflowResults]
-      .filter(([, r]) => r.run_id === runId)
-      .map(([toolUseId, result]) => ({ toolUseId, result, launch: main.workflowLaunches.get(toolUseId) }))
-      .sort((a, b) => (a.launch?.timestamp ?? a.result.timestamp).localeCompare(b.launch?.timestamp ?? b.result.timestamp))
-    const taskIds = launches.map(l => l.result.task_id).filter((t): t is string => !!t)
-    if (record?.taskId && !taskIds.includes(record.taskId)) taskIds.unshift(record.taskId)
-    const latestTaskId = taskIds[taskIds.length - 1]
+interface RunLaunch {
+  toolUseId: string
+  result: WorkflowLaunchResult
+  launch?: WorkflowLaunchInfo
+}
 
-    const lastActivity = maxIso([...rows.map(r => facts.get(r.id)?.lastActivity), journalMtime])
-    const fromRecord = recordStatus(record?.status)
-    let status: AgentOutcome
-    if (fromRecord && (!latestTaskId || !record?.taskId || record.taskId === latestTaskId)) status = fromRecord
-    else if (latestTaskId) status = resolveOutcome(latestTaskId, notifications, stops, lastActivity, now)
-    else status = fresh(lastActivity) ? 'running' : 'unknown'
-    if (status === 'unknown' && fromRecord) status = fromRecord
+type MainScan = BuildWorkflowRunsArgs['main']
 
-    const fallbackStart = launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp ?? iso(record?.startTime) ?? main.first ?? ''
+const launchTimestamp = (l: RunLaunch | undefined): string | undefined => l?.launch?.timestamp ?? l?.result.timestamp
 
-    const seen = new Set<string>()
-    for (const p of progressAgents(record)) {
-      const state = normalizeAgentState(p)
-      const row = p.agentId ? byId.get(p.agentId) : undefined
-      if (row) {
-        overlayProgress(row, p, state, status, facts.get(row.id), now)
-        seen.add(row.id)
-      } else {
-        const extra = synthesizeRow(runId, p, state, status, fallbackStart, now)
-        extraAgents.push(extra)
-        rows.push(extra)
-      }
+function launchesForRun(main: MainScan, runId: string): RunLaunch[] {
+  return [...main.workflowResults]
+    .filter(([, r]) => r.run_id === runId)
+    .map(([toolUseId, result]) => ({ toolUseId, result, launch: main.workflowLaunches.get(toolUseId) }))
+    .sort((a, b) => (a.launch?.timestamp ?? a.result.timestamp).localeCompare(b.launch?.timestamp ?? b.result.timestamp))
+}
+
+function taskIdsForRun(launches: RunLaunch[], record: WorkflowRecordSummary | undefined): string[] {
+  const taskIds = launches.map(l => l.result.task_id).filter((t): t is string => !!t)
+  if (record?.taskId && !taskIds.includes(record.taskId)) taskIds.unshift(record.taskId)
+  return taskIds
+}
+
+function resolveRunStatus(
+  record: WorkflowRecordSummary | undefined,
+  taskIds: string[],
+  lastActivity: string | undefined,
+  notifications: Notification[],
+  stops: Set<string>,
+  now: number,
+): AgentOutcome {
+  const latestTaskId = taskIds[taskIds.length - 1]
+  const fromRecord = recordStatus(record?.status)
+  const recordIsLatestAttempt = !latestTaskId || !record?.taskId || record.taskId === latestTaskId
+  if (fromRecord && recordIsLatestAttempt) return fromRecord
+  const status: AgentOutcome = latestTaskId
+    ? resolveOutcome(latestTaskId, notifications, stops, lastActivity, now)
+    : lastActivity && now - new Date(lastActivity).getTime() < RUNNING_WINDOW_MS ? 'running' : 'unknown'
+  return status === 'unknown' && fromRecord ? fromRecord : status
+}
+
+function reconcileRunAgents(
+  run: WorkflowRunInput,
+  rows: readonly Readonly<AgentRun>[],
+  status: AgentOutcome,
+  facts: Map<string, AgentFacts>,
+  fallbackStart: string,
+  now: number,
+): { rows: AgentRun[]; extras: AgentRun[] } {
+  const reconciled: AgentRun[] = [...rows]
+  const indexById = new Map(rows.map((r, i) => [r.id, i]))
+  const fromProgress = new Set<string>()
+  const extras: AgentRun[] = []
+  for (const p of progressAgents(run.record)) {
+    const state = normalizeAgentState(p)
+    const i = p.agentId ? indexById.get(p.agentId) : undefined
+    if (i === undefined) {
+      extras.push(synthesizeRow(run.runId, p, state, status, fallbackStart, now))
+      continue
     }
-
-    const facts2 = journalByAgent(journal)
-    for (const row of rows) {
-      if (seen.has(row.id) || row.has_transcript === false) continue
-      const j = facts2.get(row.id)
-      const state: WorkflowAgentState = j ? (j.done || j.failed ? stateFromJournal(j) : row.outcome === 'running' ? 'running' : stateFromJournal(j)) : row.outcome === 'running' ? 'running' : 'queued'
-      row.workflow_state = state
-      row.workflow_phase = row.workflow_phase ?? j?.phase
-      if (row.description === row.id && j?.label) row.description = j.label
-      row.outcome = outcomeForState(state, status)
-      const f = facts.get(row.id)
-      setSpan(row, row.start, row.outcome === 'running' ? new Date(now).toISOString() : f?.last ?? row.start)
-    }
-
-    let phases: WorkflowPhase[] = recordPhases(record)
-    if (phases.length === 0) {
-      const titles: string[] = []
-      for (const r of [...rows].sort((a, b) => a.start.localeCompare(b.start))) {
-        if (r.workflow_phase && !titles.includes(r.workflow_phase)) titles.push(r.workflow_phase)
-      }
-      phases = titles.map((title, i) => ({ index: i + 1, title }))
-    }
-    const phaseIndex = new Map(phases.map(p => [p.title, p.index]))
-    for (const r of rows) {
-      if (r.workflow_phase_index === undefined && r.workflow_phase) r.workflow_phase_index = phaseIndex.get(r.workflow_phase)
-    }
-
-    const start = minIso([launches[0]?.launch?.timestamp ?? launches[0]?.result.timestamp, iso(record?.startTime), ...rows.map(r => r.start)]) ?? main.first ?? ''
-    const notified = notifications.filter(n => taskIds.includes(n.taskId)).map(n => n.timestamp)
-    const end = status === 'running'
-      ? new Date(now).toISOString()
-      : maxIso([record?.timestamp, ...notified, ...rows.map(r => r.end)]) ?? start
-
-    const states = rows.map(r => r.workflow_state)
-    const count = (...xs: WorkflowAgentState[]) => states.filter(s => s && xs.includes(s)).length
-    const firstLaunch = launches[0]
-    const scriptPath = record?.scriptPath ?? firstLaunch?.result.script_path ?? firstLaunch?.launch?.script_path
-    const name = record?.workflowName
-      ?? launches.map(l => l.result.name).find(Boolean)
-      ?? launches.map(l => l.launch?.name).find(Boolean)
-      ?? (scriptPath ? path.basename(scriptPath).replace(/\.[cm]?js$/, '') : undefined)
-      ?? runId
-
-    workflows.push({
-      id: runId,
-      name,
-      summary: record?.summary ?? launches.map(l => l.result.summary).find(Boolean),
-      status,
-      task_ids: taskIds,
-      attempts: Math.max(1, taskIds.length),
-      resumed: taskIds.length > 1 || launches.some(l => !!l.launch?.resume_from_run_id),
-      launch_tool_use_id: firstLaunch?.toolUseId,
-      launch_turn_uuid: firstLaunch?.launch?.assistant_uuid || undefined,
-      start,
-      end,
-      duration_ms: Math.max(0, new Date(end).getTime() - new Date(start).getTime()),
-      phases,
-      agent_count: rows.length,
-      done_count: count('done', 'cached'),
-      error_count: count('error', 'blocked'),
-      blocked_count: count('blocked'),
-      running_count: count('running', 'queued'),
-      total_tokens: record?.totalTokens,
-      total_tool_calls: record?.totalToolCalls,
-      estimated_cost: rows.reduce((s, r) => s + r.estimated_cost, 0),
-      error: record?.error,
-      script_path: scriptPath,
-      default_model: record?.defaultModel,
-      has_record: !!record,
-    })
+    reconciled[i] = overlayProgress(reconciled[i], p, state, status, facts.get(reconciled[i].id), now)
+    fromProgress.add(reconciled[i].id)
   }
 
+  const journal = journalByAgent(run.journal)
+  return {
+    rows: reconciled.map(row => fromProgress.has(row.id) || row.has_transcript === false
+      ? row
+      : overlayJournal(row, journal.get(row.id), status, facts.get(row.id), now)),
+    extras,
+  }
+}
+
+function runPhases(record: WorkflowRecordSummary | undefined, rows: AgentRun[]): WorkflowPhase[] {
+  const fromRecord = recordPhases(record)
+  if (fromRecord.length > 0) return fromRecord
+  const titles: string[] = []
+  for (const r of [...rows].sort((a, b) => a.start.localeCompare(b.start))) {
+    if (r.workflow_phase && !titles.includes(r.workflow_phase)) titles.push(r.workflow_phase)
+  }
+  return titles.map((title, i) => ({ index: i + 1, title }))
+}
+
+function withPhaseIndex(rows: AgentRun[], phases: WorkflowPhase[]): AgentRun[] {
+  const phaseIndex = new Map(phases.map(p => [p.title, p.index]))
+  return rows.map(r => r.workflow_phase_index === undefined && r.workflow_phase
+    ? { ...r, workflow_phase_index: phaseIndex.get(r.workflow_phase) }
+    : r)
+}
+
+function runSpan(
+  run: WorkflowRunInput,
+  launches: RunLaunch[],
+  taskIds: string[],
+  status: AgentOutcome,
+  rows: AgentRun[],
+  main: MainScan,
+  notifications: Notification[],
+  now: number,
+): Pick<WorkflowRun, 'start' | 'end' | 'duration_ms'> {
+  const start = minIso([launchTimestamp(launches[0]), iso(run.record?.startTime), ...rows.map(r => r.start)]) ?? main.first ?? ''
+  const notified = notifications.filter(n => taskIds.includes(n.taskId)).map(n => n.timestamp)
+  const end = status === 'running'
+    ? new Date(now).toISOString()
+    : maxIso([run.record?.timestamp, ...notified, ...rows.map(r => r.end)]) ?? start
+  return span(start, end)
+}
+
+function runName(run: WorkflowRunInput, launches: RunLaunch[], scriptPath: string | undefined): string {
+  return run.record?.workflowName
+    ?? launches.map(l => l.result.name).find(Boolean)
+    ?? launches.map(l => l.launch?.name).find(Boolean)
+    ?? (scriptPath ? path.basename(scriptPath).replace(/\.[cm]?js$/, '') : undefined)
+    ?? run.runId
+}
+
+function stateCounts(rows: AgentRun[]): Pick<WorkflowRun, 'done_count' | 'error_count' | 'blocked_count' | 'running_count'> {
+  const states = rows.map(r => r.workflow_state)
+  const count = (...xs: WorkflowAgentState[]) => states.filter(s => s && xs.includes(s)).length
+  return {
+    done_count: count('done', 'cached'),
+    error_count: count('error', 'blocked'),
+    blocked_count: count('blocked'),
+    running_count: count('running', 'queued'),
+  }
+}
+
+function buildWorkflowRun(
+  args: BuildWorkflowRunsArgs,
+  run: WorkflowRunInput,
+  transcriptRows: readonly Readonly<AgentRun>[],
+): { workflow: WorkflowRun; rows: AgentRun[]; extras: AgentRun[] } {
+  const { facts, main, notifications, stops, now } = args
+  const { runId, record } = run
+  const launches = launchesForRun(main, runId)
+  const taskIds = taskIdsForRun(launches, record)
+  const lastActivity = maxIso([...transcriptRows.map(r => facts.get(r.id)?.lastActivity), run.journalMtime])
+  const status = resolveRunStatus(record, taskIds, lastActivity, notifications, stops, now)
+  const fallbackStart = launchTimestamp(launches[0]) ?? iso(record?.startTime) ?? main.first ?? ''
+
+  const reconciled = reconcileRunAgents(run, transcriptRows, status, facts, fallbackStart, now)
+  const phases = runPhases(record, [...reconciled.rows, ...reconciled.extras])
+  const rows = withPhaseIndex(reconciled.rows, phases)
+  const extras = withPhaseIndex(reconciled.extras, phases)
+  const allRows = [...rows, ...extras]
+
+  const firstLaunch = launches[0]
+  const scriptPath = record?.scriptPath ?? firstLaunch?.result.script_path ?? firstLaunch?.launch?.script_path
+  const workflow: WorkflowRun = {
+    id: runId,
+    name: runName(run, launches, scriptPath),
+    summary: record?.summary ?? launches.map(l => l.result.summary).find(Boolean),
+    status,
+    task_ids: taskIds,
+    attempts: Math.max(1, taskIds.length),
+    resumed: taskIds.length > 1 || launches.some(l => !!l.launch?.resume_from_run_id),
+    launch_tool_use_id: firstLaunch?.toolUseId,
+    launch_turn_uuid: firstLaunch?.launch?.assistant_uuid || undefined,
+    ...runSpan(run, launches, taskIds, status, allRows, main, notifications, now),
+    phases,
+    agent_count: allRows.length,
+    ...stateCounts(allRows),
+    total_tokens: record?.totalTokens,
+    total_tool_calls: record?.totalToolCalls,
+    estimated_cost: allRows.reduce((s, r) => s + r.estimated_cost, 0),
+    error: record?.error,
+    script_path: scriptPath,
+    default_model: record?.defaultModel,
+    has_record: !!record,
+  }
+  return { workflow, rows, extras }
+}
+
+export function buildWorkflowRuns(args: BuildWorkflowRunsArgs): { workflows: WorkflowRun[]; agents: AgentRun[] } {
+  const agents: AgentRun[] = [...args.agents]
+  const extraAgents: AgentRun[] = []
+  const workflows: WorkflowRun[] = []
+  for (const run of args.runs) {
+    const indices = agents.flatMap((a, i) => (a.workflow_id === run.runId ? [i] : []))
+    const { workflow, rows, extras } = buildWorkflowRun(args, run, indices.map(i => agents[i]))
+    indices.forEach((agentIndex, k) => { agents[agentIndex] = rows[k] })
+    extraAgents.push(...extras)
+    workflows.push(workflow)
+  }
   workflows.sort((a, b) => a.start.localeCompare(b.start))
-  return { workflows, extraAgents }
+  return { workflows, agents: [...agents, ...extraAgents] }
 }
 
 async function loadWorkflowInputs(jsonlPath: string, sessionId: string, main: TranscriptScan): Promise<WorkflowRunInput[]> {
@@ -360,7 +450,7 @@ export async function parseAgentTimeline(
     for (const [id, info] of r.scan.launches) launchesByToolUse.set(id, { info, parentId: r.id })
   }
 
-  const agents: AgentRun[] = []
+  const transcriptAgents: AgentRun[] = []
   const facts = new Map<string, AgentFacts>()
   for (const r of raws) {
     const launch = r.meta.toolUseId ? launchesByToolUse.get(r.meta.toolUseId) : undefined
@@ -371,7 +461,7 @@ export async function parseAgentTimeline(
     const outcome = resolveOutcome(r.id, notifications, stops, lastActivity, now)
     const durationEnd = outcome === 'running' ? new Date(now).toISOString() : end
     facts.set(r.id, { first: r.scan.first, last: r.scan.last, lastActivity })
-    agents.push({
+    transcriptAgents.push({
       id: r.id,
       parent_id: launch?.parentId ?? null,
       depth: r.meta.spawnDepth ?? (launch?.parentId ? 2 : 1),
@@ -395,8 +485,7 @@ export async function parseAgentTimeline(
   }
 
   const runs = await loadWorkflowInputs(jsonlPath, sessionId, main)
-  const { workflows, extraAgents } = buildWorkflowRuns({ agents, facts, main, notifications, stops, runs, now })
-  agents.push(...extraAgents)
+  const { workflows, agents } = buildWorkflowRuns({ agents: transcriptAgents, facts, main, notifications, stops, runs, now })
 
   const byId = new Map(agents.map(a => [a.id, a]))
   for (const a of agents) {
