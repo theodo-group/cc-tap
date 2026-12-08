@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Search, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -85,7 +86,7 @@ export default function HistoryPage() {
                 />
               </div>
               <Badge variant="outline" className="whitespace-nowrap text-sm px-3 py-1.5">
-                {entries.length.toLocaleString()} entries
+                {entries.length.toLocaleString()} {pluralize(entries.length, 'entry', 'entries')}
               </Badge>
             </div>
 

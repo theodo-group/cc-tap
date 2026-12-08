@@ -10,7 +10,7 @@ import { ModelTokenTable } from '@/components/costs/model-token-table'
 import { CacheEfficiencyPanel } from '@/components/costs/cache-efficiency-panel'
 import { BudgetAlertBanner } from '@/components/costs/budget-alert-banner'
 import { UnpricedModelsAlert } from '@/components/costs/unpriced-models-alert'
-import { formatCost } from '@/lib/decode'
+import { formatCost, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { PRICING } from '@/lib/pricing'
 import type { CostAnalytics } from '@/types/claude'
@@ -71,7 +71,7 @@ export default function CostsPage() {
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {data.sessions_estimated === 0
                       ? 'Reported by Claude Code'
-                      : `${data.sessions - data.sessions_estimated} of ${data.sessions} sessions reported by Claude Code, ${data.sessions_estimated} estimated from the rate table`}
+                      : `${data.sessions - data.sessions_estimated} of ${data.sessions} ${pluralize(data.sessions, 'session')} reported by Claude Code, ${data.sessions_estimated} estimated from the rate table`}
                   </p>
                 </CardContent>
               </Card>

@@ -1,6 +1,6 @@
 import type { SessionMeta } from '@/types/claude'
 import { isSyntheticModel, sessionCost } from '@/lib/pricing'
-import { projectDisplayName } from '@/lib/decode'
+import { projectDisplayName, pluralize } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import { toolDisplayName } from '@/lib/tool-categories'
 
@@ -242,7 +242,7 @@ function pickArchetype(s: Stats): Archetype {
   return {
     id: 'pair-programmer', name: ARCHETYPE_NAMES['pair-programmer'],
     tagline: 'A little of everything, always in good company.',
-    proof: `${s.sessions.toLocaleString('en-US')} sessions, no single habit running the show`,
+    proof: `${s.sessions.toLocaleString('en-US')} ${pluralize(s.sessions, 'session')}, no single habit running the show`,
   }
 }
 
@@ -622,7 +622,7 @@ export function wrappedCopy(d: WrappedData): WrappedCopy {
 export function shareCaption(d: WrappedData): string {
   return [
     `My ${d.year} with Claude Code: rank ${d.mastery.rank} (${d.mastery.title}), ${d.archetype.name}`,
-    `${d.sessions.toLocaleString('en-US')} sessions · ${compact(d.total_tokens)} tokens · ${d.longest_streak_days}-day streak`,
+    `${d.sessions.toLocaleString('en-US')} ${pluralize(d.sessions, 'session')} · ${compact(d.total_tokens)} tokens · ${d.longest_streak_days}-day streak`,
     '',
     'Get yours, it runs locally: npx cc-tap wrapped',
   ].join('\n')

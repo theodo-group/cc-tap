@@ -13,7 +13,7 @@ import { PeakHoursChart } from '@/components/overview/peak-hours-chart'
 import { OverviewConversationTable } from '@/components/overview/conversation-table'
 import { LiveSessionsPanel } from '@/components/overview/live-sessions-panel'
 import { StatCard } from '@/components/overview/stat-card'
-import { formatTokens, formatBytes, formatCost, pathToSlug } from '@/lib/decode'
+import { formatTokens, formatBytes, formatCost, pathToSlug, pluralize } from '@/lib/decode'
 import { FALLBACK_MODEL, getPricing } from '@/lib/pricing'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -341,7 +341,7 @@ export function OverviewClient() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Overview</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {projectCount} projects · {formatBytes(computed.storageBytes)} stored
+            {projectCount} {pluralize(projectCount, 'project')} · {formatBytes(computed.storageBytes)} stored
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -418,7 +418,7 @@ export function OverviewClient() {
                   )}
                 </div>
                 <CardDescription>
-                  Messages and sessions — last {chartDays} days
+                  Messages and sessions — last {chartDays} {pluralize(chartDays, 'day')}
                 </CardDescription>
               </div>
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">

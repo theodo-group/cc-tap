@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ClipboardList } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -186,7 +187,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
           )}
           <div className="flex flex-wrap items-center gap-4 pl-7">
             <span className="font-mono text-xs text-muted-foreground/60">{formatDate(plan.mtime)}</span>
-            <span className="font-mono text-xs text-muted-foreground/60">{lines.length} lines</span>
+            <span className="font-mono text-xs text-muted-foreground/60">{lines.length} {pluralize(lines.length, 'line')}</span>
             <span className="font-mono text-xs text-muted-foreground/60">{words} words</span>
           </div>
         </div>
@@ -266,7 +267,7 @@ export default function PlansPage() {
                 <span className="text-[#fbbf24] font-bold">{filtered.length}</span>
                 {filtered.length !== plans.length && (
                   <span className="text-muted-foreground/60"> of {plans.length}</span>
-                )} plans
+                )} {pluralize(plans.length, 'plan')}
               </p>
             </div>
 

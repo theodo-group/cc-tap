@@ -1,11 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import os from 'node:os'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
+import { stateDir, statePath } from '@/lib/state-dir'
 
-const ROOT = path.join(os.homedir(), '.cc-lens')
-const PID_FILE = path.join(ROOT, 'proxy.json')
+const pidFile = () => statePath('proxy.json')
 
 export interface ProxyState {
   pid: number
@@ -39,20 +38,20 @@ export function findFreePort(start = 8089): Promise<number> {
 
 function readState(): ProxyState | null {
   try {
-    if (!fs.existsSync(PID_FILE)) return null
-    return JSON.parse(fs.readFileSync(PID_FILE, 'utf8')) as ProxyState
+    if (!fs.existsSync(pidFile())) return null
+    return JSON.parse(fs.readFileSync(pidFile(), 'utf8')) as ProxyState
   } catch {
     return null
   }
 }
 
 function writeState(s: ProxyState): void {
-  fs.mkdirSync(ROOT, { recursive: true })
-  fs.writeFileSync(PID_FILE, JSON.stringify(s, null, 2))
+  fs.mkdirSync(stateDir(), { recursive: true })
+  fs.writeFileSync(pidFile(), JSON.stringify(s, null, 2))
 }
 
 function clearState(): void {
-  try { fs.unlinkSync(PID_FILE) } catch {}
+  try { fs.unlinkSync(pidFile()) } catch {}
 }
 
 function isAlive(pid: number): boolean {
@@ -85,7 +84,7 @@ export async function startProxy(): Promise<ProxyState> {
   const port = await findFreePort(8089)
   const script = resolveProxyScript()
   if (!script) {
-    throw new Error('proxy/server.js not found in cwd or ~/.cc-lens/')
+    throw new Error(`proxy/server.js not found in cwd or ${stateDir()}`)
   }
 
   // --disable-warning=ExperimentalWarning: the proxy uses node:sqlite, which
@@ -94,7 +93,7 @@ export async function startProxy(): Promise<ProxyState> {
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', script], {
     detached: true,
     stdio: 'ignore',
-    env: { ...process.env, CC_LENS_PROXY_PORT: String(port) },
+    env: proxyEnv(port),
   })
   child.unref()
 
@@ -123,10 +122,14 @@ export function stopProxy(): { stopped: boolean; pid?: number } {
   return { stopped: true, pid: s.pid }
 }
 
+export function proxyEnv(port: number): NodeJS.ProcessEnv {
+  return { ...process.env, CC_LENS_PROXY_PORT: String(port), CC_LENS_CONFIG_DIR: stateDir() }
+}
+
 function resolveProxyScript(): string | null {
   const cwdPath = path.join(process.cwd(), 'proxy', 'server.js')
   if (fs.existsSync(cwdPath)) return cwdPath
-  const cachePath = path.join(ROOT, 'proxy', 'server.js')
+  const cachePath = statePath('proxy', 'server.js')
   if (fs.existsSync(cachePath)) return cachePath
   return null
 }

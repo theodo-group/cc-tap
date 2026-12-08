@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { formatCost, formatTokens, formatDuration, formatRelativeDate } from '@/lib/decode'
+import { formatCost, formatTokens, formatDuration, formatRelativeDate, pluralize } from '@/lib/decode'
 import type { TeamAnalytics, TeamFeatureAdoption } from '@/types/claude'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -145,7 +145,7 @@ export default function TeamPage() {
                   <CardDescription className="flex items-center gap-2"><MessageSquare className="w-4 h-4" /> Sessions</CardDescription>
                   <CardTitle className="text-3xl font-bold tabular-nums">{data.total_sessions.toLocaleString()}</CardTitle>
                 </CardHeader>
-                <CardContent><p className="text-xs text-muted-foreground">{data.total_messages.toLocaleString()} messages</p></CardContent>
+                <CardContent><p className="text-xs text-muted-foreground">{data.total_messages.toLocaleString()} {pluralize(data.total_messages, 'message')}</p></CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2">

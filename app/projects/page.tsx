@@ -13,6 +13,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Search, AlertTriangle, ArrowUpDown } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -64,7 +65,7 @@ export default function ProjectsPage() {
     <div className="flex flex-col min-h-screen">
       <TopBar
         title="Projects"
-        subtitle={data ? `${data.projects.length} projects` : 'Loading…'}
+        subtitle={data ? `${data.projects.length} ${pluralize(data.projects.length, 'project')}` : 'Loading…'}
       />
       <div className="t-stagger-group p-6 space-y-4">
 

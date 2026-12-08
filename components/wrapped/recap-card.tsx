@@ -3,6 +3,7 @@
 import type { WrappedData } from '@/lib/wrapped'
 import { compact, hourLabel, money } from '@/lib/wrapped'
 import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, Radar } from '@/components/wrapped/art'
+import { pluralize } from '@/lib/decode'
 
 // Pure SVG with system fonts only, so the PNG export (SVG drawn onto a canvas)
 // looks exactly like what is on screen.
@@ -36,7 +37,7 @@ export function RecapCard({
 
   const ledger: Array<[string, string]> = [
     ['sessions', data.sessions.toLocaleString('en-US')],
-    ['longest streak', `${data.longest_streak_days} days`],
+    ['longest streak', `${data.longest_streak_days} ${pluralize(data.longest_streak_days, 'day')}`],
     ['hours with Claude', data.active_hours.toLocaleString('en-US')],
     data.top_skill ? ['favorite skill', `/${clip(data.top_skill.name, 17)}`] : ['favorite tool', tool ? clip(tool.name, 18) : '—'],
   ]

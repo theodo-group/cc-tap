@@ -9,6 +9,7 @@ import { SessionTable } from '@/components/sessions/session-table'
 import { RangeFilter, FIVE_HOURS_MS, type RangeMode } from '@/components/sessions/range-filter'
 import { windowFromSearch, windowToSearch, type TimeWindow } from '@/lib/time-window'
 import type { SessionsResponse } from '@/types/claude'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -44,7 +45,7 @@ function SessionsPageInner() {
     <div className="flex flex-col min-h-screen">
       <TopBar
         title="Claude Code Analytics · Sessions"
-        subtitle={data ? (data.range ? `${data.total} sessions in range` : `${data.total} total sessions`) : 'loading...'}
+        subtitle={data ? (data.range ? `${data.total} ${pluralize(data.total, 'session')} in range` : `${data.total} total ${pluralize(data.total, 'session')}`) : 'loading...'}
       />
       <div className="p-6 space-y-3">
         <RangeFilter window={window} mode={mode} onChange={setRange} />

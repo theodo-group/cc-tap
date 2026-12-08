@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { SessionBadges } from './session-badges'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatCost, formatDuration, formatDateTime, formatTokens, projectDisplayName } from '@/lib/decode'
+import { formatCost, formatDuration, formatDateTime, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
 import type { SessionMetrics, SessionWithFacet, SessionsRangeSummary } from '@/types/claude'
 
@@ -187,13 +187,13 @@ export function SessionTable({ sessions, range }: Props) {
         <span className="ml-auto text-[13px] text-muted-foreground">
           {range ? (
             <>
-              <span className="text-foreground">{range.sessions}</span> sessions ·{' '}
+              <span className="text-foreground">{range.sessions}</span> {pluralize(range.sessions, 'session')} ·{' '}
               <span className="text-foreground">{formatTokens(range.tokens)}</span> tokens ·{' '}
               <span className="text-primary font-mono">{formatCost(range.cost)}</span> in this range
               {filtered.length !== range.sessions && <> · {filtered.length} shown</>}
             </>
           ) : (
-            <>{filtered.length} sessions</>
+            <>{filtered.length} {pluralize(filtered.length, 'session')}</>
           )}
         </span>
       </div>
@@ -308,7 +308,7 @@ export function SessionTable({ sessions, range }: Props) {
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-[13px]">
           <span className="text-muted-foreground">
-            Page {page} of {totalPages} · {sorted.length} sessions
+            Page {page} of {totalPages} · {sorted.length} {pluralize(sorted.length, 'session')}
           </span>
           <div className="flex gap-1">
             <button

@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import { cn } from '@/lib/utils'
 import { CheckCircle2, Circle, CircleDot, ListTodo, ExternalLink } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -166,7 +167,7 @@ export default function TasksPage() {
                 <span className="text-[#fbbf24] font-bold">{filtered.length}</span>
                 {filtered.length !== sessions.length && (
                   <span className="text-muted-foreground/60"> of {sessions.length}</span>
-                )} sessions
+                )} {pluralize(sessions.length, 'session')}
               </p>
             </div>
 
