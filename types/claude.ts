@@ -550,6 +550,7 @@ export interface WorkflowRun {
   error_count: number
   blocked_count: number
   running_count: number
+  queued_count: number
   total_tokens?: number
   total_tool_calls?: number
   estimated_cost: number

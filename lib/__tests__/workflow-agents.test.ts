@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { AgentRun, WorkflowRun } from '@/types/claude'
-import { groupByRun, isBlocked, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
+import { attemptLabel, groupByRun, isBlocked, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
 
 const T = (min: number) => new Date(Date.UTC(2026, 0, 1, 10, min)).toISOString()
 const agent = (id: string, over: Partial<AgentRun>): AgentRun => ({
@@ -11,7 +11,7 @@ const agent = (id: string, over: Partial<AgentRun>): AgentRun => ({
 const run: WorkflowRun = {
   id: 'wf_x', name: 'x', status: 'completed', task_ids: [], attempts: 1, resumed: false, start: T(0), end: T(9), duration_ms: 0,
   phases: [{ number: 2, title: 'Second' }, { number: 1, title: 'First' }, { number: 3, title: 'Empty' }],
-  agent_count: 0, done_count: 0, error_count: 0, blocked_count: 0, running_count: 0, estimated_cost: 0, has_record: true,
+  agent_count: 0, done_count: 0, error_count: 0, blocked_count: 0, running_count: 0, queued_count: 0, estimated_cost: 0, has_record: true,
 }
 
 describe('workflow agent helpers', () => {
@@ -47,5 +47,12 @@ describe('workflow agent helpers', () => {
     expect(workflowAgentLabel(run, a4)).toBe('a4')
     expect(workflowAgentLabel({ ...run, phases: [run.phases[0]] }, a1)).toBe('a1')
     expect(workflowAgentLabel(undefined, a1)).toBe('a1')
+  })
+
+  it('labels a retried attempt with its reason', () => {
+    expect(attemptLabel(undefined, 'stalled')).toBeNull()
+    expect(attemptLabel(1, 'stalled')).toBeNull()
+    expect(attemptLabel(2, undefined)).toBe('attempt 2')
+    expect(attemptLabel(2, 'stalled')).toBe('attempt 2 (stalled)')
   })
 })

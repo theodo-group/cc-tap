@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { formatCost, formatTokens, formatDurationMs } from '@/lib/decode'
 import { formatClock, formatDayClock } from '@/lib/time-scale'
-import { WORKFLOW_STATE_LABEL } from '@/lib/workflow-agents'
+import { WORKFLOW_STATE_LABEL, attemptLabel } from '@/lib/workflow-agents'
 import { OUTCOME_COLORS, WORKFLOW_STATE_COLORS } from './agent-flame-chart'
 import { AgentTranscript } from './agent-transcript'
 import { keepSheetOpenOnSearchEscape } from '@/components/sessions/replay/replay-search'
@@ -38,6 +38,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose, onJumpToTurn, onOpenWorkflow, scrollToMs }: Props) {
   const a = agent
+  const attempt = attemptLabel(a?.workflow?.attempt, a?.workflow?.attempt_reason)
+  const launchTurn = a?.launch_turn_uuid ?? workflow?.launch_turn_uuid
   const [picked, setPicked] = useState<{ agentId: string; at: number } | null>(null)
   const scrollAt = picked && a && picked.agentId === a.id ? picked.at : scrollToMs
   const start = a ? new Date(a.start).getTime() : 0
@@ -66,7 +68,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
                 {a.model && <Badge variant="secondary">{a.model}</Badge>}
                 <Badge variant="secondary">depth {a.depth}</Badge>
                 {a.workflow?.phase && <Badge variant="secondary">P{a.workflow?.phase_number ?? '?'} · {a.workflow?.phase}</Badge>}
-                {(a.workflow?.attempt ?? 1) > 1 && <Badge variant="secondary">attempt {a.workflow?.attempt}</Badge>}
+                {attempt && <Badge variant="secondary">{attempt}</Badge>}
               </SheetDescription>
             </SheetHeader>
 
@@ -103,7 +105,6 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
                   <AlertTriangle className="h-4 w-4" />
                   <AlertDescription className="whitespace-pre-wrap break-words">
                     {a.workflow?.error}
-                    {a.workflow?.attempt_reason && <span className="block text-xs opacity-80">retried: {a.workflow?.attempt_reason}</span>}
                   </AlertDescription>
                 </Alert>
               </div>
@@ -118,9 +119,9 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
               <Row label="Estimated cost">{formatCost(a.estimated_cost)}</Row>
             </div>
 
-            {a.launch_turn_uuid && onJumpToTurn && (
+            {launchTurn && onJumpToTurn && (
               <div className="px-4">
-                <Button variant="outline" size="sm" className="gap-2" onClick={() => onJumpToTurn(a.launch_turn_uuid!)}>
+                <Button variant="outline" size="sm" className="gap-2" onClick={() => onJumpToTurn(launchTurn)}>
                   <ExternalLink className="h-3.5 w-3.5" /> Open launching turn
                 </Button>
               </div>
