@@ -6,6 +6,7 @@
     }
   },
   "env": {
-    "CC_LENS_DEMO": "1"
+    "CC_LENS_DEMO": "1",
+    "CC_LENS_ALLOWED_HOSTS": "*"
   }
 }
