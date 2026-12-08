@@ -173,66 +173,80 @@ export function money(usd: number): string {
   return `$${usd.toFixed(2)}`
 }
 
-const pct = (x: number) => `${Math.round(x * 100)}%`
+export const pct = (x: number) => `${Math.round(x * 100)}%`
 
 // ─── Archetype ──────────────────────────────────────────────────────────────
 
 type Stats = Omit<WrappedData, 'archetype' | 'mastery'>
 
+export const ARCHETYPE_NAMES: Record<ArchetypeId, string> = {
+  'night-owl': 'The Night Owl',
+  'early-bird': 'The Early Bird',
+  'orchestrator': 'The Orchestrator',
+  'weekend-warrior': 'The Weekend Warrior',
+  'marathoner': 'The Marathoner',
+  'explorer': 'The Explorer',
+  'builder': 'The Builder',
+  'shell-whisperer': 'The Shell Whisperer',
+  'juggler': 'The Juggler',
+  'loyalist': 'The Loyalist',
+  'pair-programmer': 'The Pair Programmer',
+}
+
 /** Each candidate scores value / threshold; the highest score at or above 1 wins,
  *  so the trait that stands out most from its own bar names the year. */
-export function pickArchetype(s: Stats): Archetype {
+function pickArchetype(s: Stats): Archetype {
   const topShare = s.top_projects[0]?.share ?? 0
-  const candidates: Array<Archetype & { score: number }> = [
+  const candidates: Array<Omit<Archetype, 'name'> & { score: number }> = [
     {
-      id: 'night-owl', name: 'The Night Owl', score: s.night_share / 0.25,
+      id: 'night-owl', score: s.night_share / 0.25,
       tagline: 'The best ideas show up after everyone logs off.',
       proof: `${pct(s.night_share)} of your messages landed between 10 PM and 5 AM`,
     },
     {
-      id: 'early-bird', name: 'The Early Bird', score: s.morning_share / 0.25,
+      id: 'early-bird', score: s.morning_share / 0.25,
       tagline: 'First prompt before first coffee.',
       proof: `${pct(s.morning_share)} of your messages landed before 9 AM`,
     },
     {
-      id: 'orchestrator', name: 'The Orchestrator',
+      id: 'orchestrator',
       score: s.sessions > 0 ? (s.agents.count / s.sessions) / 1.5 : 0,
       tagline: 'Why do it yourself when a fleet can?',
       proof: `${s.agents.count.toLocaleString('en-US')} sub-agents dispatched`,
     },
     {
-      id: 'weekend-warrior', name: 'The Weekend Warrior', score: s.weekend_share / 0.35,
+      id: 'weekend-warrior', score: s.weekend_share / 0.35,
       tagline: 'Saturdays are for side projects.',
       proof: `${pct(s.weekend_share)} of your activity happened on a weekend`,
     },
     {
-      id: 'marathoner', name: 'The Marathoner', score: s.longest_streak_days / 21,
+      id: 'marathoner', score: s.longest_streak_days / 21,
       tagline: 'Consistency is a superpower.',
       proof: `${s.longest_streak_days} days in a row without missing one`,
     },
     {
-      id: 'explorer', name: 'The Explorer', score: s.tool_mix.explore / 0.55,
+      id: 'explorer', score: s.tool_mix.explore / 0.55,
       tagline: 'Read everything, then change one line.',
       proof: `${pct(s.tool_mix.explore)} of your tool calls were reading and searching`,
     },
     {
-      id: 'builder', name: 'The Builder', score: s.tool_mix.edit / 0.3,
+      id: 'builder', score: s.tool_mix.edit / 0.3,
       tagline: 'Less talk, more diff.',
       proof: `${pct(s.tool_mix.edit)} of your tool calls wrote code`,
     },
     {
-      id: 'shell-whisperer', name: 'The Shell Whisperer', score: s.tool_mix.shell / 0.4,
+      id: 'shell-whisperer', score: s.tool_mix.shell / 0.4,
       tagline: 'If it has a CLI, you ran it.',
       proof: `${pct(s.tool_mix.shell)} of your tool calls were shell commands`,
     },
     {
-      id: 'juggler', name: 'The Juggler',
+      id: 'juggler',
       score: topShare < 0.35 ? s.project_count / 12 : 0,
       tagline: 'One repo is never enough.',
       proof: `${s.project_count} projects, none of them the clear favorite`,
     },
     {
-      id: 'loyalist', name: 'The Loyalist',
+      id: 'loyalist',
       score: s.sessions >= 20 ? topShare / 0.7 : 0,
       tagline: 'One repo. All in.',
       proof: `${pct(topShare)} of your sessions went to ${s.top_projects[0]?.name ?? 'one project'}`,
@@ -242,10 +256,10 @@ export function pickArchetype(s: Stats): Archetype {
   if (best && best.score >= 1) {
     const { score: _score, ...archetype } = best
     void _score
-    return archetype
+    return { ...archetype, name: ARCHETYPE_NAMES[archetype.id] }
   }
   return {
-    id: 'pair-programmer', name: 'The Pair Programmer',
+    id: 'pair-programmer', name: ARCHETYPE_NAMES['pair-programmer'],
     tagline: 'A little of everything, always in good company.',
     proof: `${s.sessions.toLocaleString('en-US')} sessions, no single habit running the show`,
   }
@@ -292,7 +306,7 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 
 /** A tongue-in-cheek grade from five habits, each scored 0..1 against a bar a
  *  heavy user reaches: how much, how regularly, how delegated, how wide a
  *  toolbox, how well the cache is used. */
-export function gradeMastery(s: Stats): Mastery {
+function gradeMastery(s: Stats): Mastery {
   const n = Math.max(1, s.sessions)
   const axes: MasteryAxis[] = [
     { key: 'volume', label: 'Volume', value: clamp01(Math.log10(s.sessions + 1) / 3.5) },

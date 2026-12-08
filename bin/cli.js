@@ -89,6 +89,9 @@ function printHelp() {
   ${B}Commands${R}
     wrapped         Open straight on your year in review: a story of your
                     Claude Code year that ends on a card you can share.
+    push            Send this machine's stats to a team hub.
+    digest          Print a summary of recent usage and spend in the terminal;
+                    add --team for the whole team.
 
   ${B}Options${R}
     --demo          Launch with a fictional sample dataset instead of your

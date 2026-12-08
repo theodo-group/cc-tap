@@ -2,17 +2,15 @@
 
 import type { WrappedData } from '@/lib/wrapped'
 import { compact, hourLabel, money } from '@/lib/wrapped'
-import { ARCHETYPE_ART, Art, RANK_COLORS, Radar } from '@/components/wrapped/art'
+import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, Radar } from '@/components/wrapped/art'
 
 // The share card. Pure SVG with system fonts only, so the PNG export (SVG drawn
 // onto a canvas) looks exactly like what is on screen. One accent color, taken
 // from the mastery rank, on a dark ground.
 
-export const CARD_W = 1080
-export const CARD_H = 1350
+const CARD_W = 1080
+const CARD_H = 1350
 
-const INK = '#15110f'
-const CREAM = '#fff7e6'
 const EXTRUDE = '#f97316'
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace'

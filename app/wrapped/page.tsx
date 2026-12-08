@@ -11,13 +11,15 @@ import { readWrapped, wrappedKeys, writeWrapped } from '@/lib/wrapped-storage'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { WrappedStory } from '@/components/wrapped/story'
+import { THEMES, WrappedStory } from '@/components/wrapped/story'
 import { SharePanel } from '@/components/wrapped/share-panel'
 import { Art } from '@/components/wrapped/art'
 import { sound } from '@/components/wrapped/sound'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
+
+const HERO = THEMES.dark
 
 interface Playback {
   startAt: 'intro' | 'recap'
@@ -82,14 +84,14 @@ export default function WrappedPage() {
           <section
             className="relative max-w-5xl overflow-hidden rounded-3xl p-8 sm:p-12"
             style={{
-              background: '#1c1917', color: '#fff7e6',
-              '--wr-fg': '#fff7e6', '--wr-accent': '#fbbf24', '--wr-shadow': '#f97316', '--wr-cx': '80%',
+              background: HERO.bg, color: HERO.fg,
+              '--wr-fg': HERO.fg, '--wr-accent': HERO.accent, '--wr-shadow': HERO.shadow, '--wr-cx': '80%',
             } as React.CSSProperties}
           >
             <div className="wr-pattern wr-p-burst" />
             <Art
               name="terminal"
-              colors={{ ink: '#fff7e6', a: '#f97316', b: '#fbbf24', c: '#7c3aed' }}
+              colors={HERO.art}
               className="pointer-events-none absolute right-[8%] top-1/2 hidden h-[58%] w-auto -translate-y-1/2 rotate-6 lg:block"
             />
 

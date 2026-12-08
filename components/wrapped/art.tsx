@@ -4,6 +4,9 @@ import type { ArchetypeId, MasteryAxis } from '@/lib/wrapped'
 // in as plain values (never CSS variables) so the same drawings survive the
 // share card's SVG-to-PNG export.
 
+export const INK = '#15110f'
+export const CREAM = '#fff7e6'
+
 export interface ArtColors {
   ink: string
   /** main fill */

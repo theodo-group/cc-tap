@@ -1,14 +1,16 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Pause, Play, Volume2, VolumeX, X } from 'lucide-react'
 import './wrapped.css'
 import type { WrappedData } from '@/lib/wrapped'
-import { RANKS, compact, hourLabel, money, rankTitle, wrappedCopy, type RankId } from '@/lib/wrapped'
-import { createStoryClock } from '@/lib/story-clock'
-import { sound, type Sfx } from '@/components/wrapped/sound'
-import { ARCHETYPE_ART, Art, RANK_COLORS, Radar, type ArtColors, type ArtName } from '@/components/wrapped/art'
+import { ARCHETYPE_NAMES, compact, hourLabel, money, pct, wrappedCopy } from '@/lib/wrapped'
+import { rankSlideMs } from '@/lib/rank-reveal'
+import { sound } from '@/components/wrapped/sound'
+import { RankSlide } from '@/components/wrapped/rank-slide'
+import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
+import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, type ArtColors, type ArtName } from '@/components/wrapped/art'
 
 // The year, one screen at a time. Each slide opens on a teaser line, then
 // reveals its number, then lands a punchline; the player auto-advances like a
@@ -16,9 +18,6 @@ import { ARCHETYPE_ART, Art, RANK_COLORS, Radar, type ArtColors, type ArtName } 
 // on the share card.
 
 // ─── Themes ─────────────────────────────────────────────────────────────────
-
-const INK = '#15110f'
-const CREAM = '#fff7e6'
 
 interface Theme {
   bg: string
@@ -28,7 +27,7 @@ interface Theme {
   art: ArtColors
 }
 
-const THEMES = {
+export const THEMES = {
   dark:   { bg: '#1c1917', fg: CREAM, accent: '#fbbf24', shadow: '#f97316', art: { ink: CREAM, a: '#f97316', b: '#fbbf24', c: '#7c3aed' } },
   orange: { bg: '#f97316', fg: INK,   accent: INK,       shadow: '#c4b5fd', art: { ink: INK, a: CREAM, b: '#c4b5fd', c: '#fde68a' } },
   violet: { bg: '#6d28d9', fg: CREAM, accent: '#bef264', shadow: '#f472b6', art: { ink: INK, a: CREAM, b: '#bef264', c: '#f472b6' } },
@@ -41,65 +40,6 @@ const THEMES = {
 type ThemeName = keyof typeof THEMES
 type Transition = 'wipe' | 'split' | 'circle' | 'iris' | 'diag' | 'rise' | 'drop' | 'zoom'
 type Pattern = 'rings' | 'grid' | 'dots' | 'stripes' | 'burst'
-
-// ─── Building blocks ────────────────────────────────────────────────────────
-
-/** When the slide's content starts, after its transition and teaser line. */
-const AFTER_TEASER = 2250
-
-const delay = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-// ─── Story time ─────────────────────────────────────────────────────────────
-
-/** The clock every slide runs on: it stands still while the story is paused,
- *  so a reveal paused half-way picks up where it stopped. One story plays at
- *  a time, hence one clock. */
-const storyClock = createStoryClock()
-const { later, every } = storyClock
-
-function CountUp({ to, format, startAt, duration = 1300 }: {
-  to: number; format: (n: number) => string; startAt: number; duration?: number
-}) {
-  const [value, setValue] = useState(() => (prefersReducedMotion() ? to : 0))
-  useEffect(() => {
-    if (prefersReducedMotion()) return
-    let raf = 0
-    const t0 = storyClock.now() + startAt
-    const tick = () => {
-      const p = Math.min(1, Math.max(0, (storyClock.now() - t0) / duration))
-      // easeOutExpo: races up, then settles on the final figure
-      setValue(to * (p === 1 ? 1 : 1 - Math.pow(2, -10 * p)))
-      if (p < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [to, startAt, duration])
-  return <>{format(value)}</>
-}
-
-function Teaser({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="wr-teaser" aria-hidden>
-      <p className="wr-teaser-text">{children}</p>
-    </div>
-  )
-}
-
-/** Play a sound `at` milliseconds after the component mounts. */
-function useCue(name: Sfx, at: number, n = 0) {
-  useEffect(() => {
-    return later(() => sound.play(name, n), at)
-  }, [name, at, n])
-}
-
-function Punch({ at, children }: { at: number; children: React.ReactNode }) {
-  useCue('punch', at)
-  return <div className="wr-punch wr-in" style={delay(at)}><span>{children}</span></div>
-}
 
 function StatSlide({
   teaser, kicker, value, format, text, label, detail, punch,
@@ -136,31 +76,6 @@ function StatSlide({
 
 function shortDate(day: string): string {
   return new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-const pct = (x: number) => `${Math.round(x * 100)}%`
-
-const CONFETTI_COLORS = ['#bef264', '#f472b6', '#fbbf24', '#38bdf8', '#fff7e6', '#f97316']
-
-/** A one-shot burst. Positions come from the index, so renders stay pure. */
-function Confetti({ count = 40, at = 0 }: { count?: number; at?: number }) {
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {Array.from({ length: count }, (_, i) => (
-        <span
-          key={i}
-          className="wr-confetti"
-          style={{
-            left: `${(i * 37) % 100}%`,
-            background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-            '--d': `${at + ((i * 53) % 700)}ms`,
-            '--x': `${((i * 29) % 30) - 15}vmin`,
-            '--r': `${360 + ((i * 97) % 540)}deg`,
-          } as React.CSSProperties}
-        />
-      ))}
-    </div>
-  )
 }
 
 function Bars({ rows, startAt }: { rows: Array<{ name: string; share: number; value: string }>; startAt: number }) {
@@ -385,34 +300,9 @@ function ModelsSlide({ data, punch }: { data: WrappedData; punch: string }) {
   )
 }
 
-const RANK_MONTAGE_AT = AFTER_TEASER
-const RANK_CUT = 620
-const RANK_DARK_AT = RANK_MONTAGE_AT + 4 * RANK_CUT
-const RANK_GATE_AT = RANK_DARK_AT + 1900
-const RANK_HOLD_MS = 1500
-const RANK_STALL_MS = 1900
-
-/** How many letters the climb shows before the real one lands: every rank below it. */
-const rankClimbSteps = (rank: RankId) => Math.max(1, RANKS.indexOf(rank))
-/** Each step up takes a little longer than the one before. */
-const rankClimbGap = (i: number) => Math.min(1100, 360 * 1.25 ** i)
-/** SS and SSS share the room one letter gets. */
-const rankGlyphStyle = (rank: RankId) => ({ '--k': [1, 1, 0.64, 0.47][rank.length] ?? 1 } as React.CSSProperties)
-function rankClimbMs(rank: RankId): number {
-  let total = RANK_STALL_MS
-  for (let i = 0; i < rankClimbSteps(rank); i++) total += rankClimbGap(i)
-  return total
-}
-
-/** Lets a slide hold auto-advance while it waits for the viewer. The story clock keeps running. */
-const HoldContext = createContext<(held: boolean) => void>(() => {})
-
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
-const ROULETTE = [
-  'The Night Owl', 'The Builder', 'The Orchestrator', 'The Explorer', 'The Marathoner',
-  'The Juggler', 'The Early Bird', 'The Shell Whisperer', 'The Loyalist', 'The Weekend Warrior',
-]
+const ROULETTE = Object.values(ARCHETYPE_NAMES)
 
 function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors }) {
   const a = data.archetype
@@ -460,285 +350,6 @@ function ArchetypeSlide({ data, colors }: { data: WrappedData; colors: ArtColors
           </>
         )}
       </div>
-    </>
-  )
-}
-
-/** The finale. Letterbox bars close in and the year's numbers flash by in
- *  hard cuts; the screen goes dark and the story stops: the viewer has to
- *  hold a button down to open it. Then the letter climbs from the bottom rank,
- *  slower at every step, stalls one short of the answer and lands.
- *  Only the ranks below the viewer's own are ever shown: nobody learns here
- *  how high the scale goes. */
-function RankSlide({ data }: { data: WrappedData }) {
-  const m = data.mastery
-  const hold = useContext(HoldContext)
-  const cuts = useMemo(() => [
-    { value: data.sessions.toLocaleString('en-US'), label: 'sessions' },
-    { value: data.active_hours.toLocaleString('en-US'), label: 'hours' },
-    { value: compact(data.total_tokens), label: 'tokens' },
-    data.agents.count > 0
-      ? { value: data.agents.count.toLocaleString('en-US'), label: 'sub-agents' }
-      : { value: String(data.longest_streak_days), label: 'days in a row' },
-  ], [data])
-  const [phase, setPhase] = useState<'wait' | 'montage' | 'dark' | 'gate' | 'climb' | 'impact'>(() => (prefersReducedMotion() ? 'impact' : 'wait'))
-  const [cut, setCut] = useState(0)
-  const [charge, setCharge] = useState(0)
-  const [holding, setHolding] = useState(false)
-  const [step, setStep] = useState(0)
-  const [stalled, setStalled] = useState(false)
-  const holdingRef = useRef(false)
-  const shown = rankClimbSteps(m.rank)
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return
-    const timers = [
-      later(() => setPhase('montage'), RANK_MONTAGE_AT),
-      ...[1, 2, 3].map(i => later(() => setCut(i), RANK_MONTAGE_AT + i * RANK_CUT)),
-      later(() => setPhase('dark'), RANK_DARK_AT),
-      later(() => setPhase('gate'), RANK_GATE_AT),
-    ]
-    return () => timers.forEach(cancel => cancel())
-  }, [])
-
-  // Auto-advance waits for as long as the gate is closed.
-  useEffect(() => {
-    hold(phase === 'gate')
-    return () => hold(false)
-  }, [phase, hold])
-
-  // Holding charges the ring; letting go drains it three times faster.
-  useEffect(() => {
-    if (phase !== 'gate') return
-    let raf = 0
-    let prev = storyClock.now()
-    let value = 0
-    const tick = () => {
-      const now = storyClock.now()
-      const dt = now - prev
-      prev = now
-      value = Math.max(0, Math.min(1, value + (holdingRef.current ? dt / RANK_HOLD_MS : -dt / (RANK_HOLD_MS / 3))))
-      setCharge(value)
-      sound.riser(value)
-      if (value >= 1) { setPhase('climb'); return }
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(raf); sound.riser(0) }
-  }, [phase])
-
-  // The score: the music makes room for the cuts, drops out for the dark and
-  // the hold, and comes back once the letter has landed.
-  useEffect(() => {
-    if (phase === 'montage') { sound.duck(0.3); sound.play('cut', cut) }
-  }, [phase, cut])
-  useEffect(() => {
-    if (phase === 'dark') {
-      sound.duck(0, 0.6)
-      sound.play('heartbeat')
-      return later(() => sound.play('heartbeat', 1), 850)
-    }
-    if (phase === 'impact') {
-      sound.engine(null)
-      sound.play('boom')
-      sound.play('chord')
-      // The theme comes back resolved, in the major.
-      sound.scene('anthem')
-      return later(() => sound.duck(1, 2.5), 1800)
-    }
-  }, [phase])
-  useEffect(() => {
-    if (phase !== 'climb') return
-    if (stalled) {
-      // The engine cuts out: the quiet is the suspense.
-      sound.engine(null)
-      sound.play('fizzle')
-    } else {
-      sound.engine((step + 1) / RANKS.length)
-      sound.play('step', step)
-    }
-  }, [phase, step, stalled])
-  useEffect(() => () => { sound.engine(null); sound.riser(0) }, [])
-
-  useEffect(() => {
-    if (phase !== 'climb') return
-    const timers: Array<() => void> = []
-    let at = 0
-    for (let i = 1; i < shown; i++) {
-      at += rankClimbGap(i - 1)
-      timers.push(later(() => setStep(i), at))
-    }
-    at += rankClimbGap(shown - 1)
-    timers.push(later(() => setStalled(true), at))
-    timers.push(later(() => setPhase('impact'), at + RANK_STALL_MS))
-    return () => timers.forEach(cancel => cancel())
-  }, [phase, shown])
-
-  function press(down: boolean) {
-    holdingRef.current = down
-    setHolding(down)
-  }
-
-  const cinematic = phase !== 'wait'
-  const hit = phase === 'impact'
-  const climbing = RANKS[step]
-  // Until the letter lands, nothing on screen wears the final rank's colour.
-  const neutral = { '--wr-accent': 'var(--wr-fg)' } as React.CSSProperties
-  return (
-    <>
-      <Teaser>One last thing.</Teaser>
-      {cinematic && <div className={`wr-rank-dim ${hit ? 'wr-rank-dim-out' : ''}`} />}
-
-      {phase === 'montage' && (
-        <div className="wr-rank-center" style={neutral}>
-          <div key={cut} className="wr-rank-cut">
-            <div className="wr-rank-cut-value">{cuts[cut].value}</div>
-            <div className="wr-rank-cut-label">{cuts[cut].label}</div>
-          </div>
-        </div>
-      )}
-
-      {phase === 'dark' && (
-        <div className="wr-rank-center" style={neutral}>
-          <div className="wr-rank-beat" />
-          <div className="wr-rank-whisper">It all adds up to</div>
-        </div>
-      )}
-
-      {phase === 'gate' && (
-        <div className="wr-rank-center" style={{ ...neutral, '--c': charge, gap: '6vmin' } as React.CSSProperties}>
-          <div className="wr-rank-gate-glow" />
-          <div className="wr-in"><span className="wr-kicker">your claude code mastery rank</span></div>
-          <button
-            type="button"
-            autoFocus
-            className={`wr-rank-hold wr-in ${holding ? 'wr-rank-holding' : ''}`}
-            style={delay(250)}
-            aria-label="Hold to reveal your rank"
-            onClick={e => e.stopPropagation()}
-            onContextMenu={e => e.preventDefault()}
-            onPointerDown={e => {
-              // Capture keeps the hold alive if the finger drifts off the button.
-              try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* not capturable: the hold still works */ }
-              press(true)
-            }}
-            onPointerUp={() => press(false)}
-            onPointerCancel={() => press(false)}
-            onKeyDown={e => {
-              if (e.key !== ' ' && e.key !== 'Enter') return
-              e.preventDefault()
-              e.stopPropagation()
-              if (!e.repeat) press(true)
-            }}
-            onKeyUp={e => { if (e.key === ' ' || e.key === 'Enter') press(false) }}
-            onBlur={() => press(false)}
-          >
-            <svg viewBox="0 0 100 100" aria-hidden>
-              <circle cx="50" cy="50" r="46" className="wr-rank-hold-track" />
-              <circle cx="50" cy="50" r="46" pathLength={100} className="wr-rank-hold-fill" style={{ strokeDashoffset: 100 * (1 - charge), opacity: charge > 0 ? 1 : 0 }} />
-            </svg>
-            <span className="wr-rank-hold-mark">?</span>
-          </button>
-          <div className="wr-rank-hold-hint wr-in" style={delay(600)}>
-            {holding ? 'keep holding' : charge > 0 ? 'do not let go' : 'press and hold to reveal'}
-          </div>
-        </div>
-      )}
-
-      {(phase === 'climb' || hit) && (
-        <div
-          className={`wr-rank-cam ${hit ? 'wr-rank-cam-hit' : ''}`}
-          style={hit ? undefined : ({ '--wr-accent': RANK_COLORS[climbing] } as React.CSSProperties)}
-        >
-          {hit && (
-            <>
-              <div className="wr-rank-rays" />
-              <div className="wr-rank-flare" />
-              {[0, 160, 340].map(d => <div key={d} className="wr-rank-ring" style={delay(d)} />)}
-              <div className="wr-rank-sparks" aria-hidden>
-                {Array.from({ length: 30 }, (_, i) => (
-                  <span key={i} style={{ '--a': `${i * 12 + ((i * 7) % 9)}deg`, '--far': `${34 + ((i * 13) % 30)}vmin`, '--d': `${(i * 17) % 120}ms` } as React.CSSProperties} />
-                ))}
-              </div>
-            </>
-          )}
-          {!hit && (
-            <>
-              {/* Going up: the sky slides down past the letter, from dawn at
-                  the horizon to open space, and the air streaks by faster at
-                  every rank. At the stall the engine cuts and everything hangs. */}
-              <div className="wr-rank-sky" style={{ '--alt': Math.min(1, (step + 0.5) / 7) } as React.CSSProperties}>
-                <div className="wr-rank-sky-grad" />
-              </div>
-              <div
-                className={`wr-rank-streaks ${stalled ? 'wr-rank-streaks-off' : ''}`}
-                style={{ '--v': Math.min(1, 0.4 + step * 0.1), '--s': 1 + step * 0.22 } as React.CSSProperties}
-                aria-hidden
-              >
-                {Array.from({ length: 28 }, (_, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      '--x': `${(i * 37 + 11) % 100}%`, '--h': `${10 + ((i * 13) % 22)}vmin`, '--o': 0.25 + ((i * 7) % 6) / 10,
-                      '--t': `${700 + ((i * 53) % 600)}ms`, '--dl': `${-((i * 211) % 1300)}ms`,
-                    } as React.CSSProperties}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-          {!hit && <div key={`tick-${step}`} className="wr-rank-tick" />}
-          {!hit && stalled && <div className="wr-rank-beat" />}
-          <div className="wr-rank-center">
-            {/* The words around the letter hold their space during the climb,
-                so nothing jumps on impact; re-keyed so they animate in then. */}
-            <div key={`head-${hit}`} className="wr-in" style={{ ...delay(1100), visibility: hit ? 'visible' : 'hidden' }}>
-              <span className="wr-kicker">claude code mastery rank</span>
-            </div>
-            <div className="wr-rank-glyph">
-              {hit
-                ? <div className="wr-rank-letter" style={rankGlyphStyle(m.rank)}>{m.rank}</div>
-                : (
-                  <>
-                    <div className={`wr-rank-plume ${stalled ? 'wr-rank-plume-out' : ''}`} />
-                    <div className={`wr-rank-rocket ${stalled ? 'wr-rank-stall' : ''}`}>
-                      <div key={step} className="wr-rank-step" style={rankGlyphStyle(climbing)}>{climbing}</div>
-                    </div>
-                    <div key={`title-${step}`} className="wr-rank-step-title">{stalled ? 'or is it' : rankTitle(climbing)}</div>
-                  </>
-                )}
-            </div>
-            <div key={`foot-${hit}`} className="flex flex-col items-center gap-[2vmin]" style={{ visibility: hit ? 'visible' : 'hidden' }}>
-              <div className="wr-rank-title" aria-label={m.title}>
-                {Array.from(m.title).map((ch, i) => (
-                  <span key={i} className="wr-in" style={{ ...delay(900 + i * 70), display: 'inline-block', whiteSpace: 'pre' }} aria-hidden>{ch}</span>
-                ))}
-              </div>
-              <div className="wr-detail wr-in font-mono" style={delay(1900)}>
-                score <CountUp to={m.score} format={n => String(Math.round(n))} startAt={1900} duration={900} />
-              </div>
-              <Punch at={3900}>{m.line}</Punch>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {hit && (
-        <>
-          <div className="wr-rank-flash" />
-          <Confetti count={80} at={200} />
-          <div className="wr-art wr-art-wide" style={delay(3700)}>
-            <Radar axes={m.axes} ink="var(--wr-fg)" fill="var(--wr-accent)" line="var(--wr-accent)" labelSize={16} />
-          </div>
-        </>
-      )}
-
-      {cinematic && (
-        <>
-          <div className={`wr-rank-bar wr-rank-bar-top ${hit ? 'wr-rank-bar-out' : ''}`} />
-          <div className={`wr-rank-bar wr-rank-bar-bottom ${hit ? 'wr-rank-bar-out' : ''}`} />
-        </>
-      )}
     </>
   )
 }
@@ -872,7 +483,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
     {
       id: 'rank', theme: 'dark', transition: 'zoom', pattern: 'grid', side: 'right', accent: RANK_COLORS[data.mastery.rank],
       // Auto-advance is held while the gate is closed, so its wait is not counted.
-      duration: RANK_GATE_AT + rankClimbMs(data.mastery.rank) + 8000,
+      duration: rankSlideMs(data.mastery.rank, AFTER_TEASER),
       node: <RankSlide data={data} />,
     },
     { id: 'recap', theme: 'dark', transition: 'rise', duration: null, node: recap },
