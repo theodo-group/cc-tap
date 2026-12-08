@@ -1,5 +1,5 @@
 import type { SessionMeta } from '@/types/claude'
-import { sessionCost } from '@/lib/pricing'
+import { isSyntheticModel, sessionCost } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
 import { toolDisplayName } from '@/lib/tool-categories'
@@ -329,7 +329,7 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
     for (const [tool, calls] of Object.entries(s.tool_counts)) bump(tools, tool, calls)
     for (const [skill, calls] of Object.entries(s.skill_counts ?? {})) bump(skills, skillName(skill), calls)
     for (const [model, usage] of Object.entries(s.model_usage ?? {})) {
-      if (model === '<synthetic>') continue
+      if (isSyntheticModel(model)) continue
       bump(modelCost, model, sessionCost({ ...(s as SessionMeta), model_usage: { [model]: usage }, reported_cost: null }))
     }
     for (const h of s.message_hours) hours[h] = (hours[h] ?? 0) + 1

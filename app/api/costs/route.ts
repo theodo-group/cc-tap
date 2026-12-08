@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getSessions } from '@/lib/claude-reader'
-import { FALLBACK_MODEL, estimateTotalCostFromModel, cacheEfficiency, hasKnownPricing, pricedAs, usageCost } from '@/lib/pricing'
+import { FALLBACK_MODEL, estimateTotalCostFromModel, cacheEfficiency, hasKnownPricing, isSyntheticModel, pricedAs, usageCost } from '@/lib/pricing'
 import { projectDisplayName } from '@/lib/decode'
 import type { CostAnalytics, ModelCostBreakdown, DailyCost, ProjectCost, ModelUsage, SessionMeta } from '@/types/claude'
 
@@ -83,7 +83,7 @@ export async function GET(req: Request) {
         (usage.outputTokens ?? 0) +
         (usage.cacheReadInputTokens ?? 0) +
         (usage.cacheCreationInputTokens ?? 0)
-      if (model === '<synthetic>' || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
+      if (isSyntheticModel(model) || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
       const existing = modelUsage[model] ?? emptyUsage()
       addUsage(existing, usage)
       modelUsage[model] = existing
@@ -121,7 +121,7 @@ export async function GET(req: Request) {
         (usage.outputTokens ?? 0) +
         (usage.cacheReadInputTokens ?? 0) +
         (usage.cacheCreationInputTokens ?? 0)
-      if (model === '<synthetic>' || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
+      if (isSyntheticModel(model) || (tokenTotal === 0 && !(usage.costUSD > 0))) continue
       const existing = day[model] ?? emptyUsage()
       addUsage(existing, usage)
       day[model] = existing
@@ -150,7 +150,7 @@ export async function GET(req: Request) {
     let input = 0
     let output = 0
     for (const [model, usage] of Object.entries(sessionModelUsage(s))) {
-      if (model === '<synthetic>') continue
+      if (isSyntheticModel(model)) continue
       cost += usageCost(model, usage)
       input += usage.inputTokens ?? 0
       output += usage.outputTokens ?? 0

@@ -1,5 +1,6 @@
 import type { CompactionEvent, ReplayTurn } from '@/types/claude'
 import { contextLimit, type ContextLimits } from '@/lib/context-limits'
+import { isSyntheticModel } from '@/lib/pricing'
 
 export interface ContextPoint {
   turn: number
@@ -32,7 +33,7 @@ export function buildContextSeries(turns: readonly ReplayTurn[], limits: Context
   turns.forEach(t => {
     if (t.type !== 'assistant') return
     ordinal++
-    if (!t.usage || t.model === '<synthetic>') return
+    if (!t.usage || isSyntheticModel(t.model)) return
     // All three are disjoint parts of one prompt. Leaving cache_creation out
     // makes a cold cache — after a /login, a resume, a model switch — look like
     // the context collapsed, when the same tokens were only written instead of

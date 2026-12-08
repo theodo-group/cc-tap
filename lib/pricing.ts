@@ -146,9 +146,15 @@ export function hasKnownPricing(model: string): boolean {
   })
 }
 
+const SYNTHETIC_MODEL = '<synthetic>'
+
+export function isSyntheticModel(model: string | undefined): boolean {
+  return model === SYNTHETIC_MODEL
+}
+
 export function unpricedModels(usage: Record<string, ModelUsage> | undefined): UnpricedModel[] {
   return Object.keys(usage ?? {})
-    .filter(model => model !== '<synthetic>' && !hasKnownPricing(model))
+    .filter(model => !isSyntheticModel(model) && !hasKnownPricing(model))
     .map(model => ({ model, priced_as: pricedAs(model) }))
 }
 

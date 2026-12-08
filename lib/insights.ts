@@ -1,5 +1,5 @@
 import type { SessionMeta, ModelUsage } from '@/types/claude'
-import { getPricing, estimateTotalCostFromModel, cacheEfficiency, sessionCost } from '@/lib/pricing'
+import { getPricing, estimateTotalCostFromModel, cacheEfficiency, isSyntheticModel, sessionCost } from '@/lib/pricing'
 
 export type InsightSeverity = 'high' | 'medium' | 'info'
 
@@ -34,7 +34,7 @@ type SessionLike = SessionMeta & { has_compaction?: boolean }
 function mergeUsage(target: Record<string, ModelUsage>, source?: Record<string, ModelUsage>) {
   if (!source) return
   for (const [model, u] of Object.entries(source)) {
-    if (model === '<synthetic>') continue
+    if (isSyntheticModel(model)) continue
     const t = target[model] ?? {
       inputTokens: 0,
       outputTokens: 0,
@@ -97,7 +97,7 @@ function detectPremiumModelOnLightSessions(sessions: SessionLike[], monthlyFacto
     let premiumCost = 0
     let economyCost = 0
     for (const [model, usage] of Object.entries(s.model_usage)) {
-      if (model === '<synthetic>') continue
+      if (isSyntheticModel(model)) continue
       if (inputPricePerMTok(model) < PREMIUM_INPUT_THRESHOLD) continue
       premiumCost += estimateTotalCostFromModel(model, usage)
       economyCost += estimateTotalCostFromModel(ECONOMY_MODEL, usage)
