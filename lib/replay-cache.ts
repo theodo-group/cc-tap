@@ -1,6 +1,7 @@
 import { stat } from 'fs/promises'
 import { gzipSync } from 'zlib'
 import { parseSessionReplay } from '@/lib/replay-parser'
+import { processCache } from '@/lib/process-cache'
 import pkg from '../package.json'
 
 const MAX_SESSIONS = 3
@@ -11,7 +12,7 @@ export interface CachedReplay {
   gzip?: Buffer
 }
 
-const cache = new Map<string, CachedReplay>()
+const cache = processCache<string, CachedReplay>('replay-cache')
 
 export async function replayEtag(jsonlPath: string): Promise<string> {
   const { size, mtimeMs } = await stat(jsonlPath)

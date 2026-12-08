@@ -3,6 +3,7 @@ import { createReadStream } from 'fs'
 import { createInterface } from 'readline'
 import path from 'path'
 import os from 'os'
+import { processCache } from '@/lib/process-cache'
 import type {
   TurnUsage,
   StatsCache,
@@ -57,8 +58,9 @@ interface CacheEntry {
   promise: Promise<SessionRecord | null>
 }
 
-const sessionCache = new Map<string, CacheEntry>()
-const projectCwdCache = new Map<string, string>()
+// Process-wide, so a dev recompile reuses the parsed history instead of adding a copy of it
+const sessionCache = processCache<string, CacheEntry>('claude-reader:sessions')
+const projectCwdCache = processCache<string, string>('claude-reader:project-cwd')
 
 export async function resolveProjectPath(slug: string): Promise<string> {
   const cached = projectCwdCache.get(slug)
@@ -303,7 +305,7 @@ function dominantModel(modelUsage: Record<string, ModelUsage>): string | undefin
 
 const QUIET_SESSION_MS = 5 * 60 * 1000
 
-const foldedCache = new Map<string, { mtimeMs: number; promise: Promise<SessionRecord> }>()
+const foldedCache = processCache<string, { mtimeMs: number; promise: Promise<SessionRecord> }>('claude-reader:folded')
 
 async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise<SessionRecord> {
   const { session } = record
@@ -877,7 +879,7 @@ export interface UsageTurn {
   cacheWriteTokens: number
 }
 
-const fileTurnsCache = new Map<string, { mtimeMs: number; turns: UsageTurn[] }>()
+const fileTurnsCache = processCache<string, { mtimeMs: number; turns: UsageTurn[] }>('claude-reader:file-turns')
 
 function extractTurns(filePath: string, sinceMs: number): Promise<UsageTurn[]> {
   const turns: UsageTurn[] = []
