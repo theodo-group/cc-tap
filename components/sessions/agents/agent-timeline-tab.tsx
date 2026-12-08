@@ -148,7 +148,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     const blocked = wfAgents.filter(isBlocked).length
     const failed = visibleAgents.filter(a => (a.outcome === 'failed' || a.outcome === 'killed') && !isBlocked(a)).length
     const running = visibleAgents.filter(a => a.outcome === 'running').length + visibleRuns.filter(w => w.status === 'running').length
-    return { top: top.length, sub: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, blocked, running }
+    return { top: top.length, nested: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, blocked, running }
   }, [visibleAgents, runs, win])
   const empty = timeline.agents.length === 0 && runs.length === 0
 
@@ -165,10 +165,10 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           )}
           {!empty && (
             <span className="font-medium">
-              {[stats.top > 0 && `${stats.top} agent${stats.top === 1 ? '' : 's'}`, stats.runs > 0 && `${stats.runs} workflow run${stats.runs === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || '0 agents'}
+              {[stats.top > 0 && `${stats.top} sub-agent${stats.top === 1 ? '' : 's'}`, stats.runs > 0 && `${stats.runs} workflow run${stats.runs === 1 ? '' : 's'}`].filter(Boolean).join(' · ') || '0 sub-agents'}
             </span>
           )}
-          {stats.sub > 0 && <span className="text-muted-foreground"> · {stats.sub} sub-agents</span>}
+          {stats.nested > 0 && <span className="text-muted-foreground"> · {stats.nested} nested</span>}
           {stats.wfAgents > 0 && <span className="text-muted-foreground"> · {stats.wfAgents} workflow agents</span>}
           {stats.failed > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.failed} failed</span>}
           {stats.blocked > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.blocked} blocked</span>}

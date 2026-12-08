@@ -189,7 +189,7 @@ export function SessionSidebar({ replay, meta }: Props) {
           </div>
           {sidechainTurns > 0 && (
             <div className="flex items-center gap-2">
-              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Subagent</span>
+              <span className="w-16 shrink-0 text-xs text-muted-foreground/50">Sub-agent</span>
               <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">{sidechainTurns} turns</span>
             </div>
           )}

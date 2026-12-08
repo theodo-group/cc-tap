@@ -51,7 +51,7 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
               <Row label="End">{formatDayClock(end)}</Row>
               <Row label="Duration">{formatDurationMs(end - start)}</Row>
               <Row label="Human prompts">{timeline.orchestrator.prompts.length}</Row>
-              <Row label="Agents launched">{topLevel}{timeline.agents.length > topLevel ? ` (+${timeline.agents.length - topLevel} sub-agents)` : ''}</Row>
+              <Row label="Agents launched">{topLevel}{timeline.agents.length > topLevel ? ` (+${timeline.agents.length - topLevel} nested)` : ''}</Row>
             </div>
 
             {onJumpToTime && (

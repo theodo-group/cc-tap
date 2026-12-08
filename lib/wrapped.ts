@@ -195,7 +195,7 @@ function pickArchetype(s: Stats): Archetype {
       id: 'orchestrator',
       value: s.sessions > 0 ? s.agents.count / s.sessions : 0, bar: 1.5,
       tagline: 'Why do it yourself when a fleet can?',
-      proof: `${s.agents.count.toLocaleString('en-US')} sub-agents dispatched`,
+      proof: `${s.agents.count.toLocaleString('en-US')} agents dispatched`,
     },
     {
       id: 'weekend-warrior', value: s.weekend_share, bar: 0.35,

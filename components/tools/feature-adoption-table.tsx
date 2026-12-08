@@ -4,7 +4,7 @@ interface Props {
 }
 
 const FEATURE_LABELS: Record<string, { label: string; icon: string }> = {
-  task_agents:      { label: 'Task Agents',        icon: '🤖' },
+  sub_agents:       { label: 'Sub-agents',         icon: '🤖' },
   mcp:              { label: 'MCP Servers',         icon: '🔌' },
   web_search:       { label: 'Web Search',          icon: '🔍' },
   web_fetch:        { label: 'Web Fetch',           icon: '🌐' },

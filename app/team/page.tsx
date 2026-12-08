@@ -26,7 +26,7 @@ const IDLE_AFTER_DAYS = 14
 
 const FEATURES: Array<{ key: keyof TeamFeatureAdoption; label: string; hint: string }> = [
   { key: 'plan_mode', label: 'Plan mode', hint: 'Sessions that entered plan mode before editing' },
-  { key: 'agents',    label: 'Agents',    hint: 'Sessions that delegated work to subagents or tasks' },
+  { key: 'agents',    label: 'Agents',    hint: 'Sessions that delegated work to sub-agents or tasks' },
   { key: 'skills',    label: 'Skills',    hint: 'Sessions that invoked a skill' },
   { key: 'mcp',       label: 'MCP',       hint: 'Sessions using MCP servers' },
   { key: 'web',       label: 'Web',       hint: 'Sessions using web search or fetch' },

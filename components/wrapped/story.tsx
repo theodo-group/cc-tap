@@ -435,7 +435,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           teaser="You did not do this alone."
           kicker="delegation"
           value={data.agents.count}
-          label="sub-agents dispatched"
+          label="agents dispatched"
           detail={[
             `Across ${data.agents.sessions.toLocaleString('en-US')} sessions`,
             data.mcp_sessions > 0 ? `MCP tools in ${data.mcp_sessions.toLocaleString('en-US')}` : null,
