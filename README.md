@@ -126,7 +126,7 @@ for storage and retention defaults.
 
 - **Insights**: cache-efficiency and model-choice suggestions, budget pacing, and spend-spike detection.
 - Usage headroom for the 5-hour and 7-day windows.
-- **Wrapped**: a yearly aggregate stats card with PNG download.
+- **Wrapped**: your Claude Code year as a story with sound that reveals one number at a time, names your archetype, makes you hold a button to reveal your mastery rank, and ends on a share card (PNG download, copy image, post). Open it directly with `npx cc-tap wrapped`.
 
 ### Tools & Features
 ![Tools & features](./public/tools.png)

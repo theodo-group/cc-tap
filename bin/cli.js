@@ -82,8 +82,16 @@ function printHelp() {
   ${B}Usage${R}
     cc-tap [options]
     cc-tap --demo [options]
+    cc-tap wrapped [options]
     cc-tap push --to <hub-url> --name <your-name> [options]
     cc-tap digest [--days <n>] [--team]
+
+  ${B}Commands${R}
+    wrapped         Open straight on your year in review: a story of your
+                    Claude Code year that ends on a card you can share.
+    push            Send this machine's stats to a team hub.
+    digest          Print a summary of recent usage and spend in the terminal;
+                    add --team for the whole team.
 
   ${B}Options${R}
     --demo          Launch with a fictional sample dataset instead of your
@@ -332,7 +340,7 @@ async function main() {
   const port     = await findFreePort(Number(args.port ?? process.env.PORT) || 3000, hostname)
   const url      = `http://${hostname === '0.0.0.0' ? 'localhost' : hostname}:${port}${readBasePath(STANDALONE)}`
   // --open /sessions/<id>: land on that page rather than the overview.
-  const landing  = openPath(args.open)
+  const landing  = openPath(args.open) || (args._[0] === 'wrapped' ? '/wrapped' : '')
   if (args.open && !landing) console.log(`  ${O}!${R}  Ignoring --open ${String(args.open)}: not a plain app path (e.g. /sessions/<id>).`)
 
   console.log(`  ${DIM}Starting server on${R} ${O2}${B}${url}${R}`)
