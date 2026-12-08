@@ -21,7 +21,7 @@ import { WORKFLOW_STATE_LABEL, groupByRun, isWorkflowFailure, phaseSpans, sortWo
 export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
   completed: '#5fb89a',
   failed:    '#e0824b',
-  killed:    '#e0824b',
+  killed:    'var(--viz-outcome-killed)',
   running:   '#6b8be6',
   unknown:   '#8a93a3',
 }

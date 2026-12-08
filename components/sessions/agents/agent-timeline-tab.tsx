@@ -28,7 +28,8 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
   const items: Array<[string, string]> = [
     ['Orchestrator active', BUSY_COLOR],
     ['Completed', OUTCOME_COLORS.completed],
-    ['Failed / killed', OUTCOME_COLORS.failed],
+    ['Failed', OUTCOME_COLORS.failed],
+    ['Killed', OUTCOME_COLORS.killed],
     ['Running', OUTCOME_COLORS.running],
     ['Unknown', OUTCOME_COLORS.unknown],
   ]
@@ -146,9 +147,10 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     const visibleRuns = runs.filter(w => intersectsWindow(w.start, w.end, win))
     const cost = visibleAgents.reduce((s, a) => s + a.estimated_cost, 0)
     const blocked = wfAgents.filter(isBlocked).length
-    const failed = visibleAgents.filter(a => (a.outcome === 'failed' || a.outcome === 'killed') && !isBlocked(a)).length
+    const failed = visibleAgents.filter(a => a.outcome === 'failed' && !isBlocked(a)).length
+    const killed = visibleAgents.filter(a => a.outcome === 'killed' && !isBlocked(a)).length
     const running = visibleAgents.filter(a => a.outcome === 'running').length + visibleRuns.filter(w => w.status === 'running').length
-    return { top: top.length, sub: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, blocked, running }
+    return { top: top.length, sub: plain.length - top.length, runs: visibleRuns.length, wfAgents: wfAgents.length, cost, failed, killed, blocked, running }
   }, [visibleAgents, runs, win])
   const empty = timeline.agents.length === 0 && runs.length === 0
 
@@ -171,6 +173,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
           {stats.sub > 0 && <span className="text-muted-foreground"> · {stats.sub} sub-agents</span>}
           {stats.wfAgents > 0 && <span className="text-muted-foreground"> · {stats.wfAgents} workflow agents</span>}
           {stats.failed > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.failed} failed</span>}
+          {stats.killed > 0 && <span style={{ color: OUTCOME_COLORS.killed }}> · {stats.killed} killed</span>}
           {stats.blocked > 0 && <span style={{ color: OUTCOME_COLORS.failed }}> · {stats.blocked} blocked</span>}
           {stats.running > 0 && <span style={{ color: OUTCOME_COLORS.running }}> · {stats.running} running</span>}
           <span className="text-muted-foreground"> · agents cost {formatCost(stats.cost)}</span>
