@@ -154,8 +154,8 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
           )}
           {mode === 'diff' && jumps && (
             <span className="text-muted-foreground">
-              {' '}· biggest rise +{formatTokens(jumps.up.delta)} at turn {jumps.up.turn}
-              {jumps.down.delta < 0 && <> · biggest drop −{formatTokens(-jumps.down.delta)} at turn {jumps.down.turn}</>}
+              {' '}· biggest rise +{formatTokens(jumps.up.delta)} at turn {jumps.up.assistantOrdinal}
+              {jumps.down.delta < 0 && <> · biggest drop −{formatTokens(-jumps.down.delta)} at turn {jumps.down.assistantOrdinal}</>}
             </span>
           )}
           {visibleMarks.length > 0 && <span className="text-amber-500"> · {visibleMarks.length} compaction{visibleMarks.length === 1 ? '' : 's'}</span>}

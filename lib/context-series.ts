@@ -3,7 +3,7 @@ import { contextLimit, type ContextLimits } from '@/lib/context-limits'
 import { isSyntheticModel } from '@/lib/pricing'
 
 export interface ContextPoint {
-  turn: number
+  assistantOrdinal: number
   time: number
   uuid: string
   tokens: number
@@ -13,7 +13,7 @@ export interface ContextPoint {
 }
 
 export interface ContextMark {
-  turn: number
+  assistantOrdinal: number
   time: number
   uuid: string
   trigger: 'auto' | 'manual'
@@ -43,7 +43,7 @@ export function buildContextSeries(turns: readonly ReplayTurn[], limits: Context
       + (t.usage.cache_creation_input_tokens ?? 0)
     const limit = contextLimit(t.model, limits)
     points.push({
-      turn: ordinal,
+      assistantOrdinal: ordinal,
       time: new Date(t.timestamp).getTime(),
       uuid: t.uuid,
       tokens,
@@ -54,6 +54,8 @@ export function buildContextSeries(turns: readonly ReplayTurn[], limits: Context
   })
   return points
 }
+
+const HALFWAY_TO_NEXT_TURN = 0.5
 
 export function buildContextMarks(
   compactions: readonly CompactionEvent[],
@@ -66,7 +68,7 @@ export function buildContextMarks(
     if (t.type === 'assistant') ordinal++
   }
   return compactions.map(c => ({
-    turn: (ordinalBefore[c.turn_index] ?? ordinal) + 0.5,
+    assistantOrdinal: (ordinalBefore[c.turn_index] ?? ordinal) + HALFWAY_TO_NEXT_TURN,
     time: new Date(c.timestamp).getTime(),
     uuid: c.uuid,
     trigger: c.trigger,
