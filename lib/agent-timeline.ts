@@ -350,13 +350,13 @@ export async function parseAgentTimeline(
   })
 
   const notifications = [...main.notifications, ...raws.flatMap(r => r.scan.notifications)]
-  const stops = new Set<string>(main.stops)
-  const nudges = new Map<string, string[]>(main.nudges)
+  const stops = new Set<string>(main.stoppedTaskIds)
+  const nudges = new Map<string, string[]>(main.sendMessageTimesByTarget)
   const launchesByToolUse = new Map<string, { info: LaunchInfo; parentId: string | null }>()
   for (const [id, info] of main.launches) launchesByToolUse.set(id, { info, parentId: null })
   for (const r of raws) {
-    for (const s of r.scan.stops) stops.add(s)
-    for (const [to, list] of r.scan.nudges) nudges.set(to, [...(nudges.get(to) ?? []), ...list])
+    for (const s of r.scan.stoppedTaskIds) stops.add(s)
+    for (const [to, list] of r.scan.sendMessageTimesByTarget) nudges.set(to, [...(nudges.get(to) ?? []), ...list])
     for (const [id, info] of r.scan.launches) launchesByToolUse.set(id, { info, parentId: r.id })
   }
 
