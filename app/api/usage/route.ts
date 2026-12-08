@@ -12,10 +12,12 @@ import {
 
 export const dynamic = 'force-dynamic'
 
+const PINNED_WEEK_LOOKBACK_SLACK_MS = 36 * 60 * 60 * 1000
+
 export async function GET() {
   const now = Date.now()
   const [turns, config, account] = await Promise.all([
-    getRecentTurns(now - SEVEN_DAYS_MS - 36 * 60 * 60 * 1000),
+    getRecentTurns(now - SEVEN_DAYS_MS - PINNED_WEEK_LOOKBACK_SLACK_MS),
     readConfig(),
     readAccountInfo(),
   ])

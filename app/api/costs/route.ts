@@ -43,7 +43,7 @@ function addUsage(target: ModelUsage, usage: ModelUsage) {
   target.webSearchRequests += usage.webSearchRequests ?? 0
 }
 
-function sessionModelUsage(session: SessionMeta): Record<string, ModelUsage> {
+function modelUsageWithPricedFallback(session: SessionMeta): Record<string, ModelUsage> {
   if (session.model_usage && Object.keys(session.model_usage).length > 0) {
     return session.model_usage
   }
@@ -68,16 +68,16 @@ export async function GET(req: Request) {
     : sessions
 
   const modelUsage: Record<string, ModelUsage> = {}
-  const estimatedModels = new Set<string>()
+  const tablePricedModels = new Set<string>()
   let sessionsEstimated = 0
   for (const session of filteredSessions) {
     if (!session.reported_cost) {
       sessionsEstimated++
-      for (const model of Object.keys(sessionModelUsage(session))) estimatedModels.add(model)
+      for (const model of Object.keys(modelUsageWithPricedFallback(session))) tablePricedModels.add(model)
     }
   }
   for (const session of filteredSessions) {
-    for (const [model, usage] of Object.entries(sessionModelUsage(session))) {
+    for (const [model, usage] of Object.entries(modelUsageWithPricedFallback(session))) {
       const tokenTotal =
         (usage.inputTokens ?? 0) +
         (usage.outputTokens ?? 0) +
@@ -106,7 +106,7 @@ export async function GET(req: Request) {
       estimated_cost: cost,
       cache_savings: eff.savedUSD ?? 0,
       cache_hit_rate: eff.hitRate ?? 0,
-      ...(estimatedModels.has(model) && !hasKnownPricing(model) ? { priced_as: pricedAs(model) } : {}),
+      ...(tablePricedModels.has(model) && !hasKnownPricing(model) ? { priced_as: pricedAs(model) } : {}),
     }
   }).sort((a, b) => b.estimated_cost - a.estimated_cost)
 
@@ -115,7 +115,7 @@ export async function GET(req: Request) {
     const date = session.start_time.slice(0, 10)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
     const day = dailyUsage.get(date) ?? {}
-    for (const [model, usage] of Object.entries(sessionModelUsage(session))) {
+    for (const [model, usage] of Object.entries(modelUsageWithPricedFallback(session))) {
       const tokenTotal =
         (usage.inputTokens ?? 0) +
         (usage.outputTokens ?? 0) +
@@ -149,7 +149,7 @@ export async function GET(req: Request) {
     let cost = 0
     let input = 0
     let output = 0
-    for (const [model, usage] of Object.entries(sessionModelUsage(s))) {
+    for (const [model, usage] of Object.entries(modelUsageWithPricedFallback(s))) {
       if (model === '<synthetic>') continue
       cost += usageCost(model, usage)
       input += usage.inputTokens ?? 0

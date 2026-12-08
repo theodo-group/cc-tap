@@ -26,7 +26,7 @@ function computeDailyActivityFromSessions(sessions: SessionMeta[]): DailyActivit
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
-function mergeDailyActivity(
+function overrideStatsDaysWithSessionDays(
   fromStats: DailyActivity[],
   fromSessions: DailyActivity[]
 ): DailyActivity[] {
@@ -80,7 +80,7 @@ export async function GET() {
 
   const dailyFromSessions = computeDailyActivityFromSessions(sessions)
   const dailyActivity = stats
-    ? mergeDailyActivity(stats.dailyActivity ?? [], dailyFromSessions)
+    ? overrideStatsDaysWithSessionDays(stats.dailyActivity ?? [], dailyFromSessions)
     : dailyFromSessions
 
   const sessionModelUsage = computeModelUsageFromSessions(sessions)
