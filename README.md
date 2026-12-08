@@ -219,13 +219,20 @@ npx cc-tap [options]
 
 The dashboard serves your private Claude Code history, so it binds to loopback (`127.0.0.1`) by default. `cc-tap` does not read the shell's `HOSTNAME` variable, so it works the same on WSL, containers, and CI. Override the host only if you understand the exposure.
 
+To block DNS rebinding, the server answers only requests addressed to `localhost`, an IP address, or this machine's own name (`my-mac` or `my-mac.local`), and refuses writes from other origins. To reach it under another name, such as a DNS name on your LAN or a reverse proxy's domain, list it in `CC_LENS_ALLOWED_HOSTS` (comma-separated, or `*` for any). `/settings` masks `env` and `headers` values and any credential-named field.
+
 ```bash
 # Bind to a fixed port
 npx cc-tap --port 4000
 
 # Expose on the local network (opt-in)
 npx cc-tap --host 0.0.0.0
+
+# ...and reach it as http://hub.internal:3000
+CC_LENS_ALLOWED_HOSTS=hub.internal npx cc-tap --host 0.0.0.0
 ```
+
+cc-tap keeps its own files (`pricing.json`, `context.json`, `config.json`, `team/`, Live Capture's `inspector.db` and `payloads/`, and the `--demo` dataset) in `~/.cc-lens/`. Set `CC_LENS_CONFIG_DIR` to keep them elsewhere.
 
 There are also `cc-tap push` and `cc-tap digest` subcommands for team mode; see [Team mode](./docs/TEAM.md).
 
@@ -276,6 +283,8 @@ To put cc-tap behind a proxy at a sub-path, build it for that prefix with `CC_TA
 CC_TAP_BASE_PATH=/relay/cc-tap npm run build:dist
 node bin/cli.js   # serves and opens http://127.0.0.1:3000/relay/cc-tap
 ```
+
+If the proxy forwards a `Host` or `Origin` other than `localhost` or an IP, add its hostname to `CC_LENS_ALLOWED_HOSTS`.
 
 Pages, assets and API calls all live under the prefix, and outside it only `/` answers, with a redirect to the prefix, so the proxy forwards the path as-is rather than stripping it. The prefix is baked in at build time: the published npm package is built for the root, and a prefixed one is built from source.
 
