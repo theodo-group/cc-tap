@@ -165,7 +165,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
             <Toggle active={mode === 'tokens'} onClick={() => changeMode('tokens')}>Tokens</Toggle>
-            <Toggle active={mode === 'pct'} onClick={() => changeMode('pct')}>% of max</Toggle>
+            <Toggle active={mode === 'pct'} onClick={() => changeMode('pct')}>% of limit</Toggle>
             <Toggle active={mode === 'diff'} onClick={() => changeMode('diff')}>Diff</Toggle>
           </div>
           <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
