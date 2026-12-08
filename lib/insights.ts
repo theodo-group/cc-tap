@@ -1,5 +1,6 @@
 import type { SessionMeta, ModelUsage } from '@/types/claude'
 import { getPricing, estimateTotalCostFromModel, cacheEfficiency, isSyntheticModel, sessionCost } from '@/lib/pricing'
+import { ESTIMATED_PLAN_CAPS } from '@/lib/usage-windows'
 
 export type InsightSeverity = 'high' | 'medium' | 'info'
 
@@ -142,8 +143,8 @@ function detectCompactionThrash(sessions: SessionLike[]): Insight | null {
 }
 
 const SUBSCRIPTION_TIERS = [
-  { name: 'Max 20x', monthly: 200 },
-  { name: 'Max 5x', monthly: 100 },
+  { name: ESTIMATED_PLAN_CAPS.max20x.label, monthly: 200 },
+  { name: ESTIMATED_PLAN_CAPS.max5x.label, monthly: 100 },
 ] as const
 
 function detectPlanOptimizer(monthlyRunRate: number): Insight | null {
