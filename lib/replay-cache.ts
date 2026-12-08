@@ -14,6 +14,7 @@
 import { stat } from 'fs/promises'
 import { gzipSync } from 'zlib'
 import { parseSessionReplay } from '@/lib/replay-parser'
+import { processCache } from '@/lib/process-cache'
 import pkg from '../package.json'
 
 /** Sessions held at once. A long one costs 12 MB parsed plus its bytes; three
@@ -29,7 +30,7 @@ export interface CachedReplay {
   gzip?: Buffer
 }
 
-const cache = new Map<string, CachedReplay>()
+const cache = processCache<string, CachedReplay>('replay-cache')
 
 /**
  * The version of a replay: the log only grows, so its size and mtime name the

@@ -3,6 +3,7 @@ import { createReadStream } from 'fs'
 import { createInterface } from 'readline'
 import path from 'path'
 import os from 'os'
+import { processCache } from '@/lib/process-cache'
 import type {
   TurnUsage,
   StatsCache,
@@ -75,8 +76,9 @@ interface CacheEntry {
   promise: Promise<SessionRecord | null>
 }
 
-const sessionCache = new Map<string, CacheEntry>()
-const projectCwdCache = new Map<string, string>()
+// Process-wide, so a dev recompile reuses the parsed history instead of adding a copy of it
+const sessionCache = processCache<string, CacheEntry>('claude-reader:sessions')
+const projectCwdCache = processCache<string, string>('claude-reader:project-cwd')
 
 /** Resolve the real filesystem path for a project slug by reading `cwd` from its JSONL files */
 export async function resolveProjectPath(slug: string): Promise<string> {
@@ -344,7 +346,7 @@ function dominantModel(modelUsage: Record<string, ModelUsage>): string | undefin
 /** An orchestrator quiet for this long is assumed to have no agent running, so its fold is served from foldedCache */
 const QUIET_SESSION_MS = 5 * 60 * 1000
 
-const foldedCache = new Map<string, { mtimeMs: number; promise: Promise<SessionRecord> }>()
+const foldedCache = processCache<string, { mtimeMs: number; promise: Promise<SessionRecord> }>('claude-reader:folded')
 
 /** Fold every sub-agent transcript of a session into its ledger, and re-derive the counters; only called for sessions with a `<session>/` folder */
 async function withAgentUsage(record: SessionRecord, jsonlPath: string): Promise<SessionRecord> {
@@ -992,7 +994,7 @@ export interface UsageTurn {
 // rows were filtered with an earlier (smaller) sinceMs; since sinceMs only
 // moves forward, every cached turn stays valid and the window math re-filters
 // by timestamp anyway, so reusing them can't admit stale data.
-const fileTurnsCache = new Map<string, { mtimeMs: number; turns: UsageTurn[] }>()
+const fileTurnsCache = processCache<string, { mtimeMs: number; turns: UsageTurn[] }>('claude-reader:file-turns')
 
 function extractTurns(filePath: string, sinceMs: number): Promise<UsageTurn[]> {
   const turns: UsageTurn[] = []
