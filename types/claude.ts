@@ -119,7 +119,7 @@ export interface SessionSlice extends SessionMetrics {
   partial: boolean
 }
 
-export interface UnpricedModel {
+export interface FallbackPricedModel {
   model: string
   priced_as: string
 }
@@ -127,7 +127,7 @@ export interface UnpricedModel {
 export interface SessionWithFacet extends SessionMeta {
   facet?: Facet
   estimated_cost: number
-  unpriced_models?: UnpricedModel[]
+  unpriced_models?: FallbackPricedModel[]
   slug?: string
   ai_title?: string
   version?: string

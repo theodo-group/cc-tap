@@ -1,4 +1,4 @@
-import type { TurnUsage, ModelUsage, SessionMeta, UnpricedModel } from '@/types/claude'
+import type { TurnUsage, ModelUsage, SessionMeta, FallbackPricedModel } from '@/types/claude'
 import { parseModel } from '@/lib/model-label'
 
 interface ModelPricing {
@@ -146,7 +146,7 @@ export function hasKnownPricing(model: string): boolean {
   })
 }
 
-export function unpricedModels(usage: Record<string, ModelUsage> | undefined): UnpricedModel[] {
+export function fallbackPricedModels(usage: Record<string, ModelUsage> | undefined): FallbackPricedModel[] {
   return Object.keys(usage ?? {})
     .filter(model => model !== '<synthetic>' && !hasKnownPricing(model))
     .map(model => ({ model, priced_as: pricedAs(model) }))
