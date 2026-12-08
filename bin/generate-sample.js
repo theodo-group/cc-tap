@@ -16,7 +16,6 @@
 
 const fs = require('fs')
 const path = require('path')
-const os = require('os')
 
 // ─── args ──────────────────────────────────────────────────────────────────
 function parseArgs(argv) {
@@ -122,18 +121,31 @@ function uuid(rand) {
 }
 function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }) }
 
-// Guard against a typo'd/misconfigured --out wiping a real directory: the demo
-// dataset always lives in a dir whose final segment is `.claude`, so refuse to
-// recursively delete anything else (root, $HOME, an arbitrary project, etc.).
+// Written into every generated dataset: the only dirs this script will wipe
+// are empty ones and its own, never a real ~/.claude or a project's .claude/.
+const MARKER = '.cc-lens-sample'
+const ACCOUNT_STUB = { oauthAccount: { organizationType: 'max20x' } }
+
+function isGeneratedDir(dir) {
+  if (fs.existsSync(path.join(dir, MARKER))) return true
+  // Datasets written before the marker existed carry this exact stub
+  try {
+    return fs.readFileSync(path.join(dir, '.claude.json'), 'utf8') === JSON.stringify(ACCOUNT_STUB, null, 2) + '\n'
+  } catch {
+    return false
+  }
+}
+
 function assertSafeOutDir(dir) {
   const resolved = path.resolve(dir)
-  const unsafe =
-    path.basename(resolved) !== '.claude' ||
-    resolved === path.parse(resolved).root ||
-    resolved === os.homedir()
-  if (unsafe) {
+  if (path.basename(resolved) !== '.claude') {
     throw new Error(
       `refusing to generate into ${resolved}: --out must point at a dir ending in ".claude"`
+    )
+  }
+  if (fs.existsSync(resolved) && fs.readdirSync(resolved).length > 0 && !isGeneratedDir(resolved)) {
+    throw new Error(
+      `refusing to generate into ${resolved}: it holds files this generator did not write`
     )
   }
 }
@@ -287,6 +299,7 @@ function generate(outDir, opts) {
   assertSafeOutDir(outDir)
   rmrf(outDir)
   fs.mkdirSync(outDir, { recursive: true })
+  fs.writeFileSync(path.join(outDir, MARKER), '')
 
   // ── aggregate accumulators for stats-cache.json ──
   const dailyActivity = []
@@ -444,7 +457,7 @@ function generate(outDir, opts) {
   // copy beside the demo config dir so plan-aware UI has something to read. The
   // reader prefers CLAUDE_CONFIG_DIR/.claude.json in demo mode and parses the
   // real file's shape (oauthAccount.organizationType), so match it here.
-  writeJSON(path.join(outDir, '.claude.json'), { oauthAccount: { organizationType: 'max20x' } })
+  writeJSON(path.join(outDir, '.claude.json'), ACCOUNT_STUB)
 
   return { totalSessions, totalMessages, days, projects: PROJECTS.length }
 }
