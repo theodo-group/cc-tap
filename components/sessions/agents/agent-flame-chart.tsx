@@ -481,7 +481,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
     if (zoomed && win) return buildCompressedScale([{ start: win.from, end: win.to }], GAP_THRESHOLD_MS, 0)
     const intervals = timelineIntervals(timeline)
     const probe = buildCompressedScale(intervals, GAP_THRESHOLD_MS, 0)
-    const active = probe.total
+    const active = probe.compressedWidth
     const n = Math.max(1, probe.breaks.length)
     const gapWidth = Math.max(30_000, Math.min(active * 0.04, (active * 0.15) / n))
     return buildCompressedScale(intervals, GAP_THRESHOLD_MS, gapWidth)
@@ -512,7 +512,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
   const pxToTime = useCallback((px: number, rect: DOMRect) => {
     const plotWidth = rect.width - PLOT_LEFT - PLOT_RIGHT
     const frac = Math.min(1, Math.max(0, (px - PLOT_LEFT) / plotWidth))
-    return scale.toTime(frac * scale.total)
+    return scale.toTime(frac * scale.compressedWidth)
   }, [scale, PLOT_RIGHT])
 
   const onRowClick = useCallback((row: ChartRow, px: number, rect: DOMRect) => {
@@ -630,7 +630,7 @@ const ChartBody = memo(function ChartBody({ rows, scale, ticks, tickLabel, win, 
         <ComposedChart layout="vertical" data={rows} margin={MARGIN} barCategoryGap={0} accessibilityLayer={false}>
           <XAxis
             type="number"
-            domain={[0, scale.total]}
+            domain={[0, scale.compressedWidth]}
             ticks={ticks.map(t => t.x)}
             tickFormatter={(v: number) => tickLabel.get(v) ?? ''}
             tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
