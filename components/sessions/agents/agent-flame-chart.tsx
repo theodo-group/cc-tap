@@ -181,7 +181,7 @@ export function buildRows(
       expanded: expanded.has(a.id),
       range: [scale.toX(s), scale.toX(e)],
       segments: [],
-      ticks: a.nudges.map(n => ms(n)).filter(inside).map(t => scale.toX(t)),
+      ticks: a.continued_at.map(n => ms(n)).filter(inside).map(t => scale.toX(t)),
       color: OUTCOME_COLORS[a.outcome],
       durationLabel: formatDurationMs(a.duration_ms),
       startMs: s0,
@@ -411,7 +411,7 @@ function HoverCard({ row, left, top, cursorTime }: { row: ChartRow; left: number
           <span style={{ color: row.color }}>{a.outcome}</span>
           <span>{a.agent_type}{a.model ? ` · ${a.model}` : ''}</span>
           <span>{a.turns} turns</span>
-          {a.nudges.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.nudges.length} message{a.nudges.length > 1 ? 's' : ''} from launcher</span>}
+          {a.continued_at.length > 0 && <span style={{ color: NUDGE_COLOR }}>{a.continued_at.length} message{a.continued_at.length > 1 ? 's' : ''} from launcher</span>}
           {a.children_count > 0 && <span>{a.children_count} sub-agents</span>}
           {a.workflow_phase && <span>P{a.workflow_phase_index ?? '?'} {a.workflow_phase}</span>}
           {a.workflow_state && <span style={{ color: WORKFLOW_STATE_COLORS[a.workflow_state] }}>{WORKFLOW_STATE_LABEL[a.workflow_state]}</span>}

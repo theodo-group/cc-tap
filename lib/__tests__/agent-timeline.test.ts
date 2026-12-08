@@ -74,7 +74,7 @@ describe('parseAgentTimeline', () => {
     expect(tl.end).toBe(T(20))
   })
 
-  it('links agents to launches, parents, nudges and outcomes', async () => {
+  it('links agents to launches, parents, continuations and outcomes', async () => {
     const tl = await parseAgentTimeline(jsonlPath, SESSION, Date.UTC(2027, 0, 1))
     const byId = Object.fromEntries(tl.agents.map(a => [a.id, a]))
 
@@ -95,7 +95,7 @@ describe('parseAgentTimeline', () => {
     expect(byId.ddd).toMatchObject({ depth: 2, parent_id: 'aaa', outcome: 'failed', prompt: 'verify' })
     expect(byId.ddd.launch_turn_uuid).toBeUndefined()
 
-    expect(byId.bbb).toMatchObject({ outcome: 'unknown', nudges: [T(6)] })
+    expect(byId.bbb).toMatchObject({ outcome: 'unknown', continued_at: [T(6)] })
     expect(byId.ccc).toMatchObject({ outcome: 'killed', children_count: 0 })
   })
 

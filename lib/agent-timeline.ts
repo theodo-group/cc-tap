@@ -179,7 +179,7 @@ function synthesizeRow(runId: string, p: WorkflowProgressAgent, state: WorkflowA
     usage: emptyUsage(),
     estimated_cost: 0,
     outcome,
-    nudges: [],
+    continued_at: [],
     children_count: 0,
     workflow_id: runId,
     workflow_index: p.index,
@@ -351,12 +351,12 @@ export async function parseAgentTimeline(
 
   const notifications = [...main.notifications, ...raws.flatMap(r => r.scan.notifications)]
   const stops = new Set<string>(main.stops)
-  const nudges = new Map<string, string[]>(main.nudges)
+  const continuedAt = new Map<string, string[]>(main.continuedAt)
   const launchesByToolUse = new Map<string, { info: LaunchInfo; parentId: string | null }>()
   for (const [id, info] of main.launches) launchesByToolUse.set(id, { info, parentId: null })
   for (const r of raws) {
     for (const s of r.scan.stops) stops.add(s)
-    for (const [to, list] of r.scan.nudges) nudges.set(to, [...(nudges.get(to) ?? []), ...list])
+    for (const [to, list] of r.scan.continuedAt) continuedAt.set(to, [...(continuedAt.get(to) ?? []), ...list])
     for (const [id, info] of r.scan.launches) launchesByToolUse.set(id, { info, parentId: r.id })
   }
 
@@ -386,7 +386,7 @@ export async function parseAgentTimeline(
       usage: r.scan.usage,
       estimated_cost: ledgerCost(r.scan.ledger, r.scan.model ?? model ?? main.model ?? ''),
       outcome,
-      nudges: (nudges.get(r.id) ?? []).sort(),
+      continued_at: (continuedAt.get(r.id) ?? []).sort(),
       launch_tool_use_id: r.meta.toolUseId,
       launch_turn_uuid: launch && launch.parentId === null ? launch.info.assistant_uuid : undefined,
       children_count: 0,

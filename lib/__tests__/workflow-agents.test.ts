@@ -6,7 +6,7 @@ const T = (min: number) => new Date(Date.UTC(2026, 0, 1, 10, min)).toISOString()
 const agent = (id: string, over: Partial<AgentRun>): AgentRun => ({
   id, parent_id: null, depth: 1, description: id, agent_type: 'workflow-subagent', prompt: '', start: T(0), end: T(1), duration_ms: 60_000,
   turns: 1, usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, estimated_cost: 0,
-  outcome: 'completed', nudges: [], children_count: 0, ...over,
+  outcome: 'completed', continued_at: [], children_count: 0, ...over,
 })
 const run: WorkflowRun = {
   id: 'wf_x', name: 'x', status: 'completed', task_ids: [], attempts: 1, resumed: false, start: T(0), end: T(9), duration_ms: 0,

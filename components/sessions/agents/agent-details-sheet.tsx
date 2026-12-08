@@ -89,9 +89,9 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
               {a.queued_at && <Row label="Queued at">{formatDayClock(new Date(a.queued_at).getTime())}</Row>}
               {a.workflow_tool_calls != null && <Row label="Tool calls">{a.workflow_tool_calls}</Row>}
               {a.children_count > 0 && <Row label="Sub-agents">{a.children_count}</Row>}
-              {a.nudges.length > 0 && (
+              {a.continued_at.length > 0 && (
                 <Row label={parent ? 'Messages from parent agent' : 'Messages from orchestrator'}>
-                  {a.nudges.map(n => formatClock(new Date(n).getTime())).join(', ')}
+                  {a.continued_at.map(n => formatClock(new Date(n).getTime())).join(', ')}
                 </Row>
               )}
             </div>

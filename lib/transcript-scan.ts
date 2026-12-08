@@ -51,7 +51,7 @@ export interface TranscriptScan {
   ledger: TurnLedger
   model?: string
   launches: Map<string, LaunchInfo>
-  nudges: Map<string, string[]>
+  continuedAt: Map<string, string[]>
   notifications: Notification[]
   stops: Set<string>
   busy: TimeSegment[]
@@ -139,7 +139,7 @@ export function scanTranscript(lines: TranscriptLine[]): TranscriptScan {
     unattributedUsage: emptyUsage(),
     ledger: new LedgerBuilder().build(),
     launches: new Map(),
-    nudges: new Map(),
+    continuedAt: new Map(),
     notifications: [],
     stops: new Set(),
     busy: [],
@@ -222,9 +222,9 @@ export function scanTranscript(lines: TranscriptLine[]): TranscriptScan {
             prompt: input.prompt,
           })
         } else if (c.name === 'SendMessage' && typeof input.to === 'string' && ts) {
-          const list = scan.nudges.get(input.to) ?? []
+          const list = scan.continuedAt.get(input.to) ?? []
           list.push(ts)
-          scan.nudges.set(input.to, list)
+          scan.continuedAt.set(input.to, list)
         } else if (c.name === 'TaskStop' && typeof input.task_id === 'string') {
           scan.stops.add(input.task_id)
         } else if (c.name === 'Workflow') {

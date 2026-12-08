@@ -501,7 +501,7 @@ export interface AgentRun {
   usage: TurnUsage
   estimated_cost: number
   outcome: AgentOutcome
-  nudges: string[]
+  continued_at: string[]
   launch_tool_use_id?: string
   launch_turn_uuid?: string
   children_count: number
