@@ -9,7 +9,7 @@ import { CostByProjectChart } from '@/components/costs/cost-by-project-chart'
 import { ModelTokenTable } from '@/components/costs/model-token-table'
 import { CacheEfficiencyPanel } from '@/components/costs/cache-efficiency-panel'
 import { BudgetAlertBanner } from '@/components/costs/budget-alert-banner'
-import { UnpricedModelsAlert } from '@/components/costs/unpriced-models-alert'
+import { FallbackPricedModelsAlert } from '@/components/costs/fallback-priced-models-alert'
 import { formatCost } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { PRICING } from '@/lib/pricing'
@@ -54,7 +54,7 @@ export default function CostsPage() {
 
         {data && (
           <>
-            <UnpricedModelsAlert models={data.models} />
+            <FallbackPricedModelsAlert models={data.models} />
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Card>
