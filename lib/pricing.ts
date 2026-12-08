@@ -204,6 +204,11 @@ export interface CacheEfficiencyResult {
   wouldHavePaidUSD: number
 }
 
+function uncachedBaselineUSD(p: TokenPricing, usage: ModelUsage): number {
+  const promptTokens = usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens
+  return promptTokens * p.input + usage.outputTokens * p.output
+}
+
 export function cacheEfficiency(
   model: string,
   usage: ModelUsage,
@@ -215,10 +220,7 @@ export function cacheEfficiency(
   const hitRate = totalContext > 0
     ? usage.cacheReadInputTokens / totalContext
     : 0
-  const wouldHavePaidUSD =
-    (usage.inputTokens + usage.cacheReadInputTokens + usage.cacheCreationInputTokens) * p.input +
-    usage.outputTokens * p.output
-  return { savedUSD, hitRate, wouldHavePaidUSD }
+  return { savedUSD, hitRate, wouldHavePaidUSD: uncachedBaselineUSD(p, usage) }
 }
 
 export function estimateTotalCostFromModel(model: string, usage: ModelUsage): number {
