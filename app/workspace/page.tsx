@@ -111,7 +111,7 @@ export default function WorkspacePage() {
       <div className="p-4 md:p-6 space-y-6">
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <CountCard title="Skills" count={data.skills.length} description="Reusable /slash workflows" icon={Sparkles} />
+          <CountCard title="Skills" count={data.skills.length} description="Reusable /slash instructions" icon={Sparkles} />
           <CountCard title="Plugins" count={data.plugins.length} description="Installed from marketplaces" icon={Puzzle} />
           <CountCard title="Agents" count={data.agents.length} description="Agent definitions" icon={Bot} />
           <CountCard title="Commands" count={data.commands.length} description="Single-file commands" icon={TerminalSquare} />
