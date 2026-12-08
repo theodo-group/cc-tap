@@ -542,8 +542,10 @@ export function WrappedStory({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
   const [audio, setAudio] = useState(() => ({ muted: sound.muted, unlocked: sound.unlocked }))
-  const unlockSound = useCallback((e?: { target: EventTarget | null }) => {
-    if (e?.target instanceof Element && e.target.closest('[data-sound-toggle]')) return
+  const soundToggleRef = useRef<HTMLButtonElement | null>(null)
+  const unlockSound = useCallback(({ target }: { target: EventTarget | null }) => {
+    const soundToggleDecidesItself = target instanceof Node && soundToggleRef.current?.contains(target)
+    if (soundToggleDecidesItself) return
     sound.unlock()
     setAudio(a => (a.unlocked === sound.unlocked ? a : { ...a, unlocked: sound.unlocked }))
   }, [])
@@ -678,7 +680,7 @@ export function WrappedStory({
           <button
             type="button"
             className="wr-ctl"
-            data-sound-toggle
+            ref={soundToggleRef}
             style={audio.unlocked ? undefined : { width: 'auto', padding: '0 .9rem', gap: '.4rem' }}
             aria-label={audio.muted || !audio.unlocked ? 'Turn sound on' : 'Mute'}
             onClick={toggleSound}
