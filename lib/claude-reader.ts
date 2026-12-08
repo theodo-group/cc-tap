@@ -877,7 +877,22 @@ export interface UsageTurn {
   cacheWriteTokens: number
 }
 
-const fileTurnsCache = new Map<string, { mtimeMs: number; turns: UsageTurn[] }>()
+interface FileTurns {
+  mtimeMs: number
+  sinceMs: number
+  turns: UsageTurn[]
+}
+
+const fileTurnsCache = new Map<string, FileTurns>()
+
+async function fileTurnsSince(filePath: string, mtimeMs: number, sinceMs: number): Promise<UsageTurn[]> {
+  const cached = fileTurnsCache.get(filePath)
+  const turns = cached && cached.mtimeMs === mtimeMs && cached.sinceMs <= sinceMs
+    ? cached.turns.filter(t => t.ts >= sinceMs)
+    : await extractTurns(filePath, sinceMs)
+  fileTurnsCache.set(filePath, { mtimeMs, sinceMs, turns })
+  return turns
+}
 
 function extractTurns(filePath: string, sinceMs: number): Promise<UsageTurn[]> {
   const turns: UsageTurn[] = []
@@ -936,14 +951,7 @@ export async function getRecentTurns(sinceMs: number): Promise<UsageTurn[]> {
         fileTurnsCache.delete(filePath)
         return
       }
-      const cached = fileTurnsCache.get(filePath)
-      const fileTurns = cached && cached.mtimeMs === mtimeMs
-        ? cached.turns
-        : await extractTurns(filePath, sinceMs)
-      if (!cached || cached.mtimeMs !== mtimeMs) {
-        fileTurnsCache.set(filePath, { mtimeMs, turns: fileTurns })
-      }
-      for (const t of fileTurns) turns.push(t)
+      for (const t of await fileTurnsSince(filePath, mtimeMs, sinceMs)) turns.push(t)
     })
   }))
 
