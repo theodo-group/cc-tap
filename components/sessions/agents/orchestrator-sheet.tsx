@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator'
 import { formatDurationMs } from '@/lib/decode'
 import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { AgentTranscript } from './agent-transcript'
+import { keepSheetOpenOnSearchEscape } from '@/components/sessions/replay/replay-search'
 import { ExternalLink, MessageSquare } from 'lucide-react'
 
 interface Props {
@@ -34,7 +35,7 @@ export function OrchestratorSheet({ sessionId, timeline, atMs, onClose, onJumpTo
 
   return (
     <Sheet open={atMs !== null} onOpenChange={open => { if (!open) onClose() }}>
-      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl">
+      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl" onEscapeKeyDown={keepSheetOpenOnSearchEscape}>
         {atMs !== null && (
           <>
             <SheetHeader>

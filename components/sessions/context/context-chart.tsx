@@ -81,8 +81,6 @@ function makeDiffBars(width: number, series: ReadonlyArray<{ key: string; color:
   }
 }
 
-const formatDelta = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}${formatTokens(Math.abs(n))}`
-
 type Row = ContextPoint & { x: number; y: number; delta?: number }
 
 const toRows = (points: ContextPoint[], mode: ContextMode, xAxis: ContextAxis): Row[] => {
@@ -92,7 +90,7 @@ const toRows = (points: ContextPoint[], mode: ContextMode, xAxis: ContextAxis): 
 }
 
 const rowValue = (row: Row, mode: ContextMode): string =>
-  mode === 'pct' ? `${row.pct.toFixed(1)}%` : mode === 'diff' ? formatDelta(row.delta ?? 0) : formatTokens(row.tokens)
+  mode === 'pct' ? `${row.pct.toFixed(1)}%` : mode === 'diff' ? formatTokens(row.delta ?? 0, { signed: true }) : formatTokens(row.tokens)
 
 function HoverCard({ rows, mode, xAxis, leadKey }: { rows: Array<{ key: string; row: Row; label: string; color: string; emphasis?: boolean }>; mode: ContextMode; xAxis: ContextAxis; leadKey?: string }) {
   if (rows.length === 0) return null
@@ -373,7 +371,6 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
             dataKey="x"
             domain={domain}
             allowDataOverflow
-            tick={{ fontSize: 9, fill: 'var(--muted-foreground)' }}
             tickLine={false}
             axisLine={false}
             tickFormatter={(v: number) => (xAxis === 'turn' ? String(Math.round(v)) : formatClock(v))}
@@ -383,10 +380,9 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
             type="number"
             width={Y_WIDTH}
             domain={yDomain}
-            tick={{ fontSize: 9, fill: 'var(--muted-foreground)' }}
             tickLine={false}
             axisLine={false}
-            tickFormatter={(v: number) => (mode === 'pct' ? `${Math.round(v)}%` : mode === 'diff' ? formatDelta(v) : formatTokens(v))}
+            tickFormatter={(v: number) => (mode === 'pct' ? `${Math.round(v)}%` : mode === 'diff' ? formatTokens(v, { signed: true }) : formatTokens(v))}
           />
 
           {band && mode === 'pct' && (

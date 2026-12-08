@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import type { AgentRun, AgentTimeline, WorkflowRun } from '@/types/claude'
-import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, NUDGE_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, type MarkLayer } from './agent-flame-chart'
+import { AgentFlameChart, OUTCOME_COLORS, BUSY_COLOR, TICK_COLOR, NUDGE_COLOR, CONTEXT_EVENT_STYLE, describeContextEvent, ORCHESTRATOR_KEY, type MarkLayer } from './agent-flame-chart'
 import { ToolFilterBar } from './tool-filter-bar'
 import { filterColor, filterKey, filtersFromSearch, filtersToSearch, useToolSearches, type ToolFilter } from '@/lib/tool-filters'
 import { isBlocked } from '@/lib/workflow-agents'
@@ -118,7 +118,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
     if (st?.status === 'ok') {
       for (const m of st.result.matches) {
         if (!inWindow(m.timestamp, win)) continue
-        const k = m.agent_id ?? '__orchestrator'
+        const k = m.agent_id ?? ORCHESTRATOR_KEY
         const start = new Date(m.timestamp).getTime()
         const end = m.end_timestamp ? Math.max(start, new Date(m.end_timestamp).getTime()) : start
         byAgent.set(k, [...(byAgent.get(k) ?? []), [start, end]])
@@ -200,20 +200,18 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, onWindowCha
       <ToolFilterBar filters={filters} states={searches} countsInWindow={countsInWindow} hasWindow={!!win} onChange={onFiltersChange} />
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card p-2">
-        <div className="min-w-[720px]">
-          <AgentFlameChart
-            timeline={timeline}
-            expanded={expanded}
-            window={win}
-            zoom={zoom}
-            layers={layers}
-            onToggle={onToggle}
-            onSelect={onSelect}
-            onOrchestratorClick={onOrchestratorClick}
-            onSelectWorkflow={onSelectWorkflow}
-            onWindowChange={onWindowChange}
-          />
-        </div>
+        <AgentFlameChart
+          timeline={timeline}
+          expanded={expanded}
+          window={win}
+          zoom={zoom}
+          layers={layers}
+          onToggle={onToggle}
+          onSelect={onSelect}
+          onOrchestratorClick={onOrchestratorClick}
+          onSelectWorkflow={onSelectWorkflow}
+          onWindowChange={onWindowChange}
+        />
       </div>
 
       {filters.length > 0 && (

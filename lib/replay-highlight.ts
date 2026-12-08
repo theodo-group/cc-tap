@@ -6,7 +6,7 @@ export interface HighlightNames { hit: string; current: string }
 export interface PaintOptions {
   caseSensitive?: boolean
   names?: HighlightNames
-  find?: (uuid: string) => HTMLElement | null
+  find: (uuid: string) => HTMLElement | null
 }
 
 const MAX_RANGES = 4000
@@ -123,18 +123,17 @@ export function paintHighlights(
   uuids: readonly string[],
   currentUuid: string | undefined,
   terms: readonly string[],
-  { caseSensitive = false, names = REPLAY_HIGHLIGHTS, find }: PaintOptions = {},
+  { caseSensitive = false, names = REPLAY_HIGHLIGHTS, find }: PaintOptions,
 ): Range | undefined {
   const reg = registry()
   if (terms.length === 0) { clearHighlights(names); return undefined }
-  const locate = find ?? ((uuid: string) => document.getElementById(`turn-${uuid}`))
 
   const hit = new Highlight()
   const current = new Highlight()
   let first: Range | undefined
   let budget = MAX_RANGES
   for (const uuid of uuids) {
-    const el = locate(uuid)
+    const el = find(uuid)
     if (!el || budget <= 0) continue
     const isCurrent = uuid === currentUuid
     const ranges = termRanges(el, terms, budget, caseSensitive)

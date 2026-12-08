@@ -12,6 +12,7 @@ import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { WORKFLOW_STATE_LABEL } from '@/lib/workflow-agents'
 import { OUTCOME_COLORS, WORKFLOW_STATE_COLORS } from './agent-flame-chart'
 import { AgentTranscript } from './agent-transcript'
+import { keepSheetOpenOnSearchEscape } from '@/components/sessions/replay/replay-search'
 import { AgentContextPanel } from '@/components/sessions/context/agent-context-panel'
 import { AlertTriangle, ExternalLink, MessageSquare, Workflow as WorkflowIcon } from 'lucide-react'
 
@@ -47,7 +48,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
 
   return (
     <Sheet open={!!a} onOpenChange={open => { if (!open) onClose() }}>
-      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl">
+      <SheetContent className="overflow-y-auto w-full sm:max-w-3xl" onEscapeKeyDown={keepSheetOpenOnSearchEscape}>
         {a && (
           <>
             <SheetHeader>
