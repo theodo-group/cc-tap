@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { AlertTriangle, Wrench, Server, Zap, GitBranch, Target } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -190,7 +191,7 @@ export default function ToolsPage() {
                 <CardHeader>
                   <CardTitle>Tool Error Analysis</CardTitle>
                   <CardDescription>
-                    {data.total_errors} errors ·{' '}
+                    {data.total_errors} {pluralize(data.total_errors, 'error')} ·{' '}
                     {((data.total_errors / data.total_tool_calls) * 100).toFixed(1)}% error rate
                   </CardDescription>
                 </CardHeader>
@@ -248,7 +249,7 @@ export default function ToolsPage() {
                           <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
                             <div className="h-full rounded-full bg-[#34d399]/50" style={{ width: `${width}%` }} />
                           </div>
-                          <span className="text-xs text-muted-foreground tabular-nums w-24 text-right">{turns.toLocaleString()} turns</span>
+                          <span className="text-xs text-muted-foreground tabular-nums w-24 text-right">{turns.toLocaleString()} {pluralize(turns, 'turn')}</span>
                         </div>
                       )
                     })}

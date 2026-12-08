@@ -59,6 +59,10 @@ export function formatDuration(minutes: number): string {
   return `${h}h ${m}m`
 }
 
+export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return count === 1 ? singular : plural
+}
+
 export function formatDurationMs(ms: number): string {
   if (ms < 1000) return `${ms}ms`
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`

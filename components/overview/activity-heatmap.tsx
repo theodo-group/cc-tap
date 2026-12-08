@@ -4,6 +4,7 @@ import { Fragment, useMemo } from 'react'
 import { format, startOfWeek, addDays, eachWeekOfInterval } from 'date-fns'
 import type { DailyActivity } from '@/types/claude'
 import { useTheme } from '@/components/theme-provider'
+import { pluralize } from '@/lib/decode'
 
 interface Props {
   data: DailyActivity[]
@@ -82,7 +83,7 @@ export function ActivityHeatmap({ data }: Props) {
                   key={`c-${wi}-${di}`}
                   className="aspect-square min-h-[6px] w-full min-w-0 rounded-[3px] cursor-default transition-colors"
                   style={{ backgroundColor: getShade(day.count, maxCount || 1) }}
-                  title={`${day.dateStr}: ${day.count} messages`}
+                  title={`${day.dateStr}: ${day.count} ${pluralize(day.count, 'message')}`}
                 />
               )
             })}

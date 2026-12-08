@@ -11,6 +11,7 @@ import { sound } from '@/components/wrapped/sound'
 import { RankSlide } from '@/components/wrapped/rank-slide'
 import { AFTER_TEASER, Confetti, CountUp, HoldContext, Punch, Teaser, cue, delay, every, later, prefersReducedMotion, storyClock } from '@/components/wrapped/story-kit'
 import { ARCHETYPE_ART, Art, CREAM, INK, RANK_COLORS, type ArtColors, type ArtName } from '@/components/wrapped/art'
+import { pluralize } from '@/lib/decode'
 
 interface Theme {
   bg: string
@@ -113,7 +114,7 @@ function ToolsSlide({ data, punch }: { data: WrappedData; punch: string }) {
     <>
       <Teaser>Your weapon of choice?</Teaser>
       <div className="wr-body">
-        <div className="wr-in" style={delay(t)}><span className="wr-kicker">toolbox · {compact(data.tool_calls)} calls</span></div>
+        <div className="wr-in" style={delay(t)}><span className="wr-kicker">toolbox · {compact(data.tool_calls)} {pluralize(data.tool_calls, 'call')}</span></div>
         <div className="wr-big-text wr-slam" style={delay(t + 200)}>{data.top_tools[0]?.name}</div>
         <Bars startAt={t + 900} rows={data.top_tools.map(tool => ({ name: tool.name, share: tool.share, value: compact(tool.calls) }))} />
         <Punch at={t + 2900}>{punch}</Punch>
@@ -366,7 +367,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           kicker="sessions"
           value={data.sessions}
           label={`sessions in ${data.year}`}
-          detail={`${data.messages.toLocaleString('en-US')} messages across ${data.active_days} active days.`}
+          detail={`${data.messages.toLocaleString('en-US')} ${pluralize(data.messages, 'message')} across ${data.active_days} active ${pluralize(data.active_days, 'day')}.`}
           punch={copy.volume}
         />
       ),
@@ -379,7 +380,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           kicker="time at the keyboard"
           value={data.active_hours}
           label="hours with Claude at work"
-          detail={`Spread over ${data.active_days} days${data.first_day ? `, starting ${shortDate(data.first_day)}` : ''}.`}
+          detail={`Spread over ${data.active_days} ${pluralize(data.active_days, 'day')}${data.first_day ? `, starting ${shortDate(data.first_day)}` : ''}.`}
           punch={copy.time}
         />
       ),
@@ -437,7 +438,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           value={data.agents.count}
           label="sub-agents dispatched"
           detail={[
-            `Across ${data.agents.sessions.toLocaleString('en-US')} sessions`,
+            `Across ${data.agents.sessions.toLocaleString('en-US')} ${pluralize(data.agents.sessions, 'session')}`,
             data.mcp_sessions > 0 ? `MCP tools in ${data.mcp_sessions.toLocaleString('en-US')}` : null,
           ].filter(Boolean).join(' · ') + '.'}
           punch={copy.agents}
@@ -452,7 +453,7 @@ function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
           kicker="the marathon"
           value={data.biggest_session.messages}
           label="messages in a single session"
-          detail={`${data.biggest_session.project}, ${shortDate(data.biggest_session.date)}.${data.compacted_sessions > 0 ? ` ${data.compacted_sessions.toLocaleString('en-US')} sessions ran long enough to compact.` : ''}`}
+          detail={`${data.biggest_session.project}, ${shortDate(data.biggest_session.date)}.${data.compacted_sessions > 0 ? ` ${data.compacted_sessions.toLocaleString('en-US')} ${pluralize(data.compacted_sessions, 'session')} ran long enough to compact.` : ''}`}
           punch={copy.marathon}
         />
       ),

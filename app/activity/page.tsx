@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { AlertTriangle, Flame, CalendarDays, BarChart3, Clock, Zap, TrendingUp, Star } from 'lucide-react'
+import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -119,7 +120,7 @@ export default function ActivityPage() {
               <StatTile
                 label="Most Active Day"
                 value={data.most_active_day ? data.most_active_day.slice(5) : '—'}
-                sub={data.most_active_day_msgs ? `${data.most_active_day_msgs.toLocaleString()} messages` : 'no data'}
+                sub={data.most_active_day_msgs ? `${data.most_active_day_msgs.toLocaleString()} ${pluralize(data.most_active_day_msgs, 'message')}` : 'no data'}
                 icon={Star}
                 color="#34d399"
               />

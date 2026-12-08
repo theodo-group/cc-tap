@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { formatCost, formatDuration, formatDate, formatTokens } from '@/lib/decode'
+import { formatCost, formatDuration, formatDate, formatTokens, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { categoryColorMix, toolBarColor } from '@/lib/tool-categories'
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
@@ -129,7 +129,7 @@ export default function ProjectDetailPage() {
               <CardTitle className="text-3xl font-bold tabular-nums"><AnimatedNumber value={sessions.length} /></CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground">{totalMsgs.toLocaleString()} messages</p>
+              <p className="text-xs text-muted-foreground">{totalMsgs.toLocaleString()} {pluralize(totalMsgs, 'message')}</p>
             </CardContent>
           </Card>
 
@@ -228,7 +228,7 @@ export default function ProjectDetailPage() {
               <div className="flex items-start justify-between">
                 <div>
                   <CardTitle>Most-Used Tools</CardTitle>
-                  <CardDescription>Top {topTools.length} tools</CardDescription>
+                  <CardDescription>Top {topTools.length} {pluralize(topTools.length, 'tool')}</CardDescription>
                 </div>
                 <Wrench className="w-4 h-4 text-muted-foreground mt-0.5" />
               </div>
@@ -371,7 +371,7 @@ export default function ProjectDetailPage() {
                         <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
                           <div className="h-full rounded-full bg-emerald-500/60" style={{ width: `${width}%` }} />
                         </div>
-                        <span className="text-xs text-muted-foreground/50 w-16 text-right tabular-nums">{turns} turns</span>
+                        <span className="text-xs text-muted-foreground/50 w-16 text-right tabular-nums">{turns} {pluralize(turns, 'turn')}</span>
                       </div>
                     )
                   })}

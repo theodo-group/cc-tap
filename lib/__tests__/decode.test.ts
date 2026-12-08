@@ -9,6 +9,7 @@ import {
   formatBytes,
   formatDuration,
   formatPct,
+  pluralize,
 } from '@/lib/decode'
 
 describe('slug helpers', () => {
@@ -85,5 +86,19 @@ describe('formatters', () => {
   it('formats percentages', () => {
     expect(formatPct(1, 4)).toBe('25.0%')
     expect(formatPct(1, 0)).toBe('0%')
+  })
+})
+
+describe('pluralize', () => {
+  it('uses the singular only for exactly one', () => {
+    expect(pluralize(1, 'session')).toBe('session')
+    expect(pluralize(0, 'session')).toBe('sessions')
+    expect(pluralize(2, 'session')).toBe('sessions')
+    expect(pluralize(1.5, 'day')).toBe('days')
+  })
+
+  it('takes an irregular plural', () => {
+    expect(pluralize(1, 'entry', 'entries')).toBe('entry')
+    expect(pluralize(3, 'entry', 'entries')).toBe('entries')
   })
 })
