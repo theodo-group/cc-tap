@@ -392,7 +392,7 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
   const days = ranked(activityByDay)
   const topSkill = ranked(skills)[0]
   const skillCalls = Array.from(skills.values()).reduce((a, b) => a + b, 0)
-  const context = inputTok + cacheRead + cacheWrite
+  const context = inputTok + cacheRead
   const sortedDays = Array.from(new Set(sessionDays)).sort()
 
   const stats: Stats = {

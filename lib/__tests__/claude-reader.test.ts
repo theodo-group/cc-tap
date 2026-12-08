@@ -61,6 +61,8 @@ const jsonlLines = [
         { type: 'thinking', thinking: '...' },
         { type: 'tool_use', name: 'Bash', input: {} },
         { type: 'tool_use', name: 'mcp__foo__bar', input: {} },
+        { type: 'tool_use', name: 'TodoWrite', input: {} },
+        { type: 'tool_use', name: 'TaskCreate', input: {} },
       ],
     },
   }),
@@ -154,8 +156,9 @@ describe('getAllParsedSessions', () => {
     expect(s.cache_creation_input_tokens).toBe(200)
     expect(s.model_usage!['claude-opus-4-8'].inputTokens).toBe(100)
 
-    expect(s.tool_counts).toEqual({ Bash: 1, mcp__foo__bar: 1 })
+    expect(s.tool_counts).toEqual({ Bash: 1, mcp__foo__bar: 1, TodoWrite: 1, TaskCreate: 1 })
     expect(s.uses_mcp).toBe(true)
+    expect(s.uses_task_agent).toBe(false)
     expect(s.has_thinking).toBe(true)
     expect(s.has_compaction).toBe(true)
 
