@@ -9,6 +9,9 @@ import { autocompactBand, buildContextMarks, buildContextSeries } from '@/lib/co
 import type { ContextLimits } from '@/lib/context-limits'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+
+const CHART_HEIGHT = 180
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
@@ -36,23 +39,24 @@ export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)'
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <button
           type="button"
-          className="flex items-center gap-2 text-sm font-medium"
+          className="-mx-1.5 flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
           onClick={() => setOpen(o => !o)}
           aria-expanded={open}
         >
-          <span className="text-muted-foreground">{open ? '▾' : '▸'}</span> Context size
+          {open
+            ? <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+            : <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />}
+          Context size
         </button>
-        {open && (
-          <div className="flex items-center gap-0.5 rounded-md border border-border p-0.5">
-            <Button variant={mode === 'tokens' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('tokens')}>Tokens</Button>
-            <Button variant={mode === 'pct' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('pct')}>% of limit</Button>
-            <Button variant={mode === 'diff' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('diff')}>Diff</Button>
-          </div>
-        )}
+        <div className={`flex items-center gap-0.5 rounded-md border border-border p-0.5 ${open ? '' : 'invisible'}`}>
+          <Button variant={mode === 'tokens' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('tokens')}>Tokens</Button>
+          <Button variant={mode === 'pct' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('pct')}>% of limit</Button>
+          <Button variant={mode === 'diff' ? 'secondary' : 'ghost'} size="sm" className="h-6 px-2 text-xs" onClick={() => setMode('diff')}>Diff</Button>
+        </div>
       </div>
       {open && (
         <div className="px-2 pb-2">
-          {isLoading && <Skeleton className="h-40 rounded-lg" />}
+          {isLoading && <Skeleton className="rounded-lg" style={{ height: CHART_HEIGHT }} />}
           {!isLoading && data && (
             <ContextChart
               series={[{ key: agentId, label: 'This agent', color, points }]}
@@ -60,7 +64,7 @@ export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)'
               band={band}
               mode={mode}
               xAxis="turn"
-              height={180}
+              height={CHART_HEIGHT}
               onPointClick={onPointClick ? (_key, p) => onPointClick(p.time) : undefined}
             />
           )}

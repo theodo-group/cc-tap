@@ -39,10 +39,6 @@ Two things need checking before we build the panel.
 - We haven't confirmed that the OTel export contains every background call. Run one session through both the export and an intercepting proxy and compare the two lists. If the export misses calls, this feature needs the proxy described under Later.
 - Claude Code's reported session cost covers everything the process spent. The transcript only covers what it logged. The gap between the two might reveal hidden spend on old sessions with no capture at all. The gap also contains pricing error, so measure it on a few captured sessions before showing it to anyone.
 
-### Session diagnosis
-
-The session page has the data to explain a bad session and leaves the user to find the explanation. Add a findings list at the top of each session. It names the most expensive turns, the tool results that filled the context, retry storms, failed agents and the turns where the cache broke. Each finding links to the turn. The Insights page does this per account today. This does it per session.
-
 ### Request diff
 
 Show what changed between two consecutive captured requests. The first use is finding the edit that invalidated the prompt cache.
@@ -73,4 +69,4 @@ Pick from this list after the five observations. None of it is committed.
 
 ## Already on main
 
-The session page has a searchable replay, an Agents tab with workflow runs, a Context tab, time windows and tool-call filters. Live Capture and the Raw API tab work through the local proxy. Cost uses Claude Code's reported total when one covers the session, and flags any model that has no price entry. Team mode has redacted exports, a shared-folder view, a push hub and `cc-tap digest`. A session's Share button exports it as a redacted bundle that a colleague opens with `npx cc-tap --open <file>`; raw API captures are not in it. The CLI has `--demo`, `--open` and builds under a path prefix. [CHANGELOG.md](./CHANGELOG.md) has the detail.
+The session page has a searchable replay, an Agents tab with workflow runs, a Context tab, time windows and tool-call filters. Its Diagnosis list names failed agents, runs of failed tool calls, cache breaks, the most expensive turns and the largest tool results, and links each to its turn. It reads the orchestrator's transcript only: a retry storm or a cache break inside a sub-agent is not reported yet. Live Capture and the Raw API tab work through the local proxy. Cost uses Claude Code's reported total when one covers the session, and flags any model that has no price entry. Team mode has redacted exports, a shared-folder view, a push hub and `cc-tap digest`. A session's Share button exports it as a redacted bundle that a colleague opens with `npx cc-tap --open <file>`; raw API captures are not in it. The CLI has `--demo`, `--open` and builds under a path prefix. [CHANGELOG.md](./CHANGELOG.md) has the detail.

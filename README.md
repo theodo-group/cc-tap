@@ -37,7 +37,7 @@ your real Claude Code history.
 
 | Question | Where to look |
 | --- | --- |
-| Why did a session behave unexpectedly? | Open **Sessions**, select the session, and search its **Replay** for text, thinking, tool inputs, and results. |
+| Why did a session behave unexpectedly? | Open **Sessions**, select the session, and read its **Diagnosis** list. Then search the **Replay** for text, thinking, tool inputs, and results. |
 | Which agent failed or used the context? | Use **Agents** for the workflow timeline and **Context** for token usage; click a chart to open the conversation at that moment. |
 | Why is this session expensive? | Compare the session cost and model breakdown with **Costs**, checking whether the figure is reported or estimated. |
 | What request did Claude Code send? | Start **Live Capture** before launching Claude Code with the provided command, then inspect **Live** or the session's **Raw API** tab. See the [capture caveat](#live-capture). |
@@ -83,6 +83,7 @@ what each version contains. To try changes newer than your version, [run from so
 - File read/write/update tool results parsed into readable cards.
 - Per-turn model, duration, token breakdown, and estimated cost.
 - Compaction events shown alongside the context-size chart.
+- A **Diagnosis** list above the tabs names what explains the session: failed agents, runs of failed tool calls, turns where the prompt cache broke and what that cost, the most expensive turns, and the tool results that filled the context. Each finding opens its turn, agent run or workflow run, and after a jump to a turn a **Back to Diagnosis** button returns to the list. It follows the selected time window.
 - Search across the whole conversation, including thinking and tool inputs/results, in the Replay and agent drawers.
 - Virtualised turn lists and a parsed replay cache for long sessions.
 - **Share** downloads the session as one redacted `.cctap` file that a colleague opens with `npx cc-tap --open <file>`. See [Share a session](#share-a-session).

@@ -32,6 +32,8 @@ import { windowReplay } from '@/lib/windowed-replay'
 import { ReplaySearch } from '@/components/sessions/replay/replay-search'
 import { useReplaySearch } from '@/components/sessions/replay/use-replay-search'
 import { REPLAY_HIGHLIGHTS } from '@/lib/replay-highlight'
+import { DiagnosisPanel } from '@/components/sessions/diagnosis-panel'
+import { diagnoseSession, type FindingLink } from '@/lib/session-diagnosis'
 import { AlertTriangle, MessageSquare, Coins, DollarSign, Clock, Zap, Radio, Bot, Loader2, Gauge } from 'lucide-react'
 
 const fetcher = (url: string) =>
@@ -132,12 +134,25 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
     let undo: (() => void) | undefined
     const stopWaiting = waitForElement(listRoot, turnSelector(uuid), JUMP_TARGET_MOUNT_TIMEOUT_MS, el => { undo = flashTurn(el) })
     return () => { stopWaiting(); undo?.() }
-  }, [tab, listRoot])
+  }, [tab, listRoot, jump])
   const jumpToTurn = (uuid: string) => {
     jumpRef.current = uuid
     const idx = sessionReplay?.turns.findIndex(t => t.uuid === uuid) ?? -1
     if (idx >= 0) setJump(j => ({ index: idx, nonce: (j?.nonce ?? 0) + 1 }))
     setTab('replay')
+  }
+  const findings = useMemo(
+    () => (sessionReplay
+      ? diagnoseSession({ turns: sessionReplay.turns, compactions: sessionReplay.compactions, agents: timeline?.agents, workflows: timeline?.workflows, window: win })
+      : []),
+    [sessionReplay, timeline, win],
+  )
+  const openFinding = (link: FindingLink) => {
+    const agent = link.agent_id ? agentsById.get(link.agent_id) : undefined
+    const run = link.workflow_id ? runById.get(link.workflow_id) : undefined
+    if (link.turn_uuid) jumpToTurn(link.turn_uuid)
+    else if (agent) onSelectAgent(agent)
+    else if (run) onSelectWorkflow(run)
   }
   const jumpToTime = (timeMs: number) => {
     const t = sessionReplay ? turnAtTime(sessionReplay.turns, timeMs) : undefined
@@ -330,6 +345,8 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
             <ShareSessionButton sessionId={id} />
           </div>
         </div>
+
+        <DiagnosisPanel findings={findings} complete={!!timeline} onOpen={openFinding} />
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col overflow-hidden">

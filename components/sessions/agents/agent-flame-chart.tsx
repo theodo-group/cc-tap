@@ -20,7 +20,7 @@ import { WORKFLOW_STATE_LABEL, attemptLabel, groupByRun, isWorkflowFailure, phas
 
 export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
   completed: '#5fb89a',
-  failed:    '#e0824b',
+  failed:    'var(--viz-outcome-failed)',
   killed:    'var(--viz-outcome-killed)',
   running:   '#6b8be6',
   unknown:   '#8a93a3',
