@@ -79,14 +79,19 @@ export function DiagnosisPanel({ findings, complete, onOpen }: Props) {
     <section ref={sectionRef} className="mt-4 scroll-mt-4 rounded-xl border border-border bg-card" aria-label="Session diagnosis">
       <button
         type="button"
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium"
+        className={`group flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-sm font-medium outline-none transition-colors hover:bg-muted/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 ${open ? 'rounded-t-xl' : 'rounded-xl'}`}
         aria-expanded={open}
         onClick={() => setOpen(o => !o)}
       >
-        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-        <Stethoscope className="h-4 w-4" />
+        {open
+          ? <ChevronDown className="h-4 w-4 text-muted-foreground group-hover:text-foreground" aria-hidden />
+          : <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground" aria-hidden />}
+        <Stethoscope className="h-4 w-4" aria-hidden />
         Diagnosis
         <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">{findings.length}</span>
+        <span className="ml-auto text-xs font-normal text-muted-foreground group-hover:text-foreground">
+          {open ? 'Hide' : `Show ${findings.length === 1 ? 'finding' : 'findings'}`}
+        </span>
       </button>
       {open && (
         <ul className="divide-y divide-border border-t border-border">
