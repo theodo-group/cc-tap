@@ -53,7 +53,7 @@ function Legend({ hasEvents, hasWorkflows }: { hasEvents: boolean; hasWorkflows:
       )}
       {hasWorkflows && (
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-4 rounded-sm border border-dashed" style={{ borderColor: OUTCOME_COLORS.failed, background: `${OUTCOME_COLORS.failed}26` }} /> Blocked (never started)
+          <span className="inline-block h-2.5 w-4 rounded-sm border border-dashed" style={{ borderColor: OUTCOME_COLORS.failed, background: `color-mix(in srgb, ${OUTCOME_COLORS.failed} 15%, transparent)` }} /> Blocked (never started)
         </span>
       )}
       <span className="flex items-center gap-1.5">
