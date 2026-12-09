@@ -11,9 +11,9 @@ import { apiFetch } from '@/lib/base-path'
 const fetcher = (url: string) => apiFetch(url).then(r => { if (!r.ok) throw new Error(); return r.json() })
 
 function color(fraction: number) {
-  if (fraction >= 0.9) return 'text-red-500'
-  if (fraction >= 0.7) return 'text-amber-500'
-  return 'text-emerald-500'
+  if (fraction >= 0.9) return 'text-tap-bad'
+  if (fraction >= 0.7) return 'text-tap-warn'
+  return 'text-tap-good'
 }
 
 function useCountdown(resetMs: number | null | undefined) {
@@ -45,14 +45,14 @@ export function UsagePill() {
       title="5-hour block usage (estimated)"
       className="flex items-center gap-1.5 h-8 rounded-md border border-border px-2.5 text-xs hover:bg-accent transition-colors"
     >
-      <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-emerald-500')} />
+      <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-tap-good')} />
       {open ? (
         <>
           <span className={cn('font-semibold tabular-nums', color(block.fraction))}>{pct}</span>
           {countdown && <span className="text-muted-foreground tabular-nums hidden md:inline">· {countdown}</span>}
         </>
       ) : (
-        <span className="text-emerald-500 font-medium">Ready</span>
+        <span className="text-tap-good font-medium">Ready</span>
       )}
     </Link>
   )

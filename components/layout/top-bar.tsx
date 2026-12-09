@@ -101,7 +101,7 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         >
           <Search className="w-3.5 h-3.5" />
           Search
-          <kbd className="ml-1 text-[10px] text-muted-foreground/50 border border-border rounded px-1 font-sans">⌘K</kbd>
+          <kbd className="ml-1 text-[10px] text-muted-foreground border border-border rounded px-1 font-sans">⌘K</kbd>
         </Button>
 
         <Button

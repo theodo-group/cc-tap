@@ -97,6 +97,27 @@
   --color-terminal-red: #f87171;
   --color-terminal-dim: #9ca3af;
   --color-terminal-surface: #0f1117;
+
+  --color-tap-page: var(--tap-page);
+  --color-tap-surface: var(--tap-surface);
+  --color-tap-sunken: var(--tap-sunken);
+  --color-tap-line: var(--tap-line);
+  --color-tap-line-strong: var(--tap-line-strong);
+  --color-tap-ink: var(--tap-ink);
+  --color-tap-ink-2: var(--tap-ink-2);
+  --color-tap-ink-3: var(--tap-ink-3);
+  --color-tap-accent: var(--tap-accent);
+  --color-tap-accent-wash: var(--tap-accent-wash);
+  --color-tap-on-accent: var(--tap-on-accent);
+  --color-tap-good: var(--tap-good);
+  --color-tap-bad: var(--tap-bad);
+  --color-tap-warn: var(--tap-warn);
+  --color-tap-series-1: var(--tap-series-1);
+  --color-tap-series-2: var(--tap-series-2);
+  --color-tap-series-3: var(--tap-series-3);
+  --color-tap-series-4: var(--tap-series-4);
+  --color-tap-series-5: var(--tap-series-5);
+  --color-tap-series-6: var(--tap-series-6);
 }
 
 @theme {
@@ -113,7 +134,7 @@
   --card-foreground: #131316;
   --popover: #ffffff;
   --popover-foreground: #131316;
-  --primary: #f97316;
+  --primary: var(--tap-accent);
   --primary-foreground: #ffffff;
   --secondary: #f1f1f3;
   --secondary-foreground: #131316;
@@ -124,7 +145,7 @@
   --destructive: #dc2626;
   --border: #e8e8eb;
   --input: #e3e3e6;
-  --ring: #f97316;
+  --ring: var(--tap-accent);
   --viz-sky: #1d4ed8;
   --viz-tool-read: #1d4ed8;
   --viz-tool-write: #4338ca;
@@ -206,6 +227,75 @@
   --sidebar-accent-foreground: #f7f8f8;
   --sidebar-border: #2b2c31;
   --sidebar-ring: #d97706;
+}
+
+
+:root {
+  --tap-page: oklch(0.975 0.008 80);
+  --tap-surface: oklch(0.995 0.004 85);
+  --tap-sunken: oklch(0.952 0.01 78);
+  --tap-line: oklch(0.905 0.012 75);
+  --tap-line-strong: oklch(0.625 0.014 70);
+  --tap-ink: oklch(0.215 0.018 50);
+  --tap-ink-2: oklch(0.475 0.016 58);
+  --tap-ink-3: oklch(0.6 0.014 62);
+  --tap-accent: oklch(0.525 0.17 40);
+  --tap-accent-wash: oklch(0.945 0.035 62);
+  --tap-on-accent: oklch(0.995 0.004 85);
+  --tap-good: oklch(0.5 0.1 190);
+  --tap-bad: oklch(0.53 0.19 27);
+  --tap-warn: oklch(0.525 0.12 66);
+  --tap-series-1: #f47230;
+  --tap-series-2: #257de0;
+  --tap-series-3: #00b894;
+  --tap-series-4: #6a4ce2;
+  --tap-series-5: #ee7fac;
+  --tap-series-6: #f2a600;
+}
+.dark {
+  --tap-page: oklch(0.155 0.009 50);
+  --tap-surface: oklch(0.198 0.01 52);
+  --tap-sunken: oklch(0.235 0.011 54);
+  --tap-line: oklch(0.285 0.012 55);
+  --tap-line-strong: oklch(0.52 0.014 60);
+  --tap-ink: oklch(0.965 0.022 85);
+  --tap-ink-2: oklch(0.775 0.018 72);
+  --tap-ink-3: oklch(0.62 0.016 68);
+  --tap-accent: oklch(0.735 0.165 52);
+  --tap-accent-wash: oklch(0.27 0.045 50);
+  --tap-on-accent: oklch(0.155 0.009 50);
+  --tap-good: oklch(0.84 0.11 185);
+  --tap-bad: oklch(0.7 0.17 22);
+  --tap-warn: oklch(0.83 0.14 82);
+  --tap-series-1: #e76624;
+  --tap-series-2: #338ced;
+  --tap-series-3: #00a888;
+  --tap-series-4: #9887ef;
+  --tap-series-5: #e24d8b;
+  --tap-series-6: #d28e05;
+}
+
+.tap {
+  --background: var(--tap-page);
+  --foreground: var(--tap-ink);
+  --card: var(--tap-surface);
+  --card-foreground: var(--tap-ink);
+  --popover: var(--tap-surface);
+  --popover-foreground: var(--tap-ink);
+  --primary: var(--tap-accent);
+  --primary-foreground: var(--tap-on-accent);
+  --secondary: var(--tap-sunken);
+  --secondary-foreground: var(--tap-ink);
+  --muted: var(--tap-sunken);
+  --muted-foreground: var(--tap-ink-2);
+  --accent: var(--tap-sunken);
+  --accent-foreground: var(--tap-ink);
+  --destructive: var(--tap-bad);
+  --border: var(--tap-line);
+  --input: var(--tap-line-strong);
+  --ring: var(--tap-accent);
+  background: var(--tap-page);
+  color: var(--tap-ink);
 }
 
 @layer base {
