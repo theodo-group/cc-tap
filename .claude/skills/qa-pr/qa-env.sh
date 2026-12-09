@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Boots the app under test on fictional demo data, in a throwaway worktree, so it
-# never touches ~/.claude or collides with a `next dev` already running in the checkout.
+# Boots the app under test on fictional demo data and its own state dir, in a throwaway
+# worktree, so it never touches ~/.claude or ~/.cc-lens, never inherits the caller's
+# CC_LENS_* settings, and never collides with a `next dev` already running in the checkout.
 #
 #   qa-env.sh up [<pr-number>|<ref>] [--base-path /qa]   prints QA_DIR, URL, REF
 #   qa-env.sh down <QA_DIR>
@@ -54,7 +55,8 @@ up() {
   port=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
   (
     cd "$dir/repo"
-    CLAUDE_CONFIG_DIR="$dir/demo/.claude" CC_LENS_DEMO=1 CC_TAP_BASE_PATH="$base_path" \
+    for v in $(compgen -e | grep -E '^(CC_LENS_|CC_TAP_)'); do unset "$v"; done
+    CLAUDE_CONFIG_DIR="$dir/demo/.claude" CC_LENS_CONFIG_DIR="$dir/demo/state" CC_LENS_DEMO=1 CC_TAP_BASE_PATH="$base_path" \
       nohup npx next dev --webpack -H 127.0.0.1 -p "$port" > "$dir/dev.log" 2>&1 &
     echo $! > "$dir/server.pid"
   )

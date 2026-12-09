@@ -61,6 +61,19 @@ jobs:
             echo "head=$head"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Load CI tools from the workflow's revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-tools
+          sparse-checkout: |
+            .github/scripts
+            .claude/skills/qa-pr/qa-env.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Move CI tools out of the workspace
+        run: mv ci-tools "$RUNNER_TEMP/ci-tools"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,4 +147,4 @@ jobs:
           SUMMARY: ${{ runner.temp }}/review-summary.md
         run: |
           [ -s "$SUMMARY" ] || { echo "::warning::The review wrote no summary."; exit 0; }
-          .github/scripts/upsert-pr-comment.sh "$REPO" "$NUMBER" claude-review "$SUMMARY"
+          "$RUNNER_TEMP/ci-tools/.github/scripts/upsert-pr-comment.sh" "$REPO" "$NUMBER" claude-review "$SUMMARY"

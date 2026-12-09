@@ -2,7 +2,9 @@ name: Claude browser QA
 
 # Runs the PR on demo data and has the browser-qa agent judge it from the frontend and
 # product side, once when the PR opens or leaves draft. Comment `@claude qa` to run it again.
-# Advisory: a `hold` verdict turns the check red, but the check is not required to merge.
+# Advisory: a `hold` verdict or no verdict turns the check red, but the check is not required
+# to merge. claude-code-action restores .claude/ from main before Claude starts, so the QA
+# runs the browser-qa agent and qa-pr skill from main, never a PR's copy.
 # The comment trigger runs the copy of this file on main, so it only works once this is merged.
 
 on:
@@ -21,8 +23,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'bin/generate-sample.js'
-      - '.claude/agents/browser-qa.md'
-      - '.claude/skills/qa-pr/**'
+      - '.claude/skills/qa-pr/qa-env.sh'
+      - '.github/scripts/**'
       - '.github/workflows/claude-qa.yml'
   issue_comment:
     types: [created]
@@ -79,6 +81,19 @@ jobs:
             echo "head=$head"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Load CI tools from the workflow's revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-tools
+          sparse-checkout: |
+            .github/scripts
+            .claude/skills/qa-pr/qa-env.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Move CI tools out of the workspace
+        run: mv ci-tools "$RUNNER_TEMP/ci-tools"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,8 +118,8 @@ jobs:
       - name: Serve the PR on demo data
         id: env
         env:
-          NUMBER: ${{ steps.pr.outputs.number }}
-        run: .claude/skills/qa-pr/qa-env.sh up "$NUMBER" >> "$GITHUB_OUTPUT"
+          HEAD: ${{ steps.pr.outputs.head }}
+        run: '"$RUNNER_TEMP/ci-tools/.claude/skills/qa-pr/qa-env.sh" up "$HEAD" >> "$GITHUB_OUTPUT"'
 
       - name: QA
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
@@ -181,12 +196,15 @@ jobs:
             echo
             echo "<sub>Commit ${{ steps.pr.outputs.head }} on fictional demo data · [evidence](${ARTIFACT_URL:-$RUN_URL}) · comment \`@claude qa\` to rerun</sub>"
           } >> "$body"
-          .github/scripts/upsert-pr-comment.sh "$REPO" "$NUMBER" claude-browser-qa "$body"
+          "$RUNNER_TEMP/ci-tools/.github/scripts/upsert-pr-comment.sh" "$REPO" "$NUMBER" claude-browser-qa "$body"
 
-      - name: Fail on hold
+      - name: Fail on hold or no verdict
         env:
           QA_DIR: ${{ steps.env.outputs.QA_DIR }}
         run: |
           verdict=$(cat "$QA_DIR/verdict" 2>/dev/null || echo missing)
           echo "Verdict: $verdict"
-          [ "$verdict" != "hold" ]
+          case "$verdict" in
+            ship|"ship with follow-ups") ;;
+            *) exit 1 ;;
+          esac
