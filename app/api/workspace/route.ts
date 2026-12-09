@@ -5,11 +5,12 @@ import {
   readConfigDir,
   readSettings,
 } from '@/lib/claude-reader'
+import { readMcpServers } from '@/lib/settings-reader'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const [skills, plugins, agents, commands, rules, outputStyles, workflows, settings] =
+  const [skills, plugins, agents, commands, rules, outputStyles, workflows, settings, mcpServers] =
     await Promise.all([
       readSkills(),
       readInstalledPlugins(),
@@ -19,6 +20,7 @@ export async function GET() {
       readConfigDir('output-styles'),
       readConfigDir('workflows'),
       readSettings(),
+      readMcpServers(),
     ])
 
   const hooksValue = settings.hooks
@@ -49,5 +51,6 @@ export async function GET() {
     outputStyles,
     workflows,
     hooks,
+    mcpServers,
   })
 }

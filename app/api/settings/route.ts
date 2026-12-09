@@ -1,13 +1,23 @@
 import { NextResponse } from 'next/server'
-import { readSettings, getClaudeStorageBytes } from '@/lib/claude-reader'
-import { maskSecrets } from '@/lib/mask-secrets'
+import { getSessions } from '@/lib/claude-reader'
+import { getClaudeStorage, readAppSettings, readSettingsLayers } from '@/lib/settings-reader'
+import { mergeSettingsLayers, settingAt } from '@/lib/effective-settings'
+import { forecastRetention } from '@/lib/transcript-retention'
+import type { SettingsResponse } from '@/types/claude'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET() {
-  const [settings, storageBytes] = await Promise.all([
-    readSettings(),
-    getClaudeStorageBytes(),
+  const [sessions, layers, storage] = await Promise.all([
+    getSessions(),
+    readSettingsLayers(),
+    getClaudeStorage(),
   ])
-  return NextResponse.json({ settings: maskSecrets(settings), storageBytes })
+  const cleanupPeriodDays = settingAt(mergeSettingsLayers(layers), ['cleanupPeriodDays'])?.value
+  const body: SettingsResponse = {
+    retention: forecastRetention(sessions, cleanupPeriodDays, Date.now()),
+    storage,
+    app: await readAppSettings(sessions),
+  }
+  return NextResponse.json(body)
 }

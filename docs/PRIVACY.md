@@ -12,7 +12,9 @@ profile. The dashboard may display:
 - Session metadata, prompts, assistant responses, and thinking.
 - Tool calls and results, token usage, and costs.
 - Project paths, git branches, and language signals.
-- Command history, todos, plans, memories, settings, skills, plugins, and MCP config.
+- Command history, todos, plans, memories, settings, skills, plugins, and MCP config,
+  including each project's `.claude/settings*.json` and `.mcp.json` and the machine's
+  managed settings.
 - Sub-agent transcripts and Workflow records/scripts.
 
 These files can contain private prompts, source code, command output, credentials
@@ -80,7 +82,9 @@ Whatever the bind address, the server answers only requests addressed to
 `localhost`, an IP address, this machine's name, or a name listed in
 `CC_LENS_ALLOWED_HOSTS`, and refuses writes whose `Origin` is another site. This
 stops a web page from reaching the dashboard through DNS rebinding. The settings
-API masks `env` and `headers` values and credential-named fields.
+API masks `env` and `headers` values and credential-named fields. The MCP list shows
+a server's name, transport, URL origin, and command with at most one
+package or script name, never its env, headers or other arguments.
 
 The `push` command sends data to the selected hub; use HTTPS or another protected
 transport for remote sharing. Live Capture forwards requests upstream. npm also

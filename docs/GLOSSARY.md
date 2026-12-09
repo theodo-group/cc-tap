@@ -92,6 +92,13 @@ aliases (see [ARCHITECTURE.md](./ARCHITECTURE.md#boundaries)), which the entry n
 - **Inspector DB / payloads**: the SQLite index `~/.cc-lens/inspector.db` (schema `proxy/schema.sql`) and the gzipped bodies in `~/.cc-lens/payloads/`.
 - **Raw API tab**: a session's captures, shown with the request anatomy view. *Code*: `components/sessions/raw-api/`.
 
+## Settings
+
+- **Settings scope**: which file a Claude Code setting comes from: `managed` (the machine's `managed-settings.json` and `managed-settings.d/`), `local` (a project's `.claude/settings.local.json`), `project` (its `.claude/settings.json`) or `user` (`~/.claude/settings.json`), highest precedence first. *Code*: `SettingsScope`, `SettingsLayer`; `readSettingsLayers` in `lib/settings-reader.ts`. *Not*: an MCP scope, which has its own `user`/`local`/`project` files.
+- **Effective settings**: what Claude Code applies in a project once the scopes merge: objects key by key, lists combined, other values from the highest scope. *Code*: `EffectiveSetting`, `mergeSettingsLayers`, `summarizeSettings` in `lib/effective-settings.ts`. Flags, MDM profiles and server-managed settings are not read.
+- **Cleanup period**: `cleanupPeriodDays`, how long after a session was last used Claude Code deletes its files (30 days by default). *Code*: `forecastRetention`, `DEFAULT_CLEANUP_PERIOD_DAYS` in `lib/transcript-retention.ts`. *Not*: Live Capture retention (`CC_LENS_RETENTION_DAYS`).
+- **MCP server scope**: where an MCP server is configured: `user` (`~/.claude.json` `mcpServers`), `local` (`~/.claude.json` `projects.<path>.mcpServers`) or `project` (`<path>/.mcp.json`). *Code*: `McpScope`, `McpServerInfo`; `readMcpServers` in `lib/settings-reader.ts`.
+
 ## Tools and workspace
 
 - **Tool category**: the group a tool name falls in (`file-io`, `shell`, `agent`, `web`, `planning`, `todo`, `skill`, `mcp`, `other`). *Code*: `ToolCategory`, `categorizeTool` in `lib/tool-categories.ts`. *Not*: a launch: `TaskCreate`, `TaskUpdate` and the other task-list tools are filed under `agent`.
@@ -111,7 +118,7 @@ Code or UI that disagrees with a term above, kept for a follow-up rename PR.
 
 | Term | Competing name | Where |
 | --- | --- | --- |
-| cc-tap | "Claude Code Lens" / "CC Tap" / "claude-code-lens" / "cc-lens" / "cc-board" / "Claude Code Analytics" | `app/layout.tsx:43`, `bin/cli.js:51`; `components/layout/sidebar-logo.tsx:72`; `app/settings/page.tsx:85`, `app/tasks/page.tsx:141`, `app/plans/page.tsx:241`; `app/insights/page.tsx:112`, `app/team/page.tsx:107-108`; `app/usage/page.tsx:223`; `app/page.tsx:8`, `app/sessions/page.tsx:46` |
+| cc-tap | "Claude Code Lens" / "CC Tap" / "claude-code-lens" / "cc-lens" / "cc-board" / "Claude Code Analytics" | `app/layout.tsx:43`, `bin/cli.js:51`; `components/layout/sidebar-logo.tsx:72`; `app/tasks/page.tsx:141`, `app/plans/page.tsx:241`; `app/insights/page.tsx:112`, `app/team/page.tsx:107-108`; `app/usage/page.tsx:223`; `app/page.tsx:8`, `app/sessions/page.tsx:46` |
 | Sub-agent | `uses_task_agent` also set by `TodoWrite` and the task-list tools (`Task*`) | `lib/claude-reader.ts:206` |
 | Turn | context chart "Turn N" = `assistantOrdinal` | `components/sessions/context/context-chart.tsx:102, 328` |
 | Turn | "Turn {turn_index}", 0-based over all lines | `components/sessions/replay/session-sidebar.tsx:141` |

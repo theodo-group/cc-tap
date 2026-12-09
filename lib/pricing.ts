@@ -103,14 +103,22 @@ function loadUserOverrides(): Record<string, ModelPricing> {
 
 let cachedPricing: Record<string, TokenPricing> | null = null
 let cachedKeysLongestFirst: string[] = []
+let cachedOverrideModels: string[] = []
 function getPricingTable(): Record<string, TokenPricing> {
   if (cachedPricing) return cachedPricing
-  const merged: Record<string, ModelPricing> = { ...DEFAULT_PRICING_PER_MTOK, ...loadUserOverrides() }
+  const overrides = loadUserOverrides()
+  cachedOverrideModels = Object.keys(overrides)
+  const merged: Record<string, ModelPricing> = { ...DEFAULT_PRICING_PER_MTOK, ...overrides }
   const perToken: Record<string, TokenPricing> = {}
   for (const [k, v] of Object.entries(merged)) perToken[k] = toPerToken(v)
   cachedPricing = perToken
   cachedKeysLongestFirst = Object.keys(perToken).sort((a, b) => b.length - a.length)
   return perToken
+}
+
+export function pricingOverrideModels(): string[] {
+  getPricingTable()
+  return cachedOverrideModels
 }
 
 export function rateTable(): RateRow[] {
