@@ -83,7 +83,7 @@ what each version contains. To try changes newer than your version, [run from so
 - File read/write/update tool results parsed into readable cards.
 - Per-turn model, duration, token breakdown, and estimated cost.
 - Compaction events shown alongside the context-size chart.
-- A **Diagnosis** list above the tabs names what explains the session: failed agents, runs of failed tool calls, turns where the prompt cache broke and what that cost, the most expensive turns, and the tool results that filled the context. Each finding opens the turn or the agent. It follows the selected time window.
+- A **Diagnosis** list above the tabs names what explains the session: failed agents, runs of failed tool calls, turns where the prompt cache broke and what that cost, the most expensive turns, and the tool results that filled the context. Each finding opens its turn, agent run or workflow run, and after a jump to a turn a **Back to Diagnosis** button returns to the list. It follows the selected time window.
 - Search across the whole conversation, including thinking and tool inputs/results, in the Replay and agent drawers.
 - Virtualised turn lists and a parsed replay cache for long sessions.
 - **Share** downloads the session as one redacted `.cctap` file that a colleague opens with `npx cc-tap --open <file>`. See [Share a session](#share-a-session).

@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Finding, FindingLink } from '@/lib/session-diagnosis'
 import { Button } from '@/components/ui/button'
-import { ChevronDown, ChevronRight, Stethoscope } from 'lucide-react'
+import { ArrowUp, Bot, ChevronDown, ChevronRight, MessageSquare, Stethoscope, Workflow as WorkflowIcon } from 'lucide-react'
 
 const SEVERITY: Record<Finding['severity'], { dot: string; label: string }> = {
   high:   { dot: 'bg-red-500',   label: 'High impact' },
@@ -17,10 +17,56 @@ interface Props {
   onOpen(link: FindingLink): void
 }
 
+function linkKey(link: FindingLink): string {
+  return `${link.turn_uuid ?? link.agent_id ?? link.workflow_id}:${link.label}`
+}
+
+function LinkTarget({ link }: { link: FindingLink }) {
+  if (link.turn_uuid) return <MessageSquare aria-hidden />
+  if (link.workflow_id) return <WorkflowIcon aria-hidden />
+  return <Bot aria-hidden />
+}
+
+function linkTitle(link: FindingLink): string {
+  if (link.turn_uuid) return `Open ${link.label.split(' · ')[0]} in the Replay`
+  if (link.workflow_id) return `Open the workflow run ${link.label.replace(/^Workflow /, '')}`
+  return `Open the agent run ${link.label}`
+}
+
 export function DiagnosisPanel({ findings, complete, onOpen }: Props) {
   const [open, setOpen] = useState(true)
+  const sectionRef = useRef<HTMLElement>(null)
+  const [cameFrom, setCameFrom] = useState<string | null>(null)
+  const [inView, setInView] = useState(true)
+  const hasFindings = findings.length > 0
 
-  if (findings.length === 0) {
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return
+    let wasAway = false
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.isIntersecting)
+      if (entry.isIntersecting && wasAway) setCameFrom(null)
+      wasAway = !entry.isIntersecting
+    })
+    observer.observe(section)
+    return () => observer.disconnect()
+  }, [hasFindings])
+
+  const openLink = (link: FindingLink) => {
+    if (link.turn_uuid) setCameFrom(linkKey(link))
+    onOpen(link)
+  }
+
+  const goBack = () => {
+    const section = sectionRef.current
+    if (!section) return
+    section.scrollIntoView({ block: 'start' })
+    section.querySelector<HTMLButtonElement>(`[data-link-key="${CSS.escape(cameFrom ?? '')}"]`)?.focus({ preventScroll: true })
+    setCameFrom(null)
+  }
+
+  if (!hasFindings) {
     return (
       <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
         <Stethoscope className="h-3.5 w-3.5" />
@@ -30,7 +76,7 @@ export function DiagnosisPanel({ findings, complete, onOpen }: Props) {
   }
 
   return (
-    <section className="mt-4 rounded-xl border border-border bg-card" aria-label="Session diagnosis">
+    <section ref={sectionRef} className="mt-4 scroll-mt-4 rounded-xl border border-border bg-card" aria-label="Session diagnosis">
       <button
         type="button"
         className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-medium"
@@ -53,12 +99,15 @@ export function DiagnosisPanel({ findings, complete, onOpen }: Props) {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {f.links.map(link => (
                     <Button
-                      key={`${link.turn_uuid ?? link.agent_id ?? link.workflow_id}:${link.label}`}
+                      key={linkKey(link)}
+                      data-link-key={linkKey(link)}
                       variant="outline"
-                      size="sm"
-                      className="h-6 px-2 text-[11px] tabular-nums"
-                      onClick={() => onOpen(link)}
+                      size="xs"
+                      className="text-[11px] tabular-nums"
+                      title={linkTitle(link)}
+                      onClick={() => openLink(link)}
                     >
+                      <LinkTarget link={link} />
                       {link.label}
                     </Button>
                   ))}
@@ -70,6 +119,17 @@ export function DiagnosisPanel({ findings, complete, onOpen }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {cameFrom && !inView && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={goBack}
+          className="fixed top-4 left-1/2 z-40 -translate-x-1/2 rounded-full bg-background/95 shadow-lg backdrop-blur"
+        >
+          <ArrowUp aria-hidden />
+          Back to Diagnosis
+        </Button>
       )}
     </section>
   )
