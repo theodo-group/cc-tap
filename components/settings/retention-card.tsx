@@ -63,7 +63,7 @@ export function RetentionCard({ retention }: { retention: RetentionForecast }) {
             will go in the sweep after your next Claude Code session starts.
           </p>
         )}
-        {thisWeek.length === 0 && next && (
+        {thisWeek.length === 0 && retention.overdue === 0 && next && (
           <p className="text-xs text-muted-foreground">Nothing is deleted this week. The next session goes {timeUntil(next.expires_in_hours)}.</p>
         )}
         {thisWeek.length > 0 && (

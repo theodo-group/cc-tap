@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { summarizeSettings, type SettingFact } from '@/lib/effective-settings'
 import { pluralize } from '@/lib/decode'
+import { cn } from '@/lib/utils'
 import { JsonValue, inlineJson } from './json-value'
 import { ScopeBadge } from './scope-badge'
 import type { EffectiveSetting, EffectiveSettingsResponse, ProjectSummary, SettingsLayer } from '@/types/claude'
@@ -85,8 +86,10 @@ export function EffectiveSettingsCard() {
   const query = project === USER_ONLY ? '' : `?project=${encodeURIComponent(project)}`
   const { data, error } = useSWR<EffectiveSettingsResponse>(`/api/settings/effective${query}`, fetcher, { keepPreviousData: true })
 
-  const facts = data ? summarizeSettings(data.effective) : []
-  const conflicts = data?.effective.filter(e => e.overridden.length > 0).length ?? 0
+  const shown = error ? undefined : data
+  const stale = shown !== undefined && (shown.project?.slug ?? USER_ONLY) !== project
+  const facts = shown ? summarizeSettings(shown.effective) : []
+  const conflicts = shown?.effective.filter(e => e.overridden.length > 0).length ?? 0
 
   return (
     <Card>
@@ -112,10 +115,10 @@ export function EffectiveSettingsCard() {
           </Select>
         </div>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className={cn('space-y-5', stale && 'opacity-50')} aria-busy={stale}>
         {error && <p className="text-sm text-red-500">Could not read settings: {String(error)}</p>}
-        {!data && !error && <Skeleton className="h-48 rounded-lg" />}
-        {data && (
+        {!shown && !error && <Skeleton className="h-48 rounded-lg" />}
+        {shown && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {facts.map(f => <FactTile key={f.id} fact={f} />)}
@@ -123,7 +126,7 @@ export function EffectiveSettingsCard() {
 
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">Files read, highest precedence first</p>
-              {data.layers.map(l => <LayerRow key={l.path} layer={l} />)}
+              {shown.layers.map(l => <LayerRow key={l.path} layer={l} />)}
               <p className="text-xs text-muted-foreground/70 pt-1">
                 Not visible here: --settings flags, MDM profiles, registry policies and server-managed settings.
               </p>
@@ -131,7 +134,7 @@ export function EffectiveSettingsCard() {
 
             <details className="group">
               <summary className="cursor-pointer text-sm font-medium select-none">
-                Every setting ({data.effective.length}){conflicts > 0 && `, ${conflicts} overridden`}
+                Every setting ({shown.effective.length}){conflicts > 0 && `, ${conflicts} overridden`}
               </summary>
               <div className="overflow-x-auto mt-3">
                 <table className="w-full text-left">
@@ -144,7 +147,7 @@ export function EffectiveSettingsCard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.effective.map(s => <SettingRow key={s.path.join('\u0000')} setting={s} />)}
+                    {shown.effective.map(s => <SettingRow key={s.path.join('\u0000')} setting={s} />)}
                   </tbody>
                 </table>
               </div>
@@ -153,7 +156,7 @@ export function EffectiveSettingsCard() {
             <details>
               <summary className="cursor-pointer text-sm font-medium select-none">Raw files</summary>
               <div className="space-y-3 mt-3">
-                {data.layers.filter(l => l.exists).map(l => (
+                {shown.layers.filter(l => l.exists).map(l => (
                   <div key={l.path} className="rounded-lg border border-border p-3">
                     <div className="flex items-center gap-2 mb-2">
                       <ScopeBadge scope={l.scope} />

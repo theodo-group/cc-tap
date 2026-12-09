@@ -83,7 +83,7 @@ Whatever the bind address, the server answers only requests addressed to
 `CC_LENS_ALLOWED_HOSTS`, and refuses writes whose `Origin` is another site. This
 stops a web page from reaching the dashboard through DNS rebinding. The settings
 API masks `env` and `headers` values and credential-named fields. The MCP list shows
-a server's name, transport, URL without its query, and command with at most one
+a server's name, transport, URL origin, and command with at most one
 package or script name, never its env, headers or other arguments.
 
 The `push` command sends data to the selected hub; use HTTPS or another protected

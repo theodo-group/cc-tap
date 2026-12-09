@@ -42,8 +42,16 @@ async function readJsonObject(file: string): Promise<{ exists: boolean; value: R
     if (isPlainObject(parsed)) return { exists: true, value: parsed }
     return { exists: true, value: {}, error: 'Not a JSON object' }
   } catch (e) {
-    return { exists: true, value: {}, error: `Invalid JSON: ${(e as Error).message}` }
+    return { exists: true, value: {}, error: jsonErrorLocation(e) }
   }
+}
+
+function jsonErrorLocation(error: unknown): string {
+  const message = error instanceof Error ? error.message : ''
+  const lineColumn = message.match(/line (\d+) column (\d+)/)
+  if (lineColumn) return `Invalid JSON at line ${lineColumn[1]}, column ${lineColumn[2]}`
+  const position = message.match(/position (\d+)/)
+  return position ? `Invalid JSON at character ${position[1]}` : 'Invalid JSON'
 }
 
 async function readLayer(scope: SettingsScope, file: string): Promise<SettingsLayer> {
@@ -84,19 +92,33 @@ export async function readSettingsLayers(options: { projectPath?: string; manage
   return [...managed, ...(local ? [local] : []), ...(project ? [project] : []), user]
 }
 
+async function looseFileBytes(dir: string): Promise<number> {
+  let dirents: import('fs').Dirent[] = []
+  try {
+    dirents = await fs.readdir(dir, { withFileTypes: true })
+  } catch {}
+  const sizes = await Promise.all(dirents.filter(d => !d.isDirectory()).map(d => entrySize(path.join(dir, d.name), false)))
+  return sizes.reduce((a, b) => a + b, 0)
+}
+
 export async function getClaudeStorage(): Promise<ClaudeStorage> {
   const root = claudePath()
   let dirents: import('fs').Dirent[] = []
   try {
     dirents = await fs.readdir(root, { withFileTypes: true })
   } catch {}
+  const slugs = await listProjectSlugs()
+  const sized = await mapPool(slugs, 8, async slug => ({ slug, bytes: await dirSize(claudePath('projects', slug)) }))
+  const projectsBytes = sized.reduce((sum, p) => sum + p.bytes, await looseFileBytes(claudePath('projects')))
+
   const entries = await Promise.all(
-    dirents.map(async d => ({ name: d.isDirectory() ? `${d.name}/` : d.name, bytes: await entrySize(path.join(root, d.name), d.isDirectory()) })),
+    dirents.map(async d => ({
+      name: d.isDirectory() ? `${d.name}/` : d.name,
+      bytes: d.isDirectory() && d.name === 'projects' ? projectsBytes : await entrySize(path.join(root, d.name), d.isDirectory()),
+    })),
   )
   entries.sort((a, b) => b.bytes - a.bytes)
 
-  const slugs = await listProjectSlugs()
-  const sized = await mapPool(slugs, 8, async slug => ({ slug, bytes: await dirSize(claudePath('projects', slug)) }))
   const top = sized.sort((a, b) => b.bytes - a.bytes).slice(0, TOP_PROJECTS)
   const projects = await Promise.all(top.map(async p => ({ ...p, path: await resolveProjectPath(p.slug) })))
 
@@ -125,8 +147,7 @@ function firstPositionalArg(args: string[]): string | undefined {
 function targetOf(cfg: Record<string, unknown>): string {
   if (typeof cfg.url === 'string') {
     try {
-      const url = new URL(cfg.url)
-      return `${url.origin}${url.pathname === '/' ? '' : url.pathname}`
+      return new URL(cfg.url).origin
     } catch {
       return ''
     }
@@ -136,7 +157,7 @@ function targetOf(cfg: Record<string, unknown>): string {
   return [path.basename(cfg.command), firstPositionalArg(args)].filter(Boolean).join(' ')
 }
 
-/** What a server runs or calls, without its env, headers, or arguments that may carry credentials */
+/** What a server runs or calls: a URL's origin, or a command with at most one package or script name; never env, headers or other arguments */
 export function describeMcpServers(servers: unknown, scope: McpScope, project?: string): McpServerInfo[] {
   if (!isPlainObject(servers)) return []
   return Object.entries(servers)
