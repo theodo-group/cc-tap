@@ -6,31 +6,33 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import { ProjectCard } from '@/components/projects/project-card'
 import { ProjectTrends } from '@/components/projects/project-trends'
+import { ProjectTable, type ProjectSortKey } from '@/components/projects/project-table'
 import type { ProjectSummary, ProjectTrend } from '@/types/claude'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Search, AlertTriangle, ArrowUpDown } from 'lucide-react'
+import { Search, AlertTriangle } from 'lucide-react'
 import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
-type SortKey = 'last_active' | 'estimated_cost' | 'session_count' | 'total_duration_minutes'
+type SortKey = ProjectSortKey
 type TrendRange = '7d' | '30d' | '90d'
+type View = 'table' | 'cards' | 'trends'
 
 const SORT_OPTIONS: { k: SortKey; label: string }[] = [
-  { k: 'last_active',            label: 'Recent'   },
-  { k: 'estimated_cost',         label: 'Cost'     },
-  { k: 'session_count',          label: 'Sessions' },
-  { k: 'total_duration_minutes', label: 'Time'     },
+  { k: 'last_active',          label: 'Last active' },
+  { k: 'estimated_cost',       label: 'Cost'        },
+  { k: 'session_count',        label: 'Sessions'    },
+  { k: 'total_active_minutes', label: 'Active time' },
 ]
 
 export default function ProjectsPage() {
   const [trendRange, setTrendRange] = useState<TrendRange>('30d')
-  const [activeTab, setActiveTab] = useState<'grid' | 'trends'>('grid')
+  const [activeTab, setActiveTab] = useState<View>('table')
   const { data, error, isLoading } = useSWR<{ projects: ProjectSummary[] }>(
     '/api/projects', fetcher, { refreshInterval: 5_000 }
   )
@@ -76,10 +78,11 @@ export default function ProjectsPage() {
           </Alert>
         )}
 
-        <Tabs value={activeTab} onValueChange={v => setActiveTab(v as 'grid' | 'trends')} className="space-y-4">
+        <Tabs value={activeTab} onValueChange={v => setActiveTab(v as View)} className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <TabsList>
-              <TabsTrigger value="grid">Grid</TabsTrigger>
+              <TabsTrigger value="table">Table</TabsTrigger>
+              <TabsTrigger value="cards">Cards</TabsTrigger>
               <TabsTrigger value="trends">Trends</TabsTrigger>
             </TabsList>
 
@@ -97,11 +100,13 @@ export default function ProjectsPage() {
             )}
           </div>
 
-          <TabsContent value="grid" className="space-y-4">
+          {activeTab !== 'trends' && (
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
               <div className="relative flex-1 w-full sm:max-w-xs">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
+                  type="search"
+                  aria-label="Search projects"
                   placeholder="Search projects…"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
@@ -109,9 +114,9 @@ export default function ProjectsPage() {
                 />
               </div>
               <div className="flex items-center gap-2 ml-auto">
-                <ArrowUpDown className="w-4 h-4 text-muted-foreground" />
+                <span id="project-sort-label" className="text-sm text-muted-foreground">Sort by</span>
                 <Select value={sort} onValueChange={v => setSort(v as SortKey)}>
-                  <SelectTrigger className="w-36">
+                  <SelectTrigger className="w-36" aria-labelledby="project-sort-label">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -122,25 +127,38 @@ export default function ProjectsPage() {
                 </Select>
               </div>
             </div>
+          )}
 
-            {isLoading && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-                {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}
-              </div>
-            )}
+          {(['table', 'cards'] as const).map(view => (
+            <TabsContent key={view} value={view} className="space-y-4">
+              {isLoading && view === 'table' && (
+                <div className="space-y-2">
+                  {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 rounded" />)}
+                </div>
+              )}
+              {isLoading && view === 'cards' && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}
+                </div>
+              )}
 
-            {sorted.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-                {sorted.map(p => <ProjectCard key={p.slug} project={p} />)}
-              </div>
-            )}
+              {sorted.length > 0 && view === 'table' && (
+                <ProjectTable projects={sorted} sort={sort} onSort={setSort} />
+              )}
 
-            {!isLoading && sorted.length === 0 && (
-              <div className="text-center py-16 text-muted-foreground text-sm">
-                {search ? 'No projects match your search.' : 'No projects found in ~/.claude/'}
-              </div>
-            )}
-          </TabsContent>
+              {sorted.length > 0 && view === 'cards' && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {sorted.map(p => <ProjectCard key={p.slug} project={p} />)}
+                </div>
+              )}
+
+              {!isLoading && sorted.length === 0 && (
+                <div className="text-center py-16 text-muted-foreground text-sm">
+                  {search ? 'No projects match your search.' : 'No projects found in ~/.claude/'}
+                </div>
+              )}
+            </TabsContent>
+          ))}
 
           <TabsContent value="trends">
             {trendsError && (
