@@ -22,7 +22,7 @@ product or asks it a question it could not answer. Paraphrased, not quoted.
 | 13 | The Wrapped banner is broken in the light theme | 15 | **Resolved**: banner on the tap tokens in both themes |
 | 14 | No consistent colour palette across the app | 11 | **Resolved for the prototype and shell**: [tokens.md](tokens.md). **Deferred**: moving the other 16 pages onto the tokens |
 | 15 | The footer hover is broken | | Resolved on `main` (footer replaced by the version number). Not re-tested |
-| 16 | An unexplained letter in a screenshot | | **Needs clarification**: most likely the Next.js dev-tools "N" badge, which overlaps the sidebar footer in dev mode (visible in this review's dev screenshots; absent in production builds). If so, `devIndicators: false` in `next.config.ts` removes it |
+| 16 | An unexplained letter in a screenshot | **Resolved**: it was the Next.js dev-tools badge covering the version number; `devIndicators: false` in `next.config.ts` removes it |
 | 17 | After a crash, needed the ids of the sessions from five minutes earlier to resume them | 12 | **Resolved in the prototype**: Overview's "Pick up where you left off" has a "resume" button per session that copies `claude --resume <id>` |
 | 18 | Pages without a `g` keyboard shortcut | | **Deferred**: tracked as an issue by the maintainer; merging pages reduces the number needed |
 | 19 | The sidebar animation feels laggy | | Resolved on `fix/motion-audit` (transform-only slide), not on `main` yet |
