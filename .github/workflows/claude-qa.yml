@@ -122,6 +122,8 @@ jobs:
           # Ubuntu runner's AppArmor profile blocks Chrome's user-namespace sandbox.
           AGENT_BROWSER_ARGS: --no-sandbox
           AGENT_BROWSER_ALLOWED_DOMAINS: 127.0.0.1
+          # Headless runs exit while background subagents are still working.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
