@@ -64,12 +64,12 @@ jobs:
           read -r cross base head < <(gh pr view "$NUMBER" -R "$REPO" \
             --json isCrossRepository,baseRefOid,headRefOid \
             -q '"\(.isCrossRepository) \(.baseRefOid) \(.headRefOid)"')
+          if [ -n "$COMMENT_ID" ]; then
+            gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
+          fi
           if [ "$cross" = "true" ]; then
             echo "::error::Claude browser QA does not run on pull requests from forks."
             exit 1
-          fi
-          if [ -n "$COMMENT_ID" ]; then
-            gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
           fi
           {
             echo "number=$NUMBER"
@@ -101,7 +101,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
 
       - name: Install agent-browser and Chrome
         run: |
@@ -123,6 +122,7 @@ jobs:
           AGENT_BROWSER_ALLOWED_DOMAINS: 127.0.0.1
           # Headless runs exit while background subagents are still working.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -156,7 +156,7 @@ jobs:
             --max-turns 80
             --add-dir /tmp/cc-tap-qa
             --allowedTools "Agent,Read,Grep,Glob,Write,Bash(agent-browser:*),Bash(sleep:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*)"
-            --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
+            --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**),Bash(* --executable-path*),Bash(* --args*),Bash(* --allowed-domains*),Bash(* --extension*),Bash(* --profile*),Bash(* --cdp*)"
 
       - name: Stop the app
         if: ${{ !cancelled() && steps.env.outputs.QA_DIR != '' }}
@@ -176,6 +176,8 @@ jobs:
             ${{ steps.env.outputs.QA_DIR }}/videos
             ${{ steps.env.outputs.QA_DIR }}/dev.log
             ${{ steps.env.outputs.QA_DIR }}/install.log
+            ${{ steps.env.outputs.QA_DIR }}/comment.md
+            ${{ steps.env.outputs.QA_DIR }}/verdict
           if-no-files-found: ignore
           retention-days: 14
 

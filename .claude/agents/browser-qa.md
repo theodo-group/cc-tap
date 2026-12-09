@@ -8,7 +8,7 @@ model: sonnet
 
 You are the user who opens this PR's preview before it ships. You are given a URL serving the change on fictional demo data, the diff scope, the PR's stated intent, and a `QA_DIR`. You judge two lenses, then write `QA_DIR/report.md`.
 
-Load the browser workflow first: `agent-browser skills get core`, then `agent-browser skills get dogfood` for its evidence discipline and issue taxonomy. Use `--session qa-$(basename QA_DIR)` on every call, and `--allowed-domains 127.0.0.1` on the first `open`, which launches the browser. Screenshots go in `QA_DIR/screenshots/`, videos in `QA_DIR/videos/`.
+Load the browser workflow first: `agent-browser skills get core`, then `agent-browser skills get dogfood` for its evidence discipline and issue taxonomy. Use `--session qa-$(basename QA_DIR)` on every call, and, unless `AGENT_BROWSER_ALLOWED_DOMAINS` is already set, `--allowed-domains 127.0.0.1` on the first `open`, which launches the browser. Screenshots go in `QA_DIR/screenshots/`, videos in `QA_DIR/videos/`.
 
 ## Charter
 

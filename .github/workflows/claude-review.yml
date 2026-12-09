@@ -71,7 +71,9 @@ jobs:
           persist-credentials: false
 
       - name: Move CI tools out of the workspace
-        run: mv ci-tools "$RUNNER_TEMP/ci-tools"
+        run: |
+          mv ci-tools "$RUNNER_TEMP/ci-tools"
+          mkdir "$RUNNER_TEMP/review-out"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,6 +87,7 @@ jobs:
         env:
           # Headless runs exit while background subagents are still working.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -124,7 +127,7 @@ jobs:
                For comment-sicko deletions, post one inline comment per deleted comment with an
                empty `suggestion` block, at most 10; list the rest in the summary.
 
-            6. Write the summary comment to `${{ runner.temp }}/review-summary.md`. The workflow
+            6. Write the summary comment to `${{ runner.temp }}/review-out/review-summary.md`. The workflow
                posts it, or updates the one from an earlier run. Give it:
                - a one-line verdict
                - a table with one row per lens (bugs, security, performance, UX, comments):
@@ -136,7 +139,7 @@ jobs:
           claude_args: >-
             --model claude-opus-5-5
             --max-turns 80
-            --add-dir ${{ runner.temp }}
+            --add-dir ${{ runner.temp }}/review-out
             --allowedTools "Agent,Read,Grep,Glob,Write,Bash(git diff:*),Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ steps.pr.outputs.number }}/comments),mcp__github_inline_comment__create_inline_comment"
             --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch"
 
@@ -146,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ steps.pr.outputs.number }}
-          SUMMARY: ${{ runner.temp }}/review-summary.md
+          SUMMARY: ${{ runner.temp }}/review-out/review-summary.md
         run: |
           [ -s "$SUMMARY" ] || { echo "::warning::The review wrote no summary."; exit 0; }
           "$RUNNER_TEMP/ci-tools/.github/scripts/upsert-pr-comment.sh" "$REPO" "$NUMBER" claude-review "$SUMMARY"
