@@ -39,6 +39,7 @@ jobs:
       ) || (
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request &&
+        github.event.issue.user.type != 'Bot' &&
         startsWith(github.event.comment.body, '@claude qa') &&
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
@@ -102,9 +103,6 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-
       - name: Install agent-browser and Chrome
         run: |
           npm install -g agent-browser@0.45.0 --no-audit --no-fund
@@ -114,9 +112,10 @@ jobs:
         id: env
         env:
           HEAD: ${{ steps.pr.outputs.head }}
-        run: '"$RUNNER_TEMP/ci-tools/.claude/skills/qa-pr/qa-env.sh" up "$HEAD" >> "$GITHUB_OUTPUT"'
+        run: '"$RUNNER_TEMP/ci-tools/.claude/skills/qa-pr/qa-env.sh" up "$HEAD" --docker >> "$GITHUB_OUTPUT"'
 
       - name: QA
+        id: qa
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
           # Ubuntu runner's AppArmor profile blocks Chrome's user-namespace sandbox.
@@ -159,6 +158,12 @@ jobs:
             --allowedTools "Agent,Read,Grep,Glob,Write,Bash(agent-browser:*),Bash(sleep:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*)"
             --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
 
+      - name: Stop the app
+        if: ${{ !cancelled() && steps.env.outputs.QA_DIR != '' }}
+        env:
+          QA_DIR: ${{ steps.env.outputs.QA_DIR }}
+        run: '"$RUNNER_TEMP/ci-tools/.claude/skills/qa-pr/qa-env.sh" down "$QA_DIR"'
+
       - name: Upload evidence
         id: evidence
         if: ${{ !cancelled() && steps.env.outputs.QA_DIR != '' }}
@@ -181,14 +186,17 @@ jobs:
           REPO: ${{ github.repository }}
           NUMBER: ${{ steps.pr.outputs.number }}
           QA_DIR: ${{ steps.env.outputs.QA_DIR }}
+          SERVED: ${{ steps.env.outcome }}
           ARTIFACT_URL: ${{ steps.evidence.outputs.artifact-url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           body="$RUNNER_TEMP/qa-comment.md"
           if [ -s "$QA_DIR/comment.md" ]; then
             cat "$QA_DIR/comment.md" > "$body"
+          elif [ "$SERVED" != success ]; then
+            echo "**Browser QA: no verdict.** The app did not start; see \`install.log\` and \`dev.log\` in the evidence." > "$body"
           else
-            echo "**Browser QA: no verdict.** The app did not start or the QA ended early; see the [run log]($RUN_URL) and \`dev.log\` in the evidence." > "$body"
+            echo "**Browser QA: no verdict.** The QA ended before writing one; see the [run log]($RUN_URL)." > "$body"
           fi
           {
             echo
@@ -200,9 +208,8 @@ jobs:
         env:
           QA_DIR: ${{ steps.env.outputs.QA_DIR }}
         run: |
-          verdict=$(cat "$QA_DIR/verdict" 2>/dev/null | tr '[:upper:]' '[:lower:]' | xargs)
-          echo "Verdict: ${verdict:-missing}"
+          verdict=$({ cat "$QA_DIR/verdict" 2>/dev/null || true; } | tr '[:upper:]' '[:lower:]' | xargs)
           case "$verdict" in
-            ship|"ship with follow-ups") ;;
-            *) exit 1 ;;
+            ship|"ship with follow-ups") echo "Verdict: $verdict" ;;
+            *) echo "::error::Browser QA verdict: ${verdict:-missing}"; exit 1 ;;
           esac
