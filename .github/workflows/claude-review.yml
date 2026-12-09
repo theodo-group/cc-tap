@@ -82,6 +82,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Allow sandboxes on the runner
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat > /dev/null
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Review
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:

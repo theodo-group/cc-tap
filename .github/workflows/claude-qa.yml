@@ -102,6 +102,11 @@ jobs:
         with:
           node-version: 24
 
+      - name: Allow sandboxes on the runner
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat > /dev/null
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Install agent-browser and Chrome
         run: |
           npm install -g agent-browser@0.45.0 --no-audit --no-fund
@@ -117,8 +122,6 @@ jobs:
         id: qa
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
-          # Ubuntu runner's AppArmor profile blocks Chrome's user-namespace sandbox.
-          AGENT_BROWSER_ARGS: --no-sandbox
           AGENT_BROWSER_ALLOWED_DOMAINS: 127.0.0.1
           # Headless runs exit while background subagents are still working.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
