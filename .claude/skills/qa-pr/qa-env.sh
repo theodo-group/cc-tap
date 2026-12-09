@@ -25,6 +25,7 @@ up() {
   local slug ref
   if [ -z "$target" ]; then
     slug="wt-$(git -C "$ROOT" branch --show-current | tr '/' '-')"
+    [ "$slug" = wt- ] && slug="wt-$(git -C "$ROOT" rev-parse --short HEAD)"
     ref=$(git -C "$ROOT" rev-parse HEAD)
   elif [[ "$target" =~ ^[0-9]+$ ]]; then
     slug="pr-$target"
@@ -42,6 +43,7 @@ up() {
   if [ -d "$dir/repo" ] || [ -d "$dir/src" ] || [ -f "$dir/container" ]; then
     down "$dir"
   fi
+  rm -rf "$dir"
   mkdir -p "$dir/screenshots" "$dir/videos"
   echo "QA_DIR=$dir"
 
