@@ -9,6 +9,7 @@ import type { UsageResponse } from '@/app/usage/page'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDuration, formatRelativeDate, pathToSlug, pluralize } from '@/lib/decode'
 import { isScratchProject } from '@/lib/fold-tail'
+import { ANOMALY_LOOKBACK_DAYS, ANOMALY_MEDIAN_MULTIPLE } from '@/lib/spend-anomaly'
 import { DailyBars } from './daily-bars'
 import { DeltaNote, Hero, LoadError, Notice, Section, StatStrip, TapLink, TapPage } from './primitives'
 import { RangeToggle } from './range-toggle'
@@ -82,7 +83,7 @@ export function OverviewLab() {
         >
           {anomalies.length > 0 && (
             <p className="text-sm text-tap-ink-2">
-              {anomalies.length} of the last 14 days cost far more than usual.{' '}
+              {anomalies.length} of the last {ANOMALY_LOOKBACK_DAYS} days cost far more than usual.{' '}
               <TapLink href="/lab/insights">See which <ArrowRight aria-hidden className="size-3.5" /></TapLink>
             </p>
           )}
@@ -130,7 +131,7 @@ export function OverviewLab() {
         {anomalies.length > 0 && (
           <p className="text-xs text-tap-ink-2">
             <span aria-hidden className="mr-1.5 inline-block size-2.5 rounded-sm bg-tap-series-1 align-middle" />
-            Only the last 14 days are checked: an orange day cost at least 3× the median day before it, and its label says how many times.
+            Only the last {ANOMALY_LOOKBACK_DAYS} days are checked: an orange day cost at least {ANOMALY_MEDIAN_MULTIPLE}× the median day before it, and its label says how many times.
           </p>
         )}
       </Section>

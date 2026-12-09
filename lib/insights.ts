@@ -1,6 +1,7 @@
 import type { SessionMeta, ModelUsage } from '@/types/claude'
 import { getPricing, estimateTotalCostFromModel, cacheEfficiency, isSyntheticModel, sessionCost } from '@/lib/pricing'
 import { ESTIMATED_PLAN_CAPS } from '@/lib/usage-windows'
+import { ANOMALY_BASELINE_DAYS, ANOMALY_LOOKBACK_DAYS, ANOMALY_MEDIAN_MULTIPLE } from '@/lib/spend-anomaly'
 
 export type InsightSeverity = 'high' | 'medium' | 'info'
 
@@ -163,10 +164,7 @@ function detectPlanOptimizer(monthlyRunRate: number): Insight | null {
   }
 }
 
-const ANOMALY_LOOKBACK_DAYS = 14
-const BASELINE_DAYS = 7
 const MIN_BASELINE_DAYS = 3
-const ANOMALY_MEDIAN_MULTIPLE = 3
 const MIN_ANOMALY_USD = 5
 
 export function detectSpendAnomalies(dailyCosts: Array<{ date: string; cost: number }>, today = new Date()): SpendAnomaly[] {
@@ -178,7 +176,7 @@ export function detectSpendAnomalies(dailyCosts: Array<{ date: string; cost: num
   const anomalies: SpendAnomaly[] = []
   for (let i = 0; i < sorted.length; i++) {
     if (sorted[i].date < cutoffStr) continue
-    const trailing = sorted.slice(Math.max(0, i - BASELINE_DAYS), i).map(d => d.cost).sort((a, b) => a - b)
+    const trailing = sorted.slice(Math.max(0, i - ANOMALY_BASELINE_DAYS), i).map(d => d.cost).sort((a, b) => a - b)
     if (trailing.length < MIN_BASELINE_DAYS) continue
     const median = trailing[Math.floor(trailing.length / 2)]
     if (sorted[i].cost > Math.max(median * ANOMALY_MEDIAN_MULTIPLE, MIN_ANOMALY_USD)) {

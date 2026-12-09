@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { ANOMALY_LOOKBACK_DAYS } from '@/lib/spend-anomaly'
 import { DailyBars } from './daily-bars'
 import { Hero, LoadError, Notice, Section, TapPage } from './primitives'
 import { RangeToggle } from './range-toggle'
@@ -99,7 +100,7 @@ export function InsightsLab() {
         )}
       </Section>
 
-      <Section kicker="Anomalies" title={anomalies.length ? `${anomalies.length} of the last 14 days far above the usual` : 'No unusual days in the last 14 days'}>
+      <Section kicker="Anomalies" title={anomalies.length ? `${anomalies.length} of the last ${ANOMALY_LOOKBACK_DAYS} days far above the usual` : `No unusual days in the last ${ANOMALY_LOOKBACK_DAYS} days`}>
         {daily ? (
           <DailyBars
             days={daily}
