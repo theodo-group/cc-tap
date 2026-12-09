@@ -42,14 +42,16 @@ export function UsagePill() {
   return (
     <Link
       href="/usage"
-      title="5-hour block usage (estimated)"
+      title="Estimated use of the 5-hour usage window, and the time until it resets"
+      aria-label={open ? `5-hour usage window ${pct} used${countdown ? `, resets in ${countdown}` : ''}` : '5-hour usage window ready'}
       className="flex items-center gap-1.5 h-8 rounded-md border border-border px-2.5 text-xs hover:bg-accent transition-colors"
     >
       <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-tap-good')} />
       {open ? (
         <>
+          <span className="text-muted-foreground hidden lg:inline">5h block</span>
           <span className={cn('font-semibold tabular-nums', color(block.fraction))}>{pct}</span>
-          {countdown && <span className="text-muted-foreground tabular-nums hidden md:inline">· {countdown}</span>}
+          {countdown && <span className="text-muted-foreground tabular-nums hidden md:inline">· resets in {countdown}</span>}
         </>
       ) : (
         <span className="text-tap-good font-medium">Ready</span>
