@@ -390,6 +390,7 @@ export function OverviewClient() {
           trend={rangeMetrics.costTrend}
           sparkData={rangeMetrics.costSpark}
           accentColor="#34d399"
+          goodWhen="down"
         />
 
         <Card className="sm:col-span-2 lg:col-span-3">
@@ -399,7 +400,7 @@ export function OverviewClient() {
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle>Usage Over Time</CardTitle>
                   {hasMessageTrend && (
-                    <Delta value={rangeMetrics.messageTrend!} variant="badge">
+                    <Delta value={rangeMetrics.messageTrend!} variant="badge" goodWhen="none">
                       <DeltaIcon variant="trend" />
                       <DeltaValue />
                     </Delta>

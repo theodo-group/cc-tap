@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Delta, DeltaIcon, DeltaValue } from '@/components/delta'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useTheme } from '@/components/theme-provider'
+import type { GoodDirection } from '@/lib/delta-tone'
 
 interface StatCardProps {
   title: string
@@ -15,6 +16,7 @@ interface StatCardProps {
   trend?: number
   sparkData?: number[]
   accentColor?: string
+  goodWhen?: GoodDirection
 }
 
 function resolveChartColor(accentColor: string | undefined, theme: 'light' | 'dark'): string {
@@ -29,7 +31,7 @@ function resolveChartColor(accentColor: string | undefined, theme: 'light' | 'da
   }
 }
 
-export function StatCard({ title, value, numericValue, format, description, trend, sparkData, accentColor }: StatCardProps) {
+export function StatCard({ title, value, numericValue, format, description, trend, sparkData, accentColor, goodWhen = 'none' }: StatCardProps) {
   const { theme } = useTheme()
   const resolvedAccent = resolveChartColor(accentColor, theme)
   const hasTrend = trend !== undefined && !isNaN(trend)
@@ -46,7 +48,7 @@ export function StatCard({ title, value, numericValue, format, description, tren
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">{title}</span>
           {hasTrend && (
-            <Delta value={trend!} variant="badge" className="px-1.5 py-0 text-[11px]">
+            <Delta value={trend!} variant="badge" goodWhen={goodWhen} className="px-1.5 py-0 text-[11px]">
               <DeltaIcon variant="trend" />
               <DeltaValue />
             </Delta>
