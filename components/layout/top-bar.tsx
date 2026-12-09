@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { mutate } from 'swr'
 import { Search, RefreshCw, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,33 +18,11 @@ interface TopBarProps {
   className?: string
 }
 
-function formatTimestamp(d: Date) {
-  return d.toLocaleString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-}
-
 export function TopBar({ title, subtitle, className }: TopBarProps) {
   const router = useRouter()
   const { setMobileOpen } = useSidebar()
   const { toast } = useToast()
   const [refreshing, setRefreshing] = useState(false)
-  const [now, setNow] = useState<string>('')
-
-  useEffect(() => {
-    const update = () => setNow(formatTimestamp(new Date()))
-    const initial = window.setTimeout(update, 0)
-    const interval = window.setInterval(update, 1000)
-    return () => {
-      window.clearTimeout(initial)
-      window.clearInterval(interval)
-    }
-  }, [])
 
   async function handleRefresh() {
     setRefreshing(true)
@@ -71,14 +49,7 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
     >
       <div className="min-w-0">
         <h1 className="text-base font-semibold text-foreground truncate">{title}</h1>
-        {subtitle && (
-          <p className="text-xs text-muted-foreground truncate" suppressHydrationWarning>
-            {subtitle}{now ? ` · ${now}` : ''}
-          </p>
-        )}
-        {!subtitle && now && (
-          <p className="text-xs text-muted-foreground" suppressHydrationWarning>{now}</p>
-        )}
+        {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
