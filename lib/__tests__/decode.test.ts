@@ -113,5 +113,10 @@ describe('formatSpend', () => {
   it('keeps cents below a hundred dollars', () => {
     expect(formatSpend(40.15)).toBe('$40.15')
     expect(formatSpend(0)).toBe('$0.00')
+    expect(formatSpend(0.288)).toBe('$0.29')
+  })
+
+  it('says less than a cent instead of rounding a real cost to zero', () => {
+    expect(formatSpend(0.004)).toBe('<$0.01')
   })
 })

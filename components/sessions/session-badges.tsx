@@ -1,5 +1,36 @@
 'use client'
 
+import { Bot, Brain, Globe, Plug, Zap, type LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+export type SessionFlag = 'compacted' | 'agents' | 'mcp' | 'web' | 'thinking' | 'no-thinking'
+
+export const SESSION_FLAGS: Record<SessionFlag, { icon: LucideIcon; label: string; description: string }> = {
+  compacted: { icon: Zap, label: 'Compacted', description: 'The context was compacted at least once' },
+  agents: { icon: Bot, label: 'Agents', description: 'Launched sub-agents' },
+  mcp: { icon: Plug, label: 'MCP', description: 'Called an MCP tool' },
+  web: { icon: Globe, label: 'Web', description: 'Searched or fetched the web' },
+  thinking: { icon: Brain, label: 'Thinking', description: 'Used extended thinking' },
+  'no-thinking': { icon: Brain, label: 'No thinking', description: 'Never used extended thinking' },
+}
+
+export function FlagBadge({ flag, className }: { flag: SessionFlag; className?: string }) {
+  const { icon: Icon, label, description } = SESSION_FLAGS[flag]
+  return (
+    <span
+      title={description}
+      className={cn(
+        'inline-flex h-5 items-center gap-1 whitespace-nowrap rounded border border-border bg-muted/50 px-1.5 text-[12px] font-medium text-foreground',
+        flag === 'no-thinking' && 'text-muted-foreground',
+        className,
+      )}
+    >
+      <Icon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+      {label}
+    </span>
+  )
+}
+
 interface BadgeProps {
   has_compaction?: boolean
   uses_task_agent?: boolean
@@ -7,6 +38,7 @@ interface BadgeProps {
   uses_web_search?: boolean
   uses_web_fetch?: boolean
   has_thinking?: boolean
+  thinking?: 'when-used' | 'when-missing'
 }
 
 export function SessionBadges({
@@ -16,34 +48,19 @@ export function SessionBadges({
   uses_web_search,
   uses_web_fetch,
   has_thinking,
+  thinking = 'when-used',
 }: BadgeProps) {
+  const flags: SessionFlag[] = []
+  if (has_compaction) flags.push('compacted')
+  if (uses_task_agent) flags.push('agents')
+  if (uses_mcp) flags.push('mcp')
+  if (uses_web_search || uses_web_fetch) flags.push('web')
+  if (thinking === 'when-used' && has_thinking) flags.push('thinking')
+  if (thinking === 'when-missing' && has_thinking === false) flags.push('no-thinking')
+  if (flags.length === 0) return null
   return (
     <div className="flex flex-wrap gap-1">
-      {has_compaction && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[12px] font-medium bg-amber-500/20 text-amber-400 border border-amber-500/30">
-          ⚡ compacted
-        </span>
-      )}
-      {uses_task_agent && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[12px] font-medium bg-purple-500/20 text-purple-400 border border-purple-500/30">
-          🤖 agent
-        </span>
-      )}
-      {uses_mcp && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[12px] font-medium bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/30">
-          🔌 mcp
-        </span>
-      )}
-      {(uses_web_search || uses_web_fetch) && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[12px] font-medium bg-green-500/20 text-green-400 border border-green-500/30">
-          🔍 web
-        </span>
-      )}
-      {has_thinking && (
-        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[12px] font-medium bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-          🧠 thinking
-        </span>
-      )}
+      {flags.map(f => <FlagBadge key={f} flag={f} />)}
     </div>
   )
 }

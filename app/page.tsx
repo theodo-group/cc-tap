@@ -5,7 +5,7 @@ export default function OverviewPage() {
   return (
     <div className="flex flex-col min-h-screen">
       <TopBar
-        title="Claude Code Analytics"
+        title="Overview"
         subtitle="Real-time monitoring dashboard for Claude Code"
       />
       <OverviewClient />

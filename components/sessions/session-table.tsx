@@ -1,17 +1,22 @@
 'use client'
 
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { Fragment, useState, useMemo, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { SessionBadges } from './session-badges'
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { SESSION_FLAGS, SessionBadges, type SessionFlag } from './session-badges'
+import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatCost, formatDuration, formatDateTime, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
+import { formatCost, formatDuration, formatSpend, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
+import { findContinuations } from '@/lib/session-continuations'
+import { ACTIVE_GAP_LIMIT_MS } from '@/lib/active-time'
+import { cn } from '@/lib/utils'
 import type { SessionMetrics, SessionWithFacet, SessionsWindowSummary } from '@/types/claude'
 
 const PAGE_SIZE = 25
 
-type SortKey = 'start_time' | 'duration_minutes' | 'total_messages' | 'estimated_cost' | 'tool_calls' | 'total_tokens'
+type SortKey = 'start_time' | 'active_minutes' | 'total_messages' | 'estimated_cost' | 'tool_calls' | 'total_tokens'
 type SortDir = 'asc' | 'desc'
 
 interface Props {
@@ -33,23 +38,49 @@ function rowMetrics(s: SessionWithFacet): RowMetrics {
   return s.slice ? { shown: s.slice, whole, agentCount, estimated } : { shown: whole, agentCount, estimated }
 }
 
+const dayHeading = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+const timeOfDay = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+const dayAndTime = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const localDay = (iso: string) => new Date(iso).toDateString()
+
+type FilterFlag = Extract<SessionFlag, 'compacted' | 'agents' | 'mcp'>
+const FILTERS: FilterFlag[] = ['compacted', 'agents', 'mcp']
+const HAS_FLAG: Record<FilterFlag, (s: SessionWithFacet) => boolean | undefined> = {
+  compacted: s => s.has_compaction,
+  agents: s => s.uses_task_agent,
+  mcp: s => s.uses_mcp,
+}
+
 function SortHeader({
-  label, k, sortKey, sortDir, onSort,
+  label, k, sortKey, sortDir, onSort, align = 'right',
 }: {
   label: string
   k: SortKey
   sortKey: SortKey
   sortDir: SortDir
   onSort: (k: SortKey) => void
+  align?: 'left' | 'right'
 }) {
   const active = sortKey === k
+  const Icon = !active ? ArrowUpDown : sortDir === 'desc' ? ArrowDown : ArrowUp
   return (
-    <button
-      onClick={() => onSort(k)}
-      className={`text-left text-[12px] font-bold uppercase tracking-wider whitespace-nowrap hover:text-foreground transition-colors ${active ? 'text-primary' : 'text-muted-foreground'}`}
+    <th
+      scope="col"
+      aria-sort={active ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'}
+      className={cn('px-3 py-2', align === 'right' ? 'text-right' : 'text-left')}
     >
-      {label} {active ? (sortDir === 'desc' ? '↓' : '↑') : ''}
-    </button>
+      <button
+        type="button"
+        onClick={() => onSort(k)}
+        className={cn(
+          'inline-flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors hover:text-foreground',
+          active ? 'text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        {label}
+        <Icon className={cn('size-3', !active && 'opacity-60')} aria-hidden />
+      </button>
+    </th>
   )
 }
 
@@ -57,9 +88,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('start_time')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [page, setPage] = useState(1)
-  const [filterCompacted, setFilterCompacted] = useState(false)
-  const [filterAgent, setFilterAgent] = useState(false)
-  const [filterMcp, setFilterMcp] = useState(false)
+  const [filters, setFilters] = useState<Record<FilterFlag, boolean>>({ compacted: false, agents: false, mcp: false })
   const [search, setSearch] = useState('')
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null)
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
@@ -67,9 +96,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
 
   const filtered = useMemo(() => {
     let s = sessions
-    if (filterCompacted) s = s.filter(x => x.has_compaction)
-    if (filterAgent)     s = s.filter(x => x.uses_task_agent)
-    if (filterMcp)       s = s.filter(x => x.uses_mcp)
+    for (const f of FILTERS) if (filters[f]) s = s.filter(HAS_FLAG[f])
     if (search) {
       const q = search.toLowerCase()
       s = s.filter(x =>
@@ -80,7 +107,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
       )
     }
     return s
-  }, [sessions, filterCompacted, filterAgent, filterMcp, search])
+  }, [sessions, filters, search])
 
   const metrics = useMemo(() => {
     const m = new Map<string, RowMetrics>()
@@ -88,12 +115,14 @@ export function SessionTable({ sessions, windowSummary }: Props) {
     return m
   }, [sessions])
 
+  const continues = useMemo(() => findContinuations(sessions), [sessions])
+
   const sorted = useMemo(() => {
     const value = (s: SessionWithFacet): number => {
       const m = metrics.get(s.session_id)!
       switch (sortKey) {
         case 'start_time': return new Date(s.start_time).getTime()
-        case 'duration_minutes': return m.shown.duration_minutes
+        case 'active_minutes': return m.shown.active_minutes
         case 'total_messages': return messages(m.shown)
         case 'tool_calls': return m.shown.orchestrator_tool_calls
         case 'total_tokens': return metricTokens(m.shown)
@@ -147,53 +176,50 @@ export function SessionTable({ sessions, windowSummary }: Props) {
     setFocusedIdx(null)
   }
 
+  const groupByDay = sortKey === 'start_time'
+  const filteredOut = filtered.length !== sessions.length
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 items-center">
-        <input
-          type="text"
-          placeholder="Search project or prompt..."
-          value={search}
-          onChange={e => { setSearch(e.target.value); setPage(1); setFocusedIdx(null) }}
-          className="bg-muted border border-border rounded px-2 py-1 text-[13px] text-foreground placeholder:text-muted-foreground/50 outline-none focus:border-primary/50 w-52"
-        />
-        <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-          <input
-            type="checkbox"
-            checked={filterCompacted}
-            onChange={e => { setFilterCompacted(e.target.checked); setPage(1); setFocusedIdx(null) }}
-            className="accent-amber-500"
+      <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
+        <div className="relative w-64">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            aria-label="Search sessions by project or prompt"
+            placeholder="Search project or prompt…"
+            value={search}
+            onChange={e => { setSearch(e.target.value); setPage(1); setFocusedIdx(null) }}
+            className="h-8 pl-8 text-[13px]"
           />
-          ⚡ compacted
-        </label>
-        <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-          <input
-            type="checkbox"
-            checked={filterAgent}
-            onChange={e => { setFilterAgent(e.target.checked); setPage(1); setFocusedIdx(null) }}
-            className="accent-purple-500"
-          />
-          🤖 agent
-        </label>
-        <label className="flex items-center gap-1.5 text-[13px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-          <input
-            type="checkbox"
-            checked={filterMcp}
-            onChange={e => { setFilterMcp(e.target.checked); setPage(1); setFocusedIdx(null) }}
-            className="accent-blue-500"
-          />
-          🔌 mcp
-        </label>
-        <span className="ml-auto text-[13px] text-muted-foreground">
+        </div>
+        <fieldset className="flex flex-wrap items-center gap-3">
+          <legend className="sr-only">Only sessions that</legend>
+          {FILTERS.map(f => {
+            const { icon: Icon, label } = SESSION_FLAGS[f]
+            return (
+              <label key={f} className="flex items-center gap-1.5 text-[13px] text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
+                <input
+                  type="checkbox"
+                  checked={filters[f]}
+                  onChange={e => { setFilters(prev => ({ ...prev, [f]: e.target.checked })); setPage(1); setFocusedIdx(null) }}
+                  className="accent-primary"
+                />
+                <Icon className="size-3.5" aria-hidden />
+                {label}
+              </label>
+            )
+          })}
+        </fieldset>
+        <span className="ml-auto text-[13px] text-muted-foreground" aria-live="polite">
           {windowSummary ? (
             <>
-              <span className="text-foreground">{windowSummary.sessions}</span> {pluralize(windowSummary.sessions, 'session')} ·{' '}
-              <span className="text-foreground">{formatTokens(windowSummary.tokens)}</span> tokens ·{' '}
-              <span className="text-primary font-mono">{formatCost(windowSummary.cost)}</span> in this time window
-              {filtered.length !== windowSummary.sessions && <> · {filtered.length} shown</>}
+              <span className="text-foreground [font-variant-numeric:tabular-nums]">{formatTokens(windowSummary.tokens)}</span> tokens ·{' '}
+              <span className="text-foreground [font-variant-numeric:tabular-nums]">{formatSpend(windowSummary.cost)}</span> in this time window
+              {filteredOut && <> · {filtered.length.toLocaleString()} of {sessions.length.toLocaleString()} match</>}
             </>
           ) : (
-            <>{filtered.length} {pluralize(filtered.length, 'session')}</>
+            filteredOut && <>{filtered.length.toLocaleString()} of {sessions.length.toLocaleString()} match</>
           )}
         </span>
       </div>
@@ -204,14 +230,14 @@ export function SessionTable({ sessions, windowSummary }: Props) {
           <table className="w-full text-[13px]">
             <thead>
               <tr className="border-b border-border bg-muted">
-                <th className="px-3 py-2 text-left"><SortHeader label="Date" k="start_time" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} /></th>
-                <th className="px-3 py-2 text-left"><span className="text-[12px] font-bold uppercase tracking-wider text-muted-foreground">Project</span></th>
-                <th className="px-3 py-2 text-right"><SortHeader label="Dur" k="duration_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} /></th>
-                <th className="px-3 py-2 text-right"><SortHeader label="Msgs" k="total_messages" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} /></th>
-                <th className="px-3 py-2 text-right"><SortHeader label="Tools" k="tool_calls" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} /></th>
-                <th className="px-3 py-2 text-right"><SortHeader label="Tokens" k="total_tokens" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} /></th>
-                <th className="px-3 py-2 text-right"><SortHeader label="Cost" k="estimated_cost" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} /></th>
-                <th className="px-3 py-2 text-left"><span className="text-[12px] font-bold uppercase tracking-wider text-muted-foreground">Flags</span></th>
+                <SortHeader label={groupByDay ? 'Time' : 'Started'} k="start_time" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="left" />
+                <th scope="col" className="w-full px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Session</th>
+                <SortHeader label="Active" k="active_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader label="Messages" k="total_messages" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader label="Tool calls" k="tool_calls" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader label="Tokens" k="total_tokens" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader label="Cost" k="estimated_cost" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
+                <th scope="col" className="px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Flags</th>
               </tr>
             </thead>
             <tbody>
@@ -219,30 +245,38 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                 const m = metrics.get(s.session_id)!
                 const projectName = projectDisplayName(s.project_path ?? '')
                 const sessionTitle = s.ai_title || s.first_prompt
+                const newDay = groupByDay && (i === 0 || localDay(paginated[i - 1].start_time) !== localDay(s.start_time))
+                const earlier = continues.get(s.session_id)
 
                 return (
+                  <Fragment key={s.session_id}>
+                  {newDay && (
+                    <tr className="border-b border-border bg-background">
+                      <th scope="colgroup" colSpan={8} className="px-3 pt-4 pb-1.5 text-left text-[12px] font-semibold text-foreground">
+                        {dayHeading(s.start_time)}
+                      </th>
+                    </tr>
+                  )}
                   <tr
-                    key={s.session_id}
                     ref={el => { rowRefs.current[i] = el }}
                     className={[
                       'border-b border-border/50 hover:bg-muted transition-colors',
-                      i % 2 === 0 ? '' : 'bg-muted/30',
                       i === focusedIdx ? 'ring-2 ring-primary ring-inset bg-muted' : '',
                     ].join(' ')}
                   >
-                    <td className="px-3 py-2 font-mono text-muted-foreground whitespace-nowrap">
+                    <td className="px-3 py-2 align-top text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <span>{formatDateTime(s.start_time)}</span>
+                          <span>{groupByDay ? timeOfDay(s.start_time) : dayAndTime(s.start_time)}</span>
                         </TooltipTrigger>
-                        <TooltipContent side="right" className="font-mono text-xs">
-                          {formatDateTime(s.start_time)} → {formatDateTime(s.last_activity ?? s.start_time)}
+                        <TooltipContent side="right" className="text-xs">
+                          {dayAndTime(s.start_time)} → {dayAndTime(s.last_activity ?? s.start_time)}
                         </TooltipContent>
                       </Tooltip>
                       {s.slice?.partial && (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <span className="ml-1.5 px-1 rounded text-[10px] uppercase tracking-wider bg-amber-500/15 text-amber-500 cursor-help">partial</span>
+                            <span className="ml-1.5 px-1 rounded text-[10px] uppercase tracking-wider bg-muted text-muted-foreground cursor-help">partial</span>
                           </TooltipTrigger>
                           <TooltipContent side="right" className="text-xs">
                             Session extends outside the time window; metrics count only the turns inside it
@@ -250,7 +284,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         </Tooltip>
                       )}
                     </td>
-                    <td className="px-3 py-2 max-w-[200px]">
+                    <td className="px-3 py-2 align-top max-w-0">
                       <Link
                         href={`/sessions/${s.session_id}`}
                         className="text-foreground hover:text-primary transition-colors font-medium truncate block"
@@ -259,27 +293,36 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         {projectName}
                       </Link>
                       {sessionTitle && (
-                        <p className="text-muted-foreground/60 truncate text-[12px]" title={sessionTitle}>
-                          {sessionTitle.slice(0, 60)}
+                        <p className="text-muted-foreground truncate text-[12px]" title={sessionTitle}>
+                          {sessionTitle}
+                        </p>
+                      )}
+                      {earlier && (
+                        <p className="text-[12px] text-muted-foreground">
+                          Continues{' '}
+                          <Link href={`/sessions/${earlier}`} className="underline underline-offset-2 hover:text-foreground">
+                            an earlier session
+                          </Link>{' '}
+                          (resumed or forked), so their first messages are the same
                         </p>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right text-muted-foreground whitespace-nowrap">
-                      <SlicedValue value={formatDuration(m.shown.duration_minutes)} whole={m.whole && formatDuration(m.whole.duration_minutes)} />
+                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                      <ActiveCell metrics={m} />
                     </td>
-                    <td className="px-3 py-2 text-right text-muted-foreground">
+                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
                       <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
                     </td>
-                    <td className="px-3 py-2 text-right text-muted-foreground">
+                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
                       <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-muted-foreground">
+                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
                       <TokensCell metrics={m} />
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-primary">
+                    <td className="px-3 py-2 align-top text-right text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       <SessionCostCell metrics={m} />
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 align-top">
                       <SessionBadges
                         has_compaction={s.has_compaction}
                         uses_task_agent={s.uses_task_agent}
@@ -287,14 +330,16 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         uses_web_search={s.uses_web_search}
                         uses_web_fetch={s.uses_web_fetch}
                         has_thinking={s.has_thinking}
+                        thinking="when-missing"
                       />
                     </td>
                   </tr>
+                  </Fragment>
                 )
               })}
               {paginated.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground/50 text-[13px]">
+                  <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground text-[13px]">
                     No sessions match filters
                   </td>
                 </tr>
@@ -305,6 +350,10 @@ export function SessionTable({ sessions, windowSummary }: Props) {
       </div>
       </TooltipProvider>
 
+      <p className="text-[12px] text-muted-foreground">
+        Costs marked ~ are estimated from token counts and the rate table; the others are what Claude Code reported.
+        Active time leaves out pauses longer than {ACTIVE_GAP_LIMIT_MS / 60_000} minutes.
+      </p>
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-[13px]">
           <span className="text-muted-foreground">
@@ -354,7 +403,7 @@ function SlicedValue({ value, whole }: { value: string; whole?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild><span className={HINT}>{value}</span></TooltipTrigger>
-      <TooltipContent side="left" className="font-mono text-xs">whole session {whole}</TooltipContent>
+      <TooltipContent side="left" className="text-xs">whole session {whole}</TooltipContent>
     </Tooltip>
   )
 }
@@ -388,7 +437,7 @@ function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
   const agents = m.shown.agents_cost
   const agentCount = m.agentCount
   const wholeDiffers = m.whole !== undefined && m.whole.estimated_cost !== total
-  const shown = `${m.estimated ? '~' : ''}${formatCost(total)}`
+  const shown = `${m.estimated ? '~' : ''}${formatSpend(total)}`
   if (agentCount === 0 && !wholeDiffers && !m.estimated) return <>{shown}</>
   const orchestrator = Math.max(0, total - agents)
   return (
@@ -398,6 +447,22 @@ function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
         {m.estimated && <div className={agentCount > 0 || wholeDiffers ? 'mb-1' : ''}>estimate: Claude Code reported no cost for the whole session</div>}
         {agentCount > 0 && <div>orchestrator {formatCost(orchestrator)} · agents {formatCost(agents)} · {agentCount} agent{agentCount === 1 ? '' : 's'}</div>}
         {wholeDiffers && <div className={agentCount > 0 ? 'mt-1 text-muted-foreground' : ''}>whole session {formatCost(m.whole!.estimated_cost)}</div>}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function ActiveCell({ metrics: m }: { metrics: RowMetrics }) {
+  const active = formatDuration(m.shown.active_minutes)
+  const open = formatDuration(m.shown.duration_minutes)
+  const wholeActive = m.whole && formatDuration(m.whole.active_minutes)
+  if (open === active && (wholeActive === undefined || wholeActive === active)) return <>{active}</>
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild><span className={HINT}>{active}</span></TooltipTrigger>
+      <TooltipContent side="left" className="text-xs">
+        <div>Open for {open}, from first to last message</div>
+        {wholeActive !== undefined && wholeActive !== active && <div className="mt-1 text-muted-foreground">whole session {wholeActive} active</div>}
       </TooltipContent>
     </Tooltip>
   )

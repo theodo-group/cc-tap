@@ -47,6 +47,7 @@ const wholeDollars = new Intl.NumberFormat('en-US', { style: 'currency', currenc
 const dollarsAndCents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export function formatSpend(usd: number): string {
+  if (usd > 0 && usd < 0.01) return '<$0.01'
   return Math.abs(usd) >= WHOLE_DOLLARS_FROM ? wholeDollars.format(usd) : dollarsAndCents.format(usd)
 }
 

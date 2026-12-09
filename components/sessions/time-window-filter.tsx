@@ -6,7 +6,7 @@ import { format } from 'date-fns'
 import { X } from 'lucide-react'
 import { apiFetch } from '@/lib/base-path'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { RangeToggle } from '@/components/tap/range-toggle'
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -37,6 +37,11 @@ function endOfDay(d: Date): number {
 function floorMinute(t: number): number {
   return Math.floor(t / 60_000) * 60_000
 }
+
+const MODE_OPTIONS: Array<{ value: TimeWindowMode; label: string }> = [
+  { value: 'dates', label: 'Date range' },
+  { value: '5h', label: '5-hour block' },
+]
 
 const ClearButton = ({ onClick }: { onClick: () => void }) => (
   <Button variant="ghost" size="icon-xs" className="text-muted-foreground hover:text-foreground" title="Clear time window" onClick={onClick}>
@@ -81,12 +86,7 @@ export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Tabs value={mode} onValueChange={v => setMode(v as TimeWindowMode)}>
-        <TabsList>
-          <TabsTrigger value="dates">Dates</TabsTrigger>
-          <TabsTrigger value="5h">5 hours</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <RangeToggle label="Time window" value={mode} onChange={setMode} options={MODE_OPTIONS} />
 
       {mode === 'dates' && (
         <>
@@ -96,7 +96,7 @@ export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
             value={dateValue}
             onChange={range => onChange({ from: startOfDay(range.from), to: endOfDay(range.to) }, 'dates')}
           />
-          {w && <ClearButton onClick={clear} />}
+          {w ? <ClearButton onClick={clear} /> : <span className="text-[13px] text-muted-foreground">Showing all sessions</span>}
         </>
       )}
 
