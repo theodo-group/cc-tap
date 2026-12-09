@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Boots the app under test on fictional demo data and its own state dir, in a throwaway
-# worktree, so it never touches ~/.claude or ~/.cc-lens, never inherits the caller's
-# CC_LENS_* settings, and never collides with a `next dev` already running in the checkout.
-#
-#   qa-env.sh up [<pr-number>|<ref>] [--base-path /qa]   prints QA_DIR, URL, REF
-#   qa-env.sh down <QA_DIR>
 set -euo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
@@ -36,6 +30,7 @@ up() {
   local dir="$QA_ROOT/$slug"
   [ -d "$dir/repo" ] && down "$dir"
   mkdir -p "$dir/screenshots" "$dir/videos"
+  echo "QA_DIR=$dir"
 
   git -C "$ROOT" worktree add -q --detach "$dir/repo" "$ref"
   if [ -z "$target" ]; then
@@ -69,14 +64,16 @@ up() {
   done
   curl -sf -o /dev/null "$url/" || { echo "server did not come up; see $dir/dev.log" >&2; exit 1; }
 
-  echo "QA_DIR=$dir"
   echo "URL=$url"
   echo "REF=$(git -C "$dir/repo" rev-parse --short HEAD)$([ -z "$target" ] && echo ' + working tree')"
 }
 
 down() {
   local dir="${1:?QA_DIR required}"
-  [ -f "$dir/server.pid" ] && pkill -P "$(cat "$dir/server.pid")" 2>/dev/null; kill "$(cat "$dir/server.pid" 2>/dev/null)" 2>/dev/null || true
+  if [ -f "$dir/server.pid" ]; then
+    pkill -P "$(cat "$dir/server.pid")" 2>/dev/null || true
+    kill "$(cat "$dir/server.pid")" 2>/dev/null || true
+  fi
   [ -f "$dir/port" ] && pkill -f "next dev --webpack -H 127.0.0.1 -p $(cat "$dir/port")( |$)" 2>/dev/null || true
   agent-browser --session "qa-$(basename "$dir")" close > /dev/null 2>&1 || true
   [ -d "$dir/repo" ] && git -C "$ROOT" worktree remove --force "$dir/repo"

@@ -67,7 +67,6 @@ jobs:
           path: ci-tools
           sparse-checkout: |
             .github/scripts
-            .claude/skills/qa-pr/qa-env.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 

@@ -1,11 +1,6 @@
 name: Claude browser QA
 
-# Runs the PR on demo data and has the browser-qa agent judge it from the frontend and
-# product side, once when the PR opens or leaves draft. Comment `@claude qa` to run it again.
-# Advisory: a `hold` verdict or no verdict turns the check red, but the check is not required
-# to merge. claude-code-action restores .claude/ from main before Claude starts, so the QA
-# runs the browser-qa agent and qa-pr skill from main, never a PR's copy.
-# The comment trigger runs the copy of this file on main, so it only works once this is merged.
+# claude-code-action restores .claude/ from main before Claude starts, so QA runs main's browser-qa agent and qa-pr skill.
 
 on:
   pull_request:
@@ -45,7 +40,7 @@ jobs:
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request &&
         startsWith(github.event.comment.body, '@claude qa') &&
-        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.comment.author_association)
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -124,9 +119,9 @@ jobs:
       - name: QA
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         env:
-          # The runner's AppArmor profile blocks Chrome's user-namespace sandbox. The
-          # browser only reaches the loopback app on an ephemeral runner.
+          # Ubuntu runner's AppArmor profile blocks Chrome's user-namespace sandbox.
           AGENT_BROWSER_ARGS: --no-sandbox
+          AGENT_BROWSER_ALLOWED_DOMAINS: 127.0.0.1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -160,11 +155,11 @@ jobs:
             --max-turns 80
             --add-dir /tmp/cc-tap-qa
             --allowedTools "Agent,Read,Grep,Glob,Write,Bash(agent-browser:*),Bash(sleep:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*)"
-            --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch"
+            --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
 
       - name: Upload evidence
         id: evidence
-        if: always() && steps.env.outputs.QA_DIR != ''
+        if: ${{ !cancelled() && steps.env.outputs.QA_DIR != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-qa-pr-${{ steps.pr.outputs.number }}
@@ -173,11 +168,12 @@ jobs:
             ${{ steps.env.outputs.QA_DIR }}/screenshots
             ${{ steps.env.outputs.QA_DIR }}/videos
             ${{ steps.env.outputs.QA_DIR }}/dev.log
+            ${{ steps.env.outputs.QA_DIR }}/install.log
           if-no-files-found: ignore
           retention-days: 14
 
       - name: Post the verdict
-        if: always() && steps.env.outputs.QA_DIR != ''
+        if: ${{ !cancelled() && steps.env.outputs.QA_DIR != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -190,7 +186,7 @@ jobs:
           if [ -s "$QA_DIR/comment.md" ]; then
             cat "$QA_DIR/comment.md" > "$body"
           else
-            echo "**Browser QA: no verdict.** The run ended before writing one; see the [run log]($RUN_URL)." > "$body"
+            echo "**Browser QA: no verdict.** The app did not start or the QA ended early; see the [run log]($RUN_URL) and \`dev.log\` in the evidence." > "$body"
           fi
           {
             echo
@@ -202,8 +198,8 @@ jobs:
         env:
           QA_DIR: ${{ steps.env.outputs.QA_DIR }}
         run: |
-          verdict=$(cat "$QA_DIR/verdict" 2>/dev/null || echo missing)
-          echo "Verdict: $verdict"
+          verdict=$(cat "$QA_DIR/verdict" 2>/dev/null | tr '[:upper:]' '[:lower:]' | xargs)
+          echo "Verdict: ${verdict:-missing}"
           case "$verdict" in
             ship|"ship with follow-ups") ;;
             *) exit 1 ;;
