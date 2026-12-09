@@ -48,12 +48,12 @@ jobs:
           read -r cross base head < <(gh pr view "$NUMBER" -R "$REPO" \
             --json isCrossRepository,baseRefOid,headRefOid \
             -q '"\(.isCrossRepository) \(.baseRefOid) \(.headRefOid)"')
+          if [ -n "$COMMENT_ID" ]; then
+            gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
+          fi
           if [ "$cross" = "true" ]; then
             echo "::error::Claude review does not run on pull requests from forks."
             exit 1
-          fi
-          if [ -n "$COMMENT_ID" ]; then
-            gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
           fi
           {
             echo "number=$NUMBER"
