@@ -53,7 +53,7 @@ up() {
       -e CC_TAP_BASE_PATH="$base_path" \
       -p "127.0.0.1:$port:3000" "$QA_IMAGE" sh -c '
         npm ci --ignore-scripts --no-audit --no-fund > /demo/install.log 2>&1 &&
-        node bin/generate-sample.js --out /demo/.claude --days 90 --seed 42 > /dev/null &&
+        env -u CLAUDE_CONFIG_DIR node bin/generate-sample.js --out /demo/.claude --days 90 --seed 42 > /dev/null &&
         exec npx next dev --webpack -H 0.0.0.0 -p 3000' > "$dir/container"
   else
     if cmp -s "$ROOT/package-lock.json" "$dir/repo/package-lock.json" && [ -d "$ROOT/node_modules" ]; then
