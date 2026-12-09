@@ -103,7 +103,7 @@ export function DiagnosisPanel({ findings, complete, onOpen }: Props) {
                       data-link-key={linkKey(link)}
                       variant="outline"
                       size="xs"
-                      className="cursor-pointer text-[11px] tabular-nums hover:border-primary/60 hover:bg-primary/10 hover:text-primary dark:hover:border-primary/60 dark:hover:bg-primary/15"
+                      className="cursor-pointer text-[11px] tabular-nums hover:border-primary/40 hover:bg-muted hover:text-foreground dark:hover:border-primary/40 dark:hover:bg-input/60 [&:hover_svg]:text-primary"
                       title={linkTitle(link)}
                       onClick={() => openLink(link)}
                     >
