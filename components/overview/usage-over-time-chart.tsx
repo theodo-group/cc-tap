@@ -13,6 +13,7 @@ import {
 } from 'recharts'
 import type { DailyActivity } from '@/types/claude'
 import { format, parseISO, subDays } from 'date-fns'
+import { formatAxisValue, niceScale } from '@/lib/chart-scale'
 
 interface Props {
   data: DailyActivity[]
@@ -108,6 +109,8 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
     )
   }
 
+  const scale = niceScale(Math.max(0, ...filtered.map(d => Math.max(d.messages, d.sessions))))
+
   return (
     <ResponsiveContainer width="100%" height={220}>
       <AreaChart data={filtered} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
@@ -133,7 +136,9 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
           tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
           tickLine={false}
           axisLine={false}
-          tickFormatter={v => v >= 1000 ? `${(v/1000).toFixed(0)}k` : String(v)}
+          domain={[0, scale.max]}
+          ticks={scale.ticks}
+          tickFormatter={v => formatAxisValue(v, scale.step)}
         />
         <Tooltip content={<CustomTooltip />} />
         <Legend
