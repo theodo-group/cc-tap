@@ -222,6 +222,7 @@ export function OverviewClient() {
           session_count: 0,
           total_messages: 0,
           total_duration_minutes: 0,
+          total_active_minutes: 0,
           total_lines_added: 0,
           total_lines_removed: 0,
           total_files_modified: 0,
@@ -241,6 +242,7 @@ export function OverviewClient() {
         existing.session_count += 1
         existing.total_messages += (session.user_message_count ?? 0) + (session.assistant_message_count ?? 0)
         existing.total_duration_minutes += session.duration_minutes ?? 0
+        existing.total_active_minutes += session.active_minutes ?? session.duration_minutes ?? 0
         existing.estimated_cost += estimatedCostOf(session)
         existing.input_tokens += session.input_tokens ?? 0
         existing.output_tokens += session.output_tokens ?? 0

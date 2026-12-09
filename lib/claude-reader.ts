@@ -255,6 +255,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
     start_time: startTime,
     last_activity: lastTime || startTime,
     duration_minutes: durationMinutes,
+    active_minutes: m.active_minutes,
     user_message_count: m.user_message_count,
     assistant_message_count: m.orchestrator_assistant_message_count,
     tool_counts: toolCounts,

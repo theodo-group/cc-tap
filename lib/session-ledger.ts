@@ -1,4 +1,5 @@
 import type { ModelUsage, ReportedCost, SessionMeta, SessionMetrics, SessionSlice, SessionsWindowSummary } from '@/types/claude'
+import { activeMinutes } from '@/lib/active-time'
 import { agentsCost, costOfUsage, estimateTotalCostFromModel, requestMultiplier, sessionCost, type RequestTerms } from '@/lib/pricing'
 import { intersectsWindow, type TimeWindow } from '@/lib/time-window'
 
@@ -254,9 +255,17 @@ export function ledgerMetrics(l: TurnLedger, w: TimeWindow | null, durationMinut
   }
 
   let userCount = 0
+  const activity: number[] = []
   for (let i = 0; i < l.userTimeMs.length; i++) {
     const t = l.userTimeMs[i]
-    if (!w || (t >= w.from && t <= w.to)) userCount++
+    if (!w || (t >= w.from && t <= w.to)) {
+      userCount++
+      activity.push(t)
+    }
+  }
+  for (let i = 0; i < l.timeMs.length; i++) {
+    const t = l.timeMs[i]
+    if (!w || (t >= w.from && t <= w.to)) activity.push(t)
   }
 
   const estimate = estimates(modelUsage, premium)
@@ -276,6 +285,7 @@ export function ledgerMetrics(l: TurnLedger, w: TimeWindow | null, durationMinut
     orchestrator_assistant_message_count: assistantCount,
     orchestrator_tool_calls: toolCalls,
     duration_minutes: durationMinutes,
+    active_minutes: activeMinutes(activity),
     agents_tokens: agentsTokens,
     agents_cost: costOfUsage(agentUsage),
     model_usage: modelUsage,
@@ -298,6 +308,7 @@ export function sessionMetrics(s: SessionMeta & { estimated_cost?: number }): Se
     orchestrator_assistant_message_count: s.assistant_message_count ?? 0,
     orchestrator_tool_calls: Object.values(s.tool_counts ?? {}).reduce((a, c) => a + c, 0),
     duration_minutes: s.duration_minutes ?? 0,
+    active_minutes: s.active_minutes ?? s.duration_minutes ?? 0,
     agents_tokens: agentsTokens,
     agents_cost: agentsCost(s),
     model_usage: s.model_usage ?? {},
