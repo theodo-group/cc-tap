@@ -40,7 +40,7 @@ jobs:
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request &&
         github.event.issue.user.type != 'Bot' &&
-        startsWith(github.event.comment.body, '@claude qa') &&
+        (github.event.comment.body == '@claude qa' || startsWith(github.event.comment.body, '@claude qa ')) &&
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
     runs-on: ubuntu-latest
@@ -69,6 +69,9 @@ jobs:
           fi
           if [ "$cross" = "true" ]; then
             echo "::error::Claude browser QA does not run on pull requests from forks."
+            if [ -n "$COMMENT_ID" ]; then
+              gh api "repos/$REPO/issues/$NUMBER/comments" -f body="Browser QA does not run on pull requests from forks." --silent
+            fi
             exit 1
           fi
           {
@@ -207,7 +210,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           body="$RUNNER_TEMP/qa-comment.md"
-          verdict=$({ cat "$QA_DIR/verdict" 2>/dev/null || true; } | tr '[:upper:]' '[:lower:]' | xargs)
+          verdict=$({ head -n 1 "$QA_DIR/verdict" 2>/dev/null || true; } | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
           if [ -s "$QA_DIR/comment.md" ]; then
             { echo "**Browser QA: ${verdict:-no verdict}**"; echo; cat "$QA_DIR/comment.md"; } > "$body"
           elif [ "$SERVED" != success ]; then
@@ -225,7 +228,7 @@ jobs:
         env:
           QA_DIR: ${{ steps.env.outputs.QA_DIR }}
         run: |
-          verdict=$({ cat "$QA_DIR/verdict" 2>/dev/null || true; } | tr '[:upper:]' '[:lower:]' | xargs)
+          verdict=$({ head -n 1 "$QA_DIR/verdict" 2>/dev/null || true; } | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
           case "$verdict" in
             ship|"ship with follow-ups") echo "Verdict: $verdict" ;;
             *) echo "::error::Browser QA verdict: ${verdict:-missing}"; exit 1 ;;
