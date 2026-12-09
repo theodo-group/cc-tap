@@ -48,18 +48,32 @@ jobs:
           read -r cross base head < <(gh pr view "$NUMBER" -R "$REPO" \
             --json isCrossRepository,baseRefOid,headRefOid \
             -q '"\(.isCrossRepository) \(.baseRefOid) \(.headRefOid)"')
+          if [ -n "$COMMENT_ID" ]; then
+            gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
+          fi
           if [ "$cross" = "true" ]; then
             echo "::error::Claude review does not run on pull requests from forks."
             exit 1
-          fi
-          if [ -n "$COMMENT_ID" ]; then
-            gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
           fi
           {
             echo "number=$NUMBER"
             echo "base=$base"
             echo "head=$head"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Load CI tools from the workflow's revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci-tools
+          sparse-checkout: |
+            .github/scripts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Move CI tools out of the workspace
+        run: |
+          mv ci-tools "$RUNNER_TEMP/ci-tools"
+          mkdir "$RUNNER_TEMP/review-out"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,8 +82,17 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Allow sandboxes on the runner
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat > /dev/null
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Review
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        env:
+          # Headless runs exit while background subagents are still working.
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -109,9 +132,8 @@ jobs:
                For comment-sicko deletions, post one inline comment per deleted comment with an
                empty `suggestion` block, at most 10; list the rest in the summary.
 
-            6. Post or update one summary comment with
-               `gh pr comment ${{ steps.pr.outputs.number }} --edit-last --create-if-none --body-file <file>`.
-               Write the body to a file under `$RUNNER_TEMP` first. Give it:
+            6. Write the summary comment to `${{ runner.temp }}/review-out/review-summary.md`. The workflow
+               posts it, or updates the one from an earlier run. Give it:
                - a one-line verdict
                - a table with one row per lens (bugs, security, performance, UX, comments):
                  the count of findings posted, or "clean"
@@ -122,5 +144,17 @@ jobs:
           claude_args: >-
             --model claude-opus-5-5
             --max-turns 80
-            --allowedTools "Agent,Read,Grep,Glob,Write,Bash(git diff:*),Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ steps.pr.outputs.number }}/comments),mcp__github_inline_comment__create_inline_comment"
+            --add-dir ${{ runner.temp }}/review-out
+            --allowedTools "Agent,Read,Grep,Glob,Write,Bash(git diff:*),Bash(git log:*),Bash(git blame:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ steps.pr.outputs.number }}/comments),mcp__github_inline_comment__create_inline_comment"
             --disallowedTools "Edit,NotebookEdit,WebFetch,WebSearch"
+
+      - name: Post the summary
+        if: always() && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+          SUMMARY: ${{ runner.temp }}/review-out/review-summary.md
+        run: |
+          [ -s "$SUMMARY" ] || { echo "::warning::The review wrote no summary."; exit 0; }
+          "$RUNNER_TEMP/ci-tools/.github/scripts/upsert-pr-comment.sh" "$REPO" "$NUMBER" claude-review "$SUMMARY"
