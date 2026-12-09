@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
+import { formatSpend } from '@/lib/decode'
 
 const REFRESH_MS = 30_000
 
@@ -16,12 +17,7 @@ export function useApi<T>(path: string | null) {
   return useSWR<T>(path, fetchJson, { refreshInterval: REFRESH_MS, keepPreviousData: true })
 }
 
-const wholeDollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
-export function money(usd: number): string {
-  return Math.abs(usd) >= 100 ? wholeDollars.format(usd) : cents.format(usd)
-}
+export const money = formatSpend
 
 export function percent(fraction: number, digits = 0): string {
   return `${(fraction * 100).toFixed(digits)}%`

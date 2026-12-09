@@ -4,13 +4,14 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
-import { CostOverTimeChart, type CostWindow } from '@/components/costs/cost-over-time-chart'
+import { CostOverTimeChart } from '@/components/costs/cost-over-time-chart'
+import { RangeToggle } from '@/components/tap/range-toggle'
 import { CostByProjectChart } from '@/components/costs/cost-by-project-chart'
 import { ModelTokenTable } from '@/components/costs/model-token-table'
 import { CacheEfficiencyPanel } from '@/components/costs/cache-efficiency-panel'
 import { BudgetAlertBanner } from '@/components/costs/budget-alert-banner'
 import { FallbackPricedModelsAlert } from '@/components/costs/fallback-priced-models-alert'
-import { formatCost, pluralize } from '@/lib/decode'
+import { formatSpend, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import type { CostAnalytics } from '@/types/claude'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,19 +20,26 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { AlertTriangle, TrendingDown, DollarSign, Banknote } from 'lucide-react'
 
+type CostRange = '30d' | '90d' | 'all'
+const RANGE_LABEL: Record<CostRange, string> = { '30d': 'Last 30 days', '90d': 'Last 90 days', all: 'All time' }
+const RANGE_OPTIONS = (Object.keys(RANGE_LABEL) as CostRange[]).map(value => ({ value, label: value === 'all' ? 'All time' : `${value.replace('d', '')} days` }))
+const REFRESH_MS = 30_000
+
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
 export default function CostsPage() {
-  const [costWindow, setCostWindow] = useState<CostWindow>(90)
-  const rangeKey = costWindow === 'all' ? 'all' : `${costWindow}d`
-  const rangeLabel = costWindow === 'all' ? 'All time' : `Last ${costWindow} days`
-  const { data, error, isLoading } = useSWR<CostAnalytics>(`/api/costs?range=${rangeKey}`, fetcher, { refreshInterval: 5_000 })
+  const [range, setRange] = useState<CostRange>('90d')
+  const rangeLabel = RANGE_LABEL[range]
+  const { data, error, isLoading } = useSWR<CostAnalytics>(`/api/costs?range=${range}`, fetcher, { refreshInterval: REFRESH_MS })
 
   return (
     <div className="flex flex-col min-h-screen">
-      <TopBar title="Costs" subtitle="Estimated spend from ~/.claude/" />
+      <TopBar title="Costs" subtitle="Estimated at API list prices" />
       <div className="t-stagger-group p-6 space-y-6">
+        <div className="flex justify-end">
+          <RangeToggle label="Period" value={range} onChange={setRange} options={RANGE_OPTIONS} />
+        </div>
 
         <BudgetAlertBanner />
 
@@ -61,8 +69,8 @@ export default function CostsPage() {
                   <CardDescription className="flex items-center gap-2">
                     <DollarSign className="w-4 h-4" /> Total Cost
                   </CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-[#d97706]">
-                    <AnimatedNumber value={data.total_cost} format={formatCost} />
+                  <CardTitle className="text-3xl font-bold tabular-nums">
+                    <AnimatedNumber value={data.total_cost} format={formatSpend} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -80,8 +88,8 @@ export default function CostsPage() {
                   <CardDescription className="flex items-center gap-2">
                     <TrendingDown className="w-4 h-4" /> Cache Savings
                   </CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-[#34d399]">
-                    <AnimatedNumber value={data.total_savings} format={formatCost} />
+                  <CardTitle className="text-3xl font-bold tabular-nums">
+                    <AnimatedNumber value={data.total_savings} format={formatSpend} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -94,8 +102,8 @@ export default function CostsPage() {
                   <CardDescription className="flex items-center gap-2">
                     <Banknote className="w-4 h-4" /> Without Cache
                   </CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-red-400">
-                    <AnimatedNumber value={data.total_cost + data.total_savings} format={formatCost} />
+                  <CardTitle className="text-3xl font-bold tabular-nums">
+                    <AnimatedNumber value={data.total_cost + data.total_savings} format={formatSpend} />
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -111,7 +119,7 @@ export default function CostsPage() {
                   <CardDescription>Daily estimated spend · {rangeLabel}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <CostOverTimeChart daily={data.daily} window={costWindow} onWindowChange={setCostWindow} />
+                  <CostOverTimeChart daily={data.daily} />
                 </CardContent>
               </Card>
             )}

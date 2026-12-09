@@ -6,6 +6,7 @@ import {
   projectShortPath,
   formatTokens,
   formatCost,
+  formatSpend,
   formatBytes,
   formatDuration,
   formatPct,
@@ -100,5 +101,17 @@ describe('pluralize', () => {
   it('takes an irregular plural', () => {
     expect(pluralize(1, 'entry', 'entries')).toBe('entry')
     expect(pluralize(3, 'entry', 'entries')).toBe('entries')
+  })
+})
+
+describe('formatSpend', () => {
+  it('rounds headline amounts to whole dollars with thousands separators', () => {
+    expect(formatSpend(7650.87)).toBe('$7,651')
+    expect(formatSpend(52_328.84)).toBe('$52,329')
+  })
+
+  it('keeps cents below a hundred dollars', () => {
+    expect(formatSpend(40.15)).toBe('$40.15')
+    expect(formatSpend(0)).toBe('$0.00')
   })
 })
