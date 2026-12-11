@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button'
 import { ArrowUp, Bot, ChevronDown, ChevronRight, MessageSquare, Stethoscope, Workflow as WorkflowIcon } from 'lucide-react'
 
 const SEVERITY: Record<Finding['severity'], { dot: string; label: string }> = {
-  high:   { dot: 'bg-red-500',   label: 'High impact' },
-  medium: { dot: 'bg-amber-500', label: 'Medium impact' },
-  info:   { dot: 'bg-blue-500',  label: 'For information' },
+  high:   { dot: 'bg-tap-bad',   label: 'High impact' },
+  medium: { dot: 'bg-tap-warn',  label: 'Medium impact' },
+  info:   { dot: 'bg-tap-series-2', label: 'For information' },
 }
 
 interface Props {
