@@ -43,14 +43,14 @@ export function FlagBadge({ flag, className }: { flag: SessionFlag; className?: 
 }
 
 function FlagIcon({ flag }: { flag: SessionFlag }) {
-  const { icon: Icon, label, description, ink, tint } = SESSION_FLAGS[flag]
+  const { icon: Icon, label, description, ink } = SESSION_FLAGS[flag]
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span
           role="img"
           aria-label={label}
-          className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-sm border', tint)}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-foreground/10"
         >
           <Icon className={cn('size-3.5', ink)} aria-hidden />
         </span>

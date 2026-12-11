@@ -1,18 +1,23 @@
 'use client'
 
-import { Fragment, useState, useMemo, useEffect, useRef } from 'react'
+import { Fragment, useState, useMemo, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, SlidersHorizontal } from 'lucide-react'
 import { SESSION_FLAGS, SessionBadges, type SessionFlag } from './session-badges'
 import { CopyResume } from '@/components/tap/copy-resume'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatCost, formatDuration, formatSpend, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
 import { findContinuations } from '@/lib/session-continuations'
 import { ACTIVE_GAP_LIMIT_MS } from '@/lib/active-time'
+import {
+  OPTIONAL_COLUMNS, formatDayAndTime, formatTimeOfDay, localeUses24Hour, parseSessionTableView,
+  readSessionTableView, subscribeSessionTableView, writeSessionTableView, type OptionalColumn,
+} from '@/lib/session-table-view'
 import { cn } from '@/lib/utils'
 import type { SessionMetrics, SessionWithFacet, SessionsWindowSummary } from '@/types/claude'
 
@@ -24,6 +29,7 @@ type SortDir = 'asc' | 'desc'
 interface Props {
   sessions: SessionWithFacet[]
   windowSummary?: SessionsWindowSummary
+  timeWindowFilter?: ReactNode
 }
 
 interface DayTotal {
@@ -55,8 +61,16 @@ function relativeDay(iso: string): 'Today' | 'Yesterday' | null {
   if (day === new Date(today.getTime() - DAY_MS).toDateString()) return 'Yesterday'
   return null
 }
-const timeOfDay = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-const dayAndTime = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const COLUMN_LABELS: Record<OptionalColumn, string> = {
+  active: 'Active',
+  messages: 'Messages',
+  tool_calls: 'Tool calls',
+  tokens: 'Tokens',
+  cost: 'Cost',
+  flags: 'Flags',
+}
+const FIXED_COLUMNS = 2
+const noStoredView = () => null
 const localDay = (iso: string) => new Date(iso).toDateString()
 
 type FilterFlag = Extract<SessionFlag, 'compacted' | 'agents' | 'mcp'>
@@ -95,18 +109,28 @@ function SortHeader({
         type="button"
         onClick={() => onSort(k)}
         className={cn(
-          'inline-flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors hover:text-foreground',
+          'group/sort inline-flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors hover:text-foreground',
           active ? 'text-foreground' : 'text-muted-foreground',
         )}
       >
         {label}
-        <Icon className={cn('size-3', !active && 'opacity-60')} aria-hidden />
+        <Icon
+          className={cn('size-3 transition-opacity', !active && 'opacity-0 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60')}
+          aria-hidden
+        />
       </button>
     </th>
   )
 }
 
-export function SessionTable({ sessions, windowSummary }: Props) {
+export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Props) {
+  const storedView = useSyncExternalStore(subscribeSessionTableView, readSessionTableView, noStoredView)
+  const view = useMemo(() => parseSessionTableView(storedView), [storedView])
+  const shows = view.columns
+  const hour24 = view.hour24 ?? localeUses24Hour()
+  const columnCount = FIXED_COLUMNS + OPTIONAL_COLUMNS.filter(c => shows[c]).length
+  const timeOfDay = (iso: string) => formatTimeOfDay(iso, hour24)
+  const dayAndTime = (iso: string) => formatDayAndTime(iso, hour24)
   const [sortKey, setSortKey] = useState<SortKey>('start_time')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
   const [page, setPage] = useState(1)
@@ -218,20 +242,21 @@ export function SessionTable({ sessions, windowSummary }: Props) {
   return (
     <div className="space-y-3">
       <TooltipProvider delayDuration={100}>
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2.5">
-          <div className="relative w-72 max-w-full">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
+          <div className="relative w-64 max-w-full">
+            <ListFilter className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               type="search"
-              aria-label="Search sessions by project or prompt"
-              placeholder="Search project or prompt…"
+              aria-label="Filter sessions by project or prompt"
+              placeholder="Filter by project or prompt…"
               value={search}
               onChange={e => { setSearch(e.target.value); setPage(1); setFocusedIdx(null) }}
               className="h-8 bg-background pl-8 text-[13px] dark:bg-background"
             />
           </div>
-          <div role="group" aria-label="Only sessions flagged" className="flex flex-wrap items-center gap-1.5">
+          {timeWindowFilter}
+          <div role="group" aria-label="Only sessions flagged" className="flex flex-wrap items-center gap-2">
             <span aria-hidden className="mr-0.5 text-[12px] text-muted-foreground">Show only</span>
             {FILTERS.map(f => {
               const { icon: Icon, label, description, ink } = SESSION_FLAGS[f]
@@ -263,6 +288,40 @@ export function SessionTable({ sessions, windowSummary }: Props) {
               filteredOut && <>{filtered.length.toLocaleString()} of {sessions.length.toLocaleString()} match</>
             )}
           </span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-[12px] font-normal text-muted-foreground hover:text-foreground">
+                <SlidersHorizontal className="size-3.5" aria-hidden />
+                View
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-48 p-2 text-[13px]">
+              <fieldset className="flex flex-col">
+                <legend className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Columns</legend>
+                {OPTIONAL_COLUMNS.map(column => (
+                  <label key={column} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted">
+                    <input
+                      type="checkbox"
+                      className="size-3.5 accent-primary"
+                      checked={shows[column]}
+                      onChange={e => writeSessionTableView({ ...view, columns: { ...shows, [column]: e.target.checked } })}
+                    />
+                    {COLUMN_LABELS[column]}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="my-1.5 border-t border-border" />
+              <label className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted">
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-primary"
+                  checked={hour24}
+                  onChange={e => writeSessionTableView({ ...view, hour24: e.target.checked })}
+                />
+                24-hour time
+              </label>
+            </PopoverContent>
+          </Popover>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
@@ -270,12 +329,12 @@ export function SessionTable({ sessions, windowSummary }: Props) {
               <tr className="bg-foreground/[0.06] dark:bg-background">
                 <SortHeader label={groupByDay ? 'Time' : 'Started'} k="start_time" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="left" />
                 <th scope="col" className="w-full min-w-56 px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Session</th>
-                <SortHeader label="Active" k="active_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
-                <SortHeader label="Messages" k="total_messages" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
-                <SortHeader label="Tool calls" k="tool_calls" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="hidden xl:table-cell" />
-                <SortHeader label="Tokens" k="total_tokens" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
-                <SortHeader label="Cost" k="estimated_cost" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
-                <th scope="col" className="px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Flags</th>
+                {shows.active && <SortHeader label="Active" k="active_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
+                {shows.messages && <SortHeader label="Messages" k="total_messages" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
+                {shows.tool_calls && <SortHeader label="Tool calls" k="tool_calls" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
+                {shows.tokens && <SortHeader label="Tokens" k="total_tokens" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
+                {shows.cost && <SortHeader label="Cost" k="estimated_cost" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
+                {shows.flags && <th scope="col" className="px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Flags</th>}
               </tr>
             </thead>
             <tbody>
@@ -291,7 +350,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                   <Fragment key={s.session_id}>
                   {newDay && (
                     <tr className="bg-foreground/[0.03] dark:bg-foreground/[0.06]">
-                      <th scope="colgroup" colSpan={8} className="px-3 py-2 text-left text-[13px] font-semibold text-foreground">
+                      <th scope="colgroup" colSpan={columnCount} className="px-3 py-2 text-left text-[13px] font-semibold text-foreground">
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="flex items-center gap-2">
                             {relativeDay(s.start_time) && (
@@ -309,7 +368,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                           {dayTotal && (
                             <span className="flex items-baseline gap-3 text-[12px] font-normal text-muted-foreground [font-variant-numeric:tabular-nums]">
                               {dayTotal.sessions.toLocaleString()} {pluralize(dayTotal.sessions, 'session')}
-                              <span className="text-[15px] font-semibold text-foreground">{dayTotal.estimated ? '~' : ''}{formatSpend(dayTotal.cost)}</span>
+                              <span className="text-[13px] font-semibold text-foreground">{dayTotal.estimated ? '~' : ''}{formatSpend(dayTotal.cost)}</span>
                             </span>
                           )}
                         </div>
@@ -328,7 +387,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                       i === focusedIdx && 'ring-2 ring-primary ring-inset bg-muted',
                     )}
                   >
-                    <td className="px-3 py-2.5 align-top text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                    <td className="px-3 py-2 align-top text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span>{groupByDay ? timeOfDay(s.start_time) : dayAndTime(s.start_time)}</span>
@@ -348,7 +407,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         </Tooltip>
                       )}
                     </td>
-                    <td className="relative px-3 py-2.5 align-top max-w-0">
+                    <td className="relative px-3 py-2 align-top max-w-0">
                       <div className="flex items-start gap-2.5">
                         <div className="min-w-0 flex-auto">
                           <Link
@@ -376,44 +435,56 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         <CopyResume
                           sessionId={s.session_id}
                           title={sessionTitle || projectName}
-                          className="pointer-events-none absolute top-2 right-2 border border-border bg-card opacity-0 shadow-xs hover:bg-card focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-focused/row:pointer-events-auto group-data-focused/row:opacity-100"
+                          className="pointer-events-none absolute top-1 right-2 border border-border bg-card opacity-0 shadow-xs hover:bg-card focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-focused/row:pointer-events-auto group-data-focused/row:opacity-100"
                         />
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
-                      <ActiveCell metrics={m} />
-                    </td>
-                    <td className="px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
-                      <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
-                    </td>
-                    <td className="hidden px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] xl:table-cell">
-                      <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
-                    </td>
-                    <td className="px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
-                      <TokensCell metrics={m} />
-                    </td>
-                    <td className="px-3 py-2.5 align-top text-right text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
-                      <SessionCostCell metrics={m} />
-                    </td>
-                    <td className="px-3 py-2.5 align-top">
-                      <SessionBadges
-                        compact
-                        has_compaction={s.has_compaction}
-                        uses_task_agent={s.uses_task_agent}
-                        uses_mcp={s.uses_mcp}
-                        uses_web_search={s.uses_web_search}
-                        uses_web_fetch={s.uses_web_fetch}
-                        has_thinking={s.has_thinking}
-                        thinking="when-missing"
-                      />
-                    </td>
+                    {shows.active && (
+                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                        <ActiveCell metrics={m} />
+                      </td>
+                    )}
+                    {shows.messages && (
+                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                        <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
+                      </td>
+                    )}
+                    {shows.tool_calls && (
+                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                        <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
+                      </td>
+                    )}
+                    {shows.tokens && (
+                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                        <TokensCell metrics={m} />
+                      </td>
+                    )}
+                    {shows.cost && (
+                      <td className="px-3 py-2 align-top text-right font-medium text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                        <SessionCostCell metrics={m} />
+                      </td>
+                    )}
+                    {shows.flags && (
+                      <td className="px-3 py-2 align-top">
+                        <SessionBadges
+                          compact
+                          has_compaction={s.has_compaction}
+                          uses_task_agent={s.uses_task_agent}
+                          uses_mcp={s.uses_mcp}
+                          uses_web_search={s.uses_web_search}
+                          uses_web_fetch={s.uses_web_fetch}
+                          has_thinking={s.has_thinking}
+                          thinking="when-missing"
+                        />
+                      </td>
+                    )}
                   </tr>
                   </Fragment>
                 )
               })}
               {paginated.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-8 text-center text-muted-foreground text-[13px]">
+                  <td colSpan={columnCount} className="px-3 py-8 text-center text-muted-foreground text-[13px]">
                     No sessions match filters
                   </td>
                 </tr>
