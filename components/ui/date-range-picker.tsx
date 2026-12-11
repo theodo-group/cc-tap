@@ -19,21 +19,38 @@ interface Props {
   className?: string
 }
 
+/** The range calendar on its own: the first click starts a range, the second completes it and calls onChange */
+export function DateRangeCalendar({ value, onChange, maxDate }: Pick<Props, 'value' | 'onChange' | 'maxDate'>) {
+  const [pendingStart, setPendingStart] = useState<Date | null>(null)
+  return (
+    <Calendar
+      mode="range"
+      selected={pendingStart ? { from: pendingStart, to: undefined } : { from: value.from, to: value.to }}
+      defaultMonth={value.from}
+      onSelect={(_, day) => {
+        const click = clickRangeDay(pendingStart, day)
+        if (click.kind === 'start') {
+          setPendingStart(click.start)
+          return
+        }
+        setPendingStart(null)
+        onChange(click.range)
+      }}
+      disabled={{ after: maxDate ?? new Date() }}
+      initialFocus
+    />
+  )
+}
+
 export function DateRangePicker({ value, onChange, placeholder = 'Pick a date', align = 'end', maxDate, className }: Props) {
   const [open, setOpen] = useState(false)
-  const [pendingStart, setPendingStart] = useState<Date | null>(null)
   const complete = !!(value.from && value.to)
   const label = complete
     ? `${format(value.from!, 'MMM d')} – ${format(value.to!, 'MMM d, yyyy')}`
     : placeholder
 
-  function setOpenAndReset(next: boolean) {
-    setOpen(next)
-    setPendingStart(null)
-  }
-
   return (
-    <Popover open={open} onOpenChange={setOpenAndReset}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant={complete ? 'default' : 'outline'} size="sm" className={`gap-2 ${className ?? ''}`}>
           <CalendarDays className="w-3.5 h-3.5" />
@@ -41,22 +58,7 @@ export function DateRangePicker({ value, onChange, placeholder = 'Pick a date', 
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align={align}>
-        <Calendar
-          mode="range"
-          selected={pendingStart ? { from: pendingStart, to: undefined } : { from: value.from, to: value.to }}
-          defaultMonth={value.from}
-          onSelect={(_, day) => {
-            const click = clickRangeDay(pendingStart, day)
-            if (click.kind === 'start') {
-              setPendingStart(click.start)
-              return
-            }
-            onChange(click.range)
-            setOpenAndReset(false)
-          }}
-          disabled={{ after: maxDate ?? new Date() }}
-          initialFocus
-        />
+        <DateRangeCalendar value={value} maxDate={maxDate} onChange={range => { onChange(range); setOpen(false) }} />
       </PopoverContent>
     </Popover>
   )

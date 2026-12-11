@@ -19,8 +19,8 @@ interface Props {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', minuteStep = 5, align = 'start', className }: Props) {
-  const [open, setOpen] = useState(false)
+/** The day calendar with hour and minute selects, on its own */
+export function DateTimeFields({ value, onChange, minuteStep = 5 }: Pick<Props, 'value' | 'onChange' | 'minuteStep'>) {
   const d = value === null ? null : new Date(value)
   const hours = Array.from({ length: 24 }, (_, i) => i)
   const minutes = Array.from({ length: 60 / minuteStep }, (_, i) => i * minuteStep)
@@ -34,6 +34,45 @@ export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', m
   }
 
   return (
+    <>
+      <Calendar
+        mode="single"
+        selected={d ?? undefined}
+        defaultMonth={d ?? undefined}
+        onSelect={day => { if (day) emit(day, d?.getHours() ?? 9, d?.getMinutes() ?? 0) }}
+        disabled={{ after: new Date() }}
+        initialFocus
+      />
+      <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-[13px] text-muted-foreground">
+        <span>at</span>
+        <Select
+          value={d ? String(d.getHours()) : ''}
+          onValueChange={v => emit(d ?? new Date(), Number(v), d?.getMinutes() ?? 0)}
+        >
+          <SelectTrigger size="sm" className="w-[4.5rem] font-mono"><SelectValue placeholder="hh" /></SelectTrigger>
+          <SelectContent className="max-h-64">
+            {hours.map(h => <SelectItem key={h} value={String(h)} className="font-mono">{pad(h)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <span>:</span>
+        <Select
+          value={d ? String(d.getMinutes()) : ''}
+          onValueChange={v => emit(d ?? new Date(), d?.getHours() ?? 9, Number(v))}
+        >
+          <SelectTrigger size="sm" className="w-[4.5rem] font-mono"><SelectValue placeholder="mm" /></SelectTrigger>
+          <SelectContent className="max-h-64">
+            {minutes.map(m => <SelectItem key={m} value={String(m)} className="font-mono">{pad(m)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+    </>
+  )
+}
+
+export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', minuteStep = 5, align = 'start', className }: Props) {
+  const [open, setOpen] = useState(false)
+  const d = value === null ? null : new Date(value)
+  return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant={d ? 'default' : 'outline'} size="sm" className={`gap-2 font-mono ${className ?? ''}`}>
@@ -42,36 +81,7 @@ export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', m
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align={align}>
-        <Calendar
-          mode="single"
-          selected={d ?? undefined}
-          defaultMonth={d ?? undefined}
-          onSelect={day => { if (day) emit(day, d?.getHours() ?? 9, d?.getMinutes() ?? 0) }}
-          disabled={{ after: new Date() }}
-          initialFocus
-        />
-        <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-[13px] text-muted-foreground">
-          <span>at</span>
-          <Select
-            value={d ? String(d.getHours()) : ''}
-            onValueChange={v => emit(d ?? new Date(), Number(v), d?.getMinutes() ?? 0)}
-          >
-            <SelectTrigger size="sm" className="w-[4.5rem] font-mono"><SelectValue placeholder="hh" /></SelectTrigger>
-            <SelectContent className="max-h-64">
-              {hours.map(h => <SelectItem key={h} value={String(h)} className="font-mono">{pad(h)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <span>:</span>
-          <Select
-            value={d ? String(d.getMinutes()) : ''}
-            onValueChange={v => emit(d ?? new Date(), d?.getHours() ?? 9, Number(v))}
-          >
-            <SelectTrigger size="sm" className="w-[4.5rem] font-mono"><SelectValue placeholder="mm" /></SelectTrigger>
-            <SelectContent className="max-h-64">
-              {minutes.map(m => <SelectItem key={m} value={String(m)} className="font-mono">{pad(m)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+        <DateTimeFields value={value} onChange={onChange} minuteStep={minuteStep} />
       </PopoverContent>
     </Popover>
   )

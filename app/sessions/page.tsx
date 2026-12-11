@@ -49,7 +49,6 @@ function SessionsPageInner() {
         subtitle={data ? `${data.total.toLocaleString()} ${pluralize(data.total, 'session')} ${data.window_summary ? 'in this time window' : 'in all'}` : 'Loading…'}
       />
       <div className="p-6 space-y-3">
-        <TimeWindowFilter window={window} mode={mode} onChange={setWindow} />
         {error && (
           <p className="text-tap-bad text-sm">Could not load sessions: {String(error)}</p>
         )}
@@ -60,7 +59,14 @@ function SessionsPageInner() {
             ))}
           </div>
         )}
-        {data && <SessionTable sessions={data.sessions} windowSummary={data.window_summary} />}
+        {!data && error && <TimeWindowFilter window={window} mode={mode} onChange={setWindow} />}
+        {data && (
+          <SessionTable
+            sessions={data.sessions}
+            windowSummary={data.window_summary}
+            timeWindowFilter={<TimeWindowFilter window={window} mode={mode} onChange={setWindow} />}
+          />
+        )}
       </div>
     </div>
   )
