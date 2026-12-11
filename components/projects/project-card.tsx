@@ -62,7 +62,7 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
 
   return (
     <Link href={`/projects/${project.slug}`} className="group block">
-      <Card className="h-full gap-0 overflow-hidden py-0 transition-[border-color,box-shadow] duration-200 ease-out hover:border-primary/40 hover:shadow-md">
+      <Card className="h-full gap-0 overflow-hidden py-0 transition-[border-color] duration-200 ease-out hover:border-primary/40">
         <CardHeader className="gap-2.5 px-4 pt-4 pb-3">
           <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="min-w-0 flex-1">

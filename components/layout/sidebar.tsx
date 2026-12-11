@@ -52,7 +52,7 @@ function NavItem({
         className={cn(
           'group/nav relative flex items-center gap-2.5 rounded-md p-2 text-sm transition-colors rail:w-8',
           active
-            ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+            ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
             : 'font-normal text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground',
         )}
       >
@@ -69,7 +69,7 @@ function NavItem({
           className={cn(
             'size-4 shrink-0 transition-colors',
             active
-              ? 'text-sidebar-accent-foreground rail:text-primary'
+              ? 'text-primary'
               : 'text-muted-foreground group-hover/nav:text-sidebar-foreground/80',
           )}
         />

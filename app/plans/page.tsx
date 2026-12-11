@@ -128,7 +128,7 @@ function MarkdownContent({ content }: { content: string }) {
         result.push(
           <div
             key={i}
-            className="my-2 rounded-md border border-border bg-muted/80 dark:bg-muted overflow-x-auto shadow-sm"
+            className="my-2 rounded-md border border-border bg-muted/80 dark:bg-muted overflow-x-auto"
           >
             {codeLang && (
               <div className="px-3 py-1.5 border-b border-border text-[10px] font-mono text-muted-foreground uppercase tracking-wide">
@@ -165,7 +165,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
   return (
     <div
       className={[
-        'border rounded-xl transition-[border-color,box-shadow] duration-200 ease-out shadow-sm',
+        'border rounded-xl transition-[border-color,box-shadow] duration-200 ease-out',
         expanded ? 'border-primary/40 bg-card ring-1 ring-primary/10' : 'border-border bg-card hover:border-primary/25',
       ].join(' ')}
     >

@@ -16,11 +16,11 @@ are replaced by these, which both scopes share.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--background` | #f4f4f5 | #09090b | Page |
+| `--background` | #f8f8f9 | #09090b | Page |
 | `--card` | #ffffff | #18181b | Cards, tables |
 | `--foreground` | #18181b | #fafafa | Text |
 | `--muted-foreground` | #52525b | #a1a1aa | Secondary text |
-| `--border` | #d9d9de | #303036 | Dividers, outlines |
+| `--border` | #e4e4e7 | #303036 | Dividers, outlines |
 | `--primary` | #ff8a1f | #ff8a1f | Fills, bars, icons, focus ring; carries `--primary-foreground` #18181b |
 | `--primary-ink` | = `--foreground` | #ffa94d | What `text-primary` resolves to on text |
 | `--tap-good` | #15803d | #4ade80 | Better, savings, running |
@@ -45,13 +45,15 @@ Wrapped and the sidebar logo keep fixed palettes in `--wrapped-*` and `--logo-*`
 | Class | Size | Use |
 |---|---|---|
 | `rounded-xs` | 2px | Heatmap cells, keyboard hints |
-| `rounded-sm` | 6px | Chips, flag icons, inline code |
-| `rounded-md` | 8px | Buttons, inputs, tabs, list rows, alerts, tooltips |
-| `rounded-xl` | 14px | Cards, tables, dialogs, chat bubbles |
+| `rounded-sm` | 4px | Chips, flag icons, inline code |
+| `rounded-md` | 6px | Buttons, inputs, tabs, list rows, alerts, tooltips |
+| `rounded-xl` | 8px | Cards, tables, dialogs, chat bubbles |
 | `rounded-full` | pill | Pills, dots |
 
 `scripts/hardcoded-styles.mjs`, run by `npm test`, fails on a colour that is not a token
 and on a radius outside this scale. Wrapped keeps its own radii.
+
+Cards, tables and controls carry no shadow; only floating layers (popovers, tooltips, dialogs, toasts) do.
 
 ## Where the look comes from
 

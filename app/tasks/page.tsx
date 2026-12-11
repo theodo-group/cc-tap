@@ -76,7 +76,7 @@ function SessionCard({ session }: { session: TaskSession }) {
   const projectName = session.project?.split('/').filter(Boolean).pop()
 
   return (
-    <div className="border border-border rounded-xl bg-card shadow-sm hover:border-primary/25 transition-colors">
+    <div className="border border-border rounded-xl bg-card hover:border-primary/25 transition-colors">
       <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6">
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex items-center gap-2.5">

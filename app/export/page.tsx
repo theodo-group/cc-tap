@@ -239,7 +239,7 @@ export default function ExportPage() {
               </>
             ) : (
               <>
-                <Card className="shadow-sm">
+                <Card>
                   <CardHeader className="pb-2">
                     <CardDescription className="flex items-center gap-2">
                       <Database className="size-4 text-primary" />
@@ -257,7 +257,7 @@ export default function ExportPage() {
                     </p>
                   </CardContent>
                 </Card>
-                <Card className="shadow-sm">
+                <Card>
                   <CardHeader className="pb-2">
                     <CardDescription className="flex items-center gap-2">
                       <History className="size-4 text-primary" />
@@ -271,7 +271,7 @@ export default function ExportPage() {
                     <p className="text-xs text-muted-foreground">Recent entries (up to 10k)</p>
                   </CardContent>
                 </Card>
-                <Card className="shadow-sm">
+                <Card>
                   <CardHeader className="pb-2">
                     <CardDescription className="flex items-center gap-2">
                       <FileJson2 className="size-4 text-primary" />
@@ -298,7 +298,7 @@ export default function ExportPage() {
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:items-stretch">
-          <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
+          <Card className="border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -391,7 +391,7 @@ export default function ExportPage() {
             </CardContent>
           </Card>
 
-          <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
+          <Card className="border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
@@ -514,7 +514,7 @@ export default function ExportPage() {
           </Card>
         </div>
 
-        <Card className="shadow-sm border-border/80">
+        <Card className="border-border/80">
           <CardHeader>
             <div className="flex items-start gap-3">
               <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
