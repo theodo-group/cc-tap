@@ -10,6 +10,7 @@ const { version } = JSON.parse(readFileSync(path.join(packageRoot, 'package.json
 
 const nextConfig: NextConfig = {
   basePath,
+  allowedDevOrigins: ['127.0.0.1'],
   env: { CC_TAP_BASE_PATH: basePath, CC_TAP_VERSION: version },
   async redirects() {
     return basePath ? [{ source: '/', destination: basePath, basePath: false, permanent: false }] : [];
