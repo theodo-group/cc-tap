@@ -48,7 +48,7 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
       )}
     >
       <div className="min-w-0">
-        <h1 className="text-base font-semibold text-foreground truncate">{title}</h1>
+        <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-foreground truncate">{title}</h1>
         {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
       </div>
 

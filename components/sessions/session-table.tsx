@@ -267,7 +267,7 @@ export function SessionTable({ sessions, windowSummary }: Props) {
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
             <thead>
-              <tr className="border-b border-border bg-foreground/[0.06] dark:bg-background">
+              <tr className="bg-foreground/[0.06] dark:bg-background">
                 <SortHeader label={groupByDay ? 'Time' : 'Started'} k="start_time" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="left" />
                 <th scope="col" className="w-full min-w-56 px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Session</th>
                 <SortHeader label="Active" k="active_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
@@ -290,8 +290,8 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                 return (
                   <Fragment key={s.session_id}>
                   {newDay && (
-                    <tr className="border-y border-border bg-foreground/[0.03] first:border-t-0 dark:bg-foreground/[0.06]">
-                      <th scope="colgroup" colSpan={8} className="px-3 py-1.5 text-left text-[12px] font-semibold text-foreground">
+                    <tr className="bg-foreground/[0.03] dark:bg-foreground/[0.06]">
+                      <th scope="colgroup" colSpan={8} className="px-3 py-2 text-left text-[13px] font-semibold text-foreground">
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="flex items-center gap-2">
                             {relativeDay(s.start_time) && (
@@ -307,9 +307,9 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                             {dayHeading(s.start_time)}
                           </span>
                           {dayTotal && (
-                            <span className="font-normal text-muted-foreground [font-variant-numeric:tabular-nums]">
-                              {dayTotal.sessions.toLocaleString()} {pluralize(dayTotal.sessions, 'session')} ·{' '}
-                              <span className="font-semibold text-foreground">{dayTotal.estimated ? '~' : ''}{formatSpend(dayTotal.cost)}</span>
+                            <span className="flex items-baseline gap-3 text-[12px] font-normal text-muted-foreground [font-variant-numeric:tabular-nums]">
+                              {dayTotal.sessions.toLocaleString()} {pluralize(dayTotal.sessions, 'session')}
+                              <span className="text-[15px] font-semibold text-foreground">{dayTotal.estimated ? '~' : ''}{formatSpend(dayTotal.cost)}</span>
                             </span>
                           )}
                         </div>
@@ -324,11 +324,11 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                       router.push(`/sessions/${s.session_id}`)
                     }}
                     className={cn(
-                      'group/row cursor-pointer border-b border-border/50 last:border-0 hover:bg-muted transition-colors',
+                      'group/row cursor-pointer hover:bg-muted transition-colors',
                       i === focusedIdx && 'ring-2 ring-primary ring-inset bg-muted',
                     )}
                   >
-                    <td className="px-3 py-2 align-top text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span>{groupByDay ? timeOfDay(s.start_time) : dayAndTime(s.start_time)}</span>
@@ -348,18 +348,18 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         </Tooltip>
                       )}
                     </td>
-                    <td className="relative px-3 py-2 align-top max-w-0">
+                    <td className="relative px-3 py-2.5 align-top max-w-0">
                       <div className="flex items-start gap-2.5">
                         <div className="min-w-0 flex-auto">
                           <Link
                             href={`/sessions/${s.session_id}`}
-                            className="text-foreground hover:text-primary transition-colors font-medium truncate block"
+                            className="text-foreground hover:text-primary transition-colors font-semibold truncate block"
                             title={s.project_path ?? ''}
                           >
                             {projectName}
                           </Link>
                           {sessionTitle && (
-                            <p className="text-muted-foreground truncate text-[12px]" title={sessionTitle}>
+                            <p className="text-muted-foreground/85 truncate text-[12px]" title={sessionTitle}>
                               {sessionTitle}
                             </p>
                           )}
@@ -376,26 +376,26 @@ export function SessionTable({ sessions, windowSummary }: Props) {
                         <CopyResume
                           sessionId={s.session_id}
                           title={sessionTitle || projectName}
-                          className="pointer-events-none absolute top-1.5 right-2 border border-border bg-card opacity-0 shadow-xs hover:bg-card focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-focused/row:pointer-events-auto group-data-focused/row:opacity-100"
+                          className="pointer-events-none absolute top-2 right-2 border border-border bg-card opacity-0 shadow-xs hover:bg-card focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-focused/row:pointer-events-auto group-data-focused/row:opacity-100"
                         />
                       </div>
                     </td>
-                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       <ActiveCell metrics={m} />
                     </td>
-                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                    <td className="px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
                       <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
                     </td>
-                    <td className="hidden px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] xl:table-cell">
+                    <td className="hidden px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] xl:table-cell">
                       <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
                     </td>
-                    <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                    <td className="px-3 py-2.5 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
                       <TokensCell metrics={m} />
                     </td>
-                    <td className="px-3 py-2 align-top text-right text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top text-right text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
                       <SessionCostCell metrics={m} />
                     </td>
-                    <td className="px-3 py-2 align-top">
+                    <td className="px-3 py-2.5 align-top">
                       <SessionBadges
                         compact
                         has_compaction={s.has_compaction}
