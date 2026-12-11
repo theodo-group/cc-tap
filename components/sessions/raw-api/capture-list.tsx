@@ -20,8 +20,8 @@ function statusTone(status: number | null, error: string | null): string {
   if (error) return 'text-destructive'
   if (status == null) return 'text-muted-foreground'
   if (status >= 500) return 'text-destructive'
-  if (status >= 400) return 'text-amber-600 dark:text-amber-500'
-  return 'text-emerald-600 dark:text-emerald-500'
+  if (status >= 400) return 'text-tap-warn'
+  return 'text-tap-good'
 }
 
 export function CaptureList({

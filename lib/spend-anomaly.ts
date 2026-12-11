@@ -1,0 +1,3 @@
+export const ANOMALY_LOOKBACK_DAYS = 14
+export const ANOMALY_MEDIAN_MULTIPLE = 3
+export const ANOMALY_BASELINE_DAYS = 7

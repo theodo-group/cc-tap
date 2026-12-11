@@ -53,6 +53,7 @@ export interface SessionMeta {
   start_time: string
   last_activity?: string
   duration_minutes: number
+  active_minutes?: number
   user_message_count: number
   assistant_message_count: number
   tool_counts: Record<string, number>
@@ -107,6 +108,7 @@ export interface SessionMetrics {
   orchestrator_assistant_message_count: number
   orchestrator_tool_calls: number
   duration_minutes: number
+  active_minutes: number
   agents_tokens: number
   agents_cost: number
   model_usage: Record<string, ModelUsage>
@@ -251,6 +253,7 @@ export interface ProjectSummary {
   session_count: number
   total_messages: number
   total_duration_minutes: number
+  total_active_minutes: number
   total_lines_added: number
   total_lines_removed: number
   total_files_modified: number

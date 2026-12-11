@@ -41,23 +41,23 @@ export function WrappedPromoBanner({ pathname }: { pathname: string }) {
   }
 
   return (
-    <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[#1c1917] px-10 py-2.5 text-center text-sm text-[#fff7e6]">
-      <Gift className="size-4 shrink-0 text-[#fbbf24]" aria-hidden />
+    <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-tap-line bg-tap-accent-wash px-10 py-2.5 text-center text-sm text-tap-ink">
+      <Gift className="size-4 shrink-0 text-primary" aria-hidden />
       <span>
         <span className="font-bold">Your {year} Wrapped is ready.</span>{' '}
-        <span className="text-white/70">Your year with Claude Code, one screen at a time, and a rank at the end.</span>
+        <span className="text-tap-ink-2">Your year with Claude Code, one screen at a time, and a rank at the end.</span>
       </span>
       <Link
         href="/wrapped"
-        className="rounded-full bg-[#fbbf24] px-3 py-1 text-xs font-bold text-[#1c1917] transition-transform hover:scale-105"
+        className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
       >
         Play it
       </Link>
       <button
         type="button"
-        aria-label="Dismiss"
+        aria-label="Dismiss the Wrapped banner"
         onClick={dismiss}
-        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-white/50 transition-colors hover:text-white"
+        className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-tap-ink-2 transition-colors hover:text-tap-ink"
       >
         <X className="size-4" />
       </button>

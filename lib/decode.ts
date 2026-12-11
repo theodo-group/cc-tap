@@ -42,6 +42,20 @@ export function formatCost(usd: number): string {
   return `$${usd.toFixed(2)}`
 }
 
+const WHOLE_DOLLARS_FROM = 100
+const wholeDollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const dollarsAndCents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+export function formatSpend(usd: number): string {
+  if (usd > 0 && usd < 0.01) return '<$0.01'
+  return Math.abs(usd) >= WHOLE_DOLLARS_FROM ? wholeDollars.format(usd) : dollarsAndCents.format(usd)
+}
+
+export function formatSpendToCent(usd: number): string {
+  if (usd > 0 && usd < 0.01) return '<$0.01'
+  return dollarsAndCents.format(usd)
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes >= 1_073_741_824) return `${(bytes / 1_073_741_824).toFixed(2)} GB`
   if (bytes >= 1_048_576)     return `${(bytes / 1_048_576).toFixed(2)} MB`

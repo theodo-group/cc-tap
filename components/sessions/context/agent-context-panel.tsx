@@ -35,7 +35,7 @@ export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)'
   const band = autocompactBand(marks, points)
 
   return (
-    <div className="rounded-lg border border-border">
+    <div className="rounded-md border border-border">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <button
           type="button"
@@ -56,7 +56,7 @@ export function AgentContextPanel({ sessionId, agentId, color = 'var(--viz-sky)'
       </div>
       {open && (
         <div className="px-2 pb-2">
-          {isLoading && <Skeleton className="rounded-lg" style={{ height: CHART_HEIGHT }} />}
+          {isLoading && <Skeleton className="rounded-md" style={{ height: CHART_HEIGHT }} />}
           {!isLoading && data && (
             <ContextChart
               series={[{ key: agentId, label: 'This agent', color, points }]}

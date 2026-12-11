@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils'
 import type { SettingsScope } from '@/types/claude'
 
 const SCOPE_STYLE: Record<SettingsScope, string> = {
-  managed: 'border-red-500/40 text-red-600 dark:text-red-400',
-  local: 'border-amber-500/40 text-amber-700 dark:text-amber-400',
-  project: 'border-blue-500/40 text-blue-700 dark:text-blue-400',
+  managed: 'border-tap-bad/40 text-tap-bad',
+  local: 'border-tap-warn/40 text-tap-warn',
+  project: 'border-tap-series-2/40 text-tap-series-2',
   user: 'border-border text-muted-foreground',
 }
 

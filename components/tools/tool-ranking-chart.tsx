@@ -35,13 +35,13 @@ export function ToolRankingChart({ tools }: Props) {
             width={110}
           />
           <Tooltip
-            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }}
+            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
             formatter={(val: number | undefined, _name?: string, props?: { payload?: { name?: string } }) => [
               (val ?? 0).toLocaleString() + ' calls',
               props?.payload?.name ?? '',
             ]}
           />
-          <Bar dataKey="total_calls" radius={[0, 3, 3, 0]}>
+          <Bar dataKey="total_calls" radius={[0, 2, 2, 0]}>
             {top.map((tool, i) => (
               <Cell
                 key={i}

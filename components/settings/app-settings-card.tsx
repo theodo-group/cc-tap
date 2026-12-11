@@ -95,7 +95,7 @@ export function AppSettingsCard({ app }: { app: AppSettings }) {
             ? 'Run from source: Next.js binds 0.0.0.0 unless you pass -H 127.0.0.1.'
             : exposed ? 'Other machines on your network can open this dashboard.' : 'Only this machine can open it.'}
         >
-          <span className={exposed ? 'flex items-center gap-1.5 text-amber-600 dark:text-amber-400' : ''}>
+          <span className={exposed ? 'flex items-center gap-1.5 text-tap-warn' : ''}>
             {exposed && <AlertTriangle className="w-3.5 h-3.5" />}
             <Mono>{app.bind_host ?? 'Next.js default'}</Mono>
           </span>
@@ -125,7 +125,7 @@ export function AppSettingsCard({ app }: { app: AppSettings }) {
           <Row label="Borrowed prices" hint="These models have no price of their own. Add them to pricing.json to price them exactly.">
             <ul className="space-y-0.5">
               {app.fallback_priced.map(f => (
-                <li key={f.model} className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <li key={f.model} className="flex items-center gap-1.5 text-tap-warn">
                   <AlertTriangle className="w-3 h-3 shrink-0" />
                   <Mono>{f.model}</Mono>
                   <span className="text-xs text-muted-foreground">priced as <Mono>{f.priced_as}</Mono></span>

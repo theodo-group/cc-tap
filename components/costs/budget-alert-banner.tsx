@@ -4,7 +4,9 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { formatCost } from '@/lib/decode'
+import { formatCost, pluralize } from '@/lib/decode'
+import { formatDayLabel } from '@/lib/daily-series'
+import { ANOMALY_BASELINE_DAYS, ANOMALY_LOOKBACK_DAYS, ANOMALY_MEDIAN_MULTIPLE } from '@/lib/spend-anomaly'
 import type { InsightsResponse } from '@/app/api/insights/route'
 import { TrendingUp, Wallet } from 'lucide-react'
 
@@ -16,13 +18,14 @@ export function BudgetAlertBanner() {
   if (!data) return null
 
   const overPace = data.budget && data.budget.projected_month_cost > data.budget.monthly_budget_usd
-  const anomaly = data.anomalies[0]
-  if (!overPace && !anomaly) return null
+  const anomalies = data.anomalies
+  const worst = [...anomalies].sort((a, b) => b.cost / b.baseline - a.cost / a.baseline)[0]
+  if (!overPace && !worst) return null
 
   return (
     <div className="space-y-3">
       {overPace && data.budget && (
-        <Alert className="border-red-500/40">
+        <Alert className="border-tap-bad/40">
           <Wallet className="h-4 w-4" />
           <AlertTitle>Pacing over budget</AlertTitle>
           <AlertDescription className="text-xs">
@@ -32,13 +35,17 @@ export function BudgetAlertBanner() {
           </AlertDescription>
         </Alert>
       )}
-      {anomaly && (
-        <Alert className="border-amber-500/40">
+      {worst && (
+        <Alert className="border-tap-warn/40">
           <TrendingUp className="h-4 w-4" />
-          <AlertTitle>Spend anomaly on {anomaly.date}</AlertTitle>
+          <AlertTitle>
+            {anomalies.length} of the last {ANOMALY_LOOKBACK_DAYS} days {pluralize(anomalies.length, 'was', 'were')} far above your usual spend
+          </AlertTitle>
           <AlertDescription className="text-xs">
-            {formatCost(anomaly.cost)} in one day, against a {formatCost(anomaly.baseline)} trailing daily median.{' '}
-            <Link href="/insights" className="underline underline-offset-2">See insights</Link>
+            The biggest jump: {formatDayLabel(worst.date)}, {formatCost(worst.cost)} against a {formatCost(worst.baseline)} median day
+            ({(worst.cost / worst.baseline).toFixed(1)}×). A day counts when it costs over {ANOMALY_MEDIAN_MULTIPLE}× the median of
+            the {ANOMALY_BASELINE_DAYS} days with spend before it; older days are not checked.{' '}
+            <Link href="/insights" className="underline underline-offset-2">See every day</Link>
           </AlertDescription>
         </Alert>
       )}

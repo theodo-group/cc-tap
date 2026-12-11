@@ -234,8 +234,8 @@ export function WorkflowDetailsSheet({ sessionId, run, agents, onClose, onOpenAg
               )}
               {isLoading && !detail && (
                 <div className="space-y-2 px-4">
-                  <Skeleton className="h-5 w-40 rounded" />
-                  <Skeleton className="h-5 w-56 rounded" />
+                  <Skeleton className="h-5 w-40 rounded-sm" />
+                  <Skeleton className="h-5 w-56 rounded-sm" />
                 </div>
               )}
               {detail && (

@@ -11,9 +11,15 @@ import { apiFetch } from '@/lib/base-path'
 const fetcher = (url: string) => apiFetch(url).then(r => { if (!r.ok) throw new Error(); return r.json() })
 
 function color(fraction: number) {
-  if (fraction >= 0.9) return 'text-red-500'
-  if (fraction >= 0.7) return 'text-amber-500'
-  return 'text-emerald-500'
+  if (fraction >= 0.9) return 'text-tap-bad'
+  if (fraction >= 0.7) return 'text-tap-warn'
+  return 'text-tap-good'
+}
+
+function fill(fraction: number) {
+  if (fraction >= 0.9) return 'bg-tap-bad'
+  if (fraction >= 0.7) return 'bg-tap-warn'
+  return 'bg-tap-good'
 }
 
 function useCountdown(resetMs: number | null | undefined) {
@@ -42,17 +48,24 @@ export function UsagePill() {
   return (
     <Link
       href="/usage"
-      title="5-hour block usage (estimated)"
-      className="flex items-center gap-1.5 h-8 rounded-md border border-border px-2.5 text-xs hover:bg-accent transition-colors"
+      title="Estimated use of the 5-hour usage window, and the time until it resets"
+      aria-label={open ? `5-hour usage window ${pct} used${countdown ? `, resets in ${countdown}` : ''}` : '5-hour usage window ready'}
+      className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-xs transition-colors hover:bg-foreground/5"
     >
-      <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-emerald-500')} />
+      <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-tap-good')} />
       {open ? (
         <>
-          <span className={cn('font-semibold tabular-nums', color(block.fraction))}>{pct}</span>
-          {countdown && <span className="text-muted-foreground tabular-nums hidden md:inline">· {countdown}</span>}
+          <span className={cn('font-semibold tabular-nums', color(block.fraction))}>{pct} used</span>
+          <span aria-hidden className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-foreground/10 sm:block">
+            <span className={cn('block h-full rounded-full', fill(block.fraction))} style={{ width: `${Math.min(block.fraction, 1) * 100}%` }} />
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            <span className="hidden md:inline">5h block</span>
+            {countdown && <><span className="hidden md:inline"> · </span>resets in {countdown}</>}
+          </span>
         </>
       ) : (
-        <span className="text-emerald-500 font-medium">Ready</span>
+        <span className="text-tap-good font-medium">Ready</span>
       )}
     </Link>
   )

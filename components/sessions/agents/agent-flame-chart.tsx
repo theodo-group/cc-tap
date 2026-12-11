@@ -19,11 +19,11 @@ import { formatCost, formatDurationMs, formatTokens, pluralize } from '@/lib/dec
 import { WORKFLOW_STATE_LABEL, attemptLabel, groupByRun, isWorkflowFailure, phaseSpans, sortWorkflowAgents, workflowAgentLabel } from '@/lib/workflow-agents'
 
 export const OUTCOME_COLORS: Record<AgentOutcome, string> = {
-  completed: '#5fb89a',
+  completed: 'var(--tap-good)',
   failed:    'var(--viz-outcome-failed)',
   killed:    'var(--viz-outcome-killed)',
-  running:   '#6b8be6',
-  unknown:   '#8a93a3',
+  running:   'var(--tap-series-2)',
+  unknown:   'var(--muted-foreground)',
 }
 export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
   done:    OUTCOME_COLORS.completed,
@@ -33,17 +33,17 @@ export const WORKFLOW_STATE_COLORS: Record<WorkflowAgentState, string> = {
   running: OUTCOME_COLORS.running,
   queued:  OUTCOME_COLORS.unknown,
 }
-export const BUSY_COLOR = '#6b8be6'
-export const TICK_COLOR = '#e0824b'
-export const CONTINUATION_COLOR = '#a78bfa'
+export const BUSY_COLOR = 'var(--tap-series-2)'
+export const TICK_COLOR = 'var(--tap-series-1)'
+export const CONTINUATION_COLOR = 'var(--tap-series-4)'
 export const BASE_COLOR = 'var(--muted)'
 export const WINDOW_COLOR = 'var(--primary)'
 export const ORCHESTRATOR_KEY = '__orchestrator'
 
 export const CONTEXT_EVENT_STYLE: Record<ContextEventType, { color: string; glyph: string; label: string }> = {
-  compact: { color: '#f59e0b', glyph: '⚡', label: 'Compaction' },
-  clear:   { color: '#f87171', glyph: '⌫', label: 'Clear' },
-  rewind:  { color: '#c084fc', glyph: '↶', label: 'Rewind' },
+  compact: { color: 'var(--tap-warn)', glyph: '⚡', label: 'Compaction' },
+  clear:   { color: 'var(--tap-bad)', glyph: '⌫', label: 'Clear' },
+  rewind:  { color: 'var(--tap-series-4)', glyph: '↶', label: 'Rewind' },
 }
 
 const ROW_HEIGHT = 32
@@ -620,7 +620,7 @@ export function AgentFlameChart({ timeline, expanded, window: win, zoom, layers,
       )}
       {cursor && !drag && (
         <div className="pointer-events-none absolute inset-y-1 w-px bg-primary/70" style={{ left: cursor.px }}>
-          <span className="absolute -top-0.5 left-1 rounded bg-popover px-1 font-mono text-[10px] tabular-nums text-primary">
+          <span className="absolute -top-0.5 left-1 rounded-sm bg-popover px-1 font-mono text-[10px] tabular-nums text-primary">
             {formatClock(cursor.time)}
           </span>
         </div>

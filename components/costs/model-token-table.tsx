@@ -37,25 +37,25 @@ export function ModelTokenTable({ models }: Props) {
               <td className="py-2 text-foreground/80">
                 {shortModel(m.model)}
                 {m.priced_as && (
-                  <span className="ml-2 text-[11px] text-amber-600 dark:text-amber-400" title={`No price entry: charged at ${m.priced_as} rates`}>
+                  <span className="ml-2 text-[11px] text-tap-warn" title={`No price entry: charged at ${m.priced_as} rates`}>
                     est.
                   </span>
                 )}
               </td>
-              <td className="py-2 text-right text-blue-700 dark:text-[#60a5fa]">{formatTokens(m.input_tokens)}</td>
-              <td className="py-2 text-right text-[#d97706]">{formatTokens(m.output_tokens)}</td>
-              <td className="py-2 text-right text-[#a78bfa]">{formatTokens(m.cache_write_tokens)}</td>
-              <td className="py-2 text-right text-[#34d399]">{formatTokens(m.cache_read_tokens)}</td>
-              <td className="py-2 text-right text-[#d97706] font-bold">{formatCost(m.estimated_cost)}</td>
+              <td className="py-2 text-right text-tap-series-2">{formatTokens(m.input_tokens)}</td>
+              <td className="py-2 text-right text-primary">{formatTokens(m.output_tokens)}</td>
+              <td className="py-2 text-right text-tap-series-4">{formatTokens(m.cache_write_tokens)}</td>
+              <td className="py-2 text-right text-tap-good">{formatTokens(m.cache_read_tokens)}</td>
+              <td className="py-2 text-right text-primary font-bold">{formatCost(m.estimated_cost)}</td>
             </tr>
           ))}
           <tr className="border-t border-border font-bold">
             <td className="py-2 text-muted-foreground">TOTAL</td>
-            <td className="py-2 text-right text-blue-700 dark:text-[#60a5fa]">{formatTokens(totals.input)}</td>
-            <td className="py-2 text-right text-[#d97706]">{formatTokens(totals.output)}</td>
-            <td className="py-2 text-right text-[#a78bfa]">{formatTokens(totals.cacheWrite)}</td>
-            <td className="py-2 text-right text-[#34d399]">{formatTokens(totals.cacheRead)}</td>
-            <td className="py-2 text-right text-[#d97706]">{formatCost(totals.cost)}</td>
+            <td className="py-2 text-right text-tap-series-2">{formatTokens(totals.input)}</td>
+            <td className="py-2 text-right text-primary">{formatTokens(totals.output)}</td>
+            <td className="py-2 text-right text-tap-series-4">{formatTokens(totals.cacheWrite)}</td>
+            <td className="py-2 text-right text-tap-good">{formatTokens(totals.cacheRead)}</td>
+            <td className="py-2 text-right text-primary">{formatCost(totals.cost)}</td>
           </tr>
         </tbody>
       </table>

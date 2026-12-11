@@ -46,7 +46,7 @@ function McpServerList({ servers }: { servers: McpServerInfo[] }) {
       {servers.map(server => (
         <div
           key={`${server.scope}:${server.project ?? ''}:${server.name}`}
-          className="border border-border rounded-lg p-3 flex items-center justify-between gap-4"
+          className="border border-border rounded-md p-3 flex items-center justify-between gap-4"
         >
           <div className="min-w-0">
             <p className="text-primary font-mono text-sm font-bold truncate">{server.name}</p>
@@ -93,7 +93,7 @@ function ConfigList({ items, emptyHint }: { items: ConfigFileInfo[]; emptyHint: 
   return (
     <div className="grid gap-2">
       {items.map(item => (
-        <div key={item.name} className="border border-border rounded-lg p-3">
+        <div key={item.name} className="border border-border rounded-md p-3">
           <p className="text-primary font-mono text-sm font-bold">{item.name}</p>
           {item.description && (
             <p className="text-muted-foreground text-xs mt-1 leading-relaxed line-clamp-2">
@@ -171,7 +171,7 @@ export default function WorkspacePage() {
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {data.plugins.map(plugin => (
-                  <div key={plugin.id + plugin.scope} className="border border-border rounded-lg p-3 flex items-center justify-between gap-4">
+                  <div key={plugin.id + plugin.scope} className="border border-border rounded-md p-3 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-primary font-mono text-sm font-bold truncate" title={plugin.id}>{plugin.name}</p>
                       <p className="text-muted-foreground text-xs mt-0.5 truncate">
@@ -222,7 +222,7 @@ export default function WorkspacePage() {
             ) : (
               <div className="grid gap-2 sm:grid-cols-2">
                 {data.skills.map(skill => (
-                  <div key={skill.name} className="border border-border rounded-lg p-3 flex items-start gap-3">
+                  <div key={skill.name} className="border border-border rounded-md p-3 flex items-start gap-3">
                     <span className="shrink-0 w-2 h-2 mt-1.5 rounded-full bg-primary" />
                     <div className="min-w-0">
                       <p className="text-primary font-mono text-sm font-bold">/{skill.name}</p>
@@ -304,7 +304,7 @@ export default function WorkspacePage() {
               ) : (
                 <div className="grid gap-2">
                   {data.hooks.map(hook => (
-                    <div key={hook.event} className="border border-border rounded-lg p-3 flex items-center justify-between gap-4">
+                    <div key={hook.event} className="border border-border rounded-md p-3 flex items-center justify-between gap-4">
                       <p className="text-primary font-mono text-sm font-bold">{hook.event}</p>
                       <p className="text-muted-foreground text-xs">
                         {hook.matchers} matcher{hook.matchers === 1 ? '' : 's'} · {hook.commands} command{hook.commands === 1 ? '' : 's'}

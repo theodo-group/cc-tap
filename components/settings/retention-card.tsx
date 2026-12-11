@@ -16,7 +16,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'wa
   return (
     <div>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn('text-xl font-bold tabular-nums', tone === 'warn' && 'text-amber-600 dark:text-amber-400')}>{value}</p>
+      <p className={cn('text-xl font-bold tabular-nums', tone === 'warn' && 'text-tap-warn')}>{value}</p>
     </div>
   )
 }
@@ -45,7 +45,7 @@ export function RetentionCard({ retention }: { retention: RetentionForecast }) {
       </CardHeader>
       <CardContent className="space-y-4">
         {retention.invalid_value !== undefined && (
-          <p className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+          <p className="flex items-center gap-2 rounded-md border border-tap-warn/40 bg-tap-warn/10 px-3 py-2 text-xs">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             cleanupPeriodDays is {JSON.stringify(retention.invalid_value)}, which Claude Code rejects (the minimum is 1).
             This forecast assumes the default of {retention.period_days} days.

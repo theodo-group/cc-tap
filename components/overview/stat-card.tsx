@@ -4,7 +4,7 @@ import { LineChart, Line, ResponsiveContainer } from 'recharts'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Delta, DeltaIcon, DeltaValue } from '@/components/delta'
 import { AnimatedNumber } from '@/components/ui/animated-number'
-import { useTheme } from '@/components/theme-provider'
+import type { GoodDirection } from '@/lib/delta-tone'
 
 interface StatCardProps {
   title: string
@@ -15,23 +15,15 @@ interface StatCardProps {
   trend?: number
   sparkData?: number[]
   accentColor?: string
+  goodWhen?: GoodDirection
 }
 
-function resolveChartColor(accentColor: string | undefined, theme: 'light' | 'dark'): string {
-  if (!accentColor) return theme === 'light' ? '#f97316' : '#d97706'
-  switch (accentColor) {
-    case 'var(--viz-sky)':
-      return theme === 'light' ? '#1d4ed8' : '#60a5fa'
-    case 'var(--foreground)':
-      return theme === 'light' ? '#18181b' : '#e8eaed'
-    default:
-      return accentColor
-  }
+function resolveChartColor(accentColor: string | undefined): string {
+  return accentColor ?? 'var(--primary)'
 }
 
-export function StatCard({ title, value, numericValue, format, description, trend, sparkData, accentColor }: StatCardProps) {
-  const { theme } = useTheme()
-  const resolvedAccent = resolveChartColor(accentColor, theme)
+export function StatCard({ title, value, numericValue, format, description, trend, sparkData, accentColor, goodWhen = 'none' }: StatCardProps) {
+  const resolvedAccent = resolveChartColor(accentColor)
   const hasTrend = trend !== undefined && !isNaN(trend)
   const rawSpark = sparkData ?? []
   // Single point does not draw a line in Recharts; duplicate for a flat segment.
@@ -46,7 +38,7 @@ export function StatCard({ title, value, numericValue, format, description, tren
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">{title}</span>
           {hasTrend && (
-            <Delta value={trend!} variant="badge" className="px-1.5 py-0 text-[11px]">
+            <Delta value={trend!} variant="badge" goodWhen={goodWhen} className="px-1.5 py-0 text-[11px]">
               <DeltaIcon variant="trend" />
               <DeltaValue />
             </Delta>

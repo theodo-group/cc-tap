@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import Link from 'next/link'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { apiFetch } from '@/lib/base-path'
+import { seriesColor } from '@/lib/series-color'
 import { TopBar } from '@/components/layout/top-bar'
 import { formatCost, formatTokens, formatDuration, formatRelativeDate, pluralize } from '@/lib/decode'
 import type { TeamAnalytics, TeamFeatureAdoption } from '@/types/claude'
@@ -18,7 +19,6 @@ import { Users, DollarSign, MessageSquare, TrendingDown, AlertTriangle, FolderOp
 const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
-const MEMBER_COLORS = ['#d97706', '#60a5fa', '#34d399', '#a78bfa', '#f472b6', '#fbbf24', '#22d3ee', '#fb7185']
 
 const TEAMS_WAITLIST_URL = 'https://forms.gle/VWQNP4cFBkSG3rEv7'
 
@@ -41,7 +41,7 @@ function AdoptionCell({ count, total }: { count: number; total: number }) {
   if (total === 0 || count === 0) return <span className="text-muted-foreground/50">—</span>
   const pct = (count / total) * 100
   return (
-    <span className={`tabular-nums ${pct >= 50 ? 'text-[#34d399] font-medium' : ''}`}>
+    <span className={`tabular-nums ${pct >= 50 ? 'text-tap-good font-medium' : ''}`}>
       {pct.toFixed(0)}%
       <span className="text-muted-foreground text-[10px]"> ({count})</span>
     </span>
@@ -55,7 +55,7 @@ export default function TeamPage() {
     () => (data ? Array.from(new Set(data.members.map(m => m.member.name))) : []),
     [data]
   )
-  const colorFor = (name: string) => MEMBER_COLORS[memberNames.indexOf(name) % MEMBER_COLORS.length]
+  const colorFor = (name: string) => seriesColor(memberNames.indexOf(name))
 
   const chartData = useMemo(() => {
     if (!data) return []
@@ -98,7 +98,7 @@ export default function TeamPage() {
               <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
                 <li>
                   Each member opens <Link href="/export" className="text-primary underline underline-offset-2">Export</Link>{' '}
-                  and downloads a <code className="rounded bg-muted px-1 py-0.5 text-xs">.cclens-team.json</code> (redacted: metrics only, no prompts or paths).
+                  and downloads a <code className="rounded-sm bg-muted px-1 py-0.5 text-xs">.cclens-team.json</code> (redacted: metrics only, no prompts or paths).
                 </li>
                 <li>
                   Drop all files into one shared folder — a git repo, Drive folder, or network share.
@@ -109,7 +109,7 @@ export default function TeamPage() {
                 </li>
               </ol>
               <p className="text-xs text-muted-foreground pt-1">
-                Currently watching: <code className="rounded bg-muted px-1 py-0.5">{data?.source_dir}</code>
+                Currently watching: <code className="rounded-sm bg-muted px-1 py-0.5">{data?.source_dir}</code>
               </p>
             </CardContent>
           </Card>
@@ -136,7 +136,7 @@ export default function TeamPage() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-2"><DollarSign className="w-4 h-4" /> Team Cost</CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-[#d97706]">{formatCost(data.total_cost)}</CardTitle>
+                  <CardTitle className="text-3xl font-bold tabular-nums text-primary">{formatCost(data.total_cost)}</CardTitle>
                 </CardHeader>
                 <CardContent><p className="text-xs text-muted-foreground">Estimated API-equivalent spend</p></CardContent>
               </Card>
@@ -150,7 +150,7 @@ export default function TeamPage() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-2"><TrendingDown className="w-4 h-4" /> Cache Savings</CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-[#34d399]">{formatCost(data.total_cache_savings)}</CardTitle>
+                  <CardTitle className="text-3xl font-bold tabular-nums text-tap-good">{formatCost(data.total_cache_savings)}</CardTitle>
                 </CardHeader>
                 <CardContent><p className="text-xs text-muted-foreground">Saved by prompt caching, team-wide</p></CardContent>
               </Card>
@@ -168,7 +168,7 @@ export default function TeamPage() {
                       <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => formatCost(v)} width={70} />
                       <Tooltip
-                        contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }}
+                        contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
                         formatter={(val: number | undefined, name?: string) => [formatCost(val ?? 0), name ?? '']}
                       />
                       {memberNames.map(name => (
@@ -229,7 +229,7 @@ export default function TeamPage() {
                           </span>
                         </TableCell>
                         <TableCell className="text-right tabular-nums">{m.session_count}</TableCell>
-                        <TableCell className="text-right tabular-nums font-medium text-[#d97706]">{formatCost(m.estimated_cost)}</TableCell>
+                        <TableCell className="text-right tabular-nums font-medium text-primary">{formatCost(m.estimated_cost)}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">
                           {formatTokens(m.input_tokens + m.cache_read_tokens)} / {formatTokens(m.output_tokens)}
                         </TableCell>
