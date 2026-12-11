@@ -1,33 +1,64 @@
 'use client'
 
 import { Bot, Brain, Globe, Plug, Zap, type LucideIcon } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 export type SessionFlag = 'compacted' | 'agents' | 'mcp' | 'web' | 'thinking' | 'no-thinking'
 
-export const SESSION_FLAGS: Record<SessionFlag, { icon: LucideIcon; label: string; description: string }> = {
-  compacted: { icon: Zap, label: 'Compacted', description: 'The context was compacted at least once' },
-  agents: { icon: Bot, label: 'Agents', description: 'Launched sub-agents' },
-  mcp: { icon: Plug, label: 'MCP', description: 'Called an MCP tool' },
-  web: { icon: Globe, label: 'Web', description: 'Searched or fetched the web' },
-  thinking: { icon: Brain, label: 'Thinking', description: 'Used extended thinking' },
-  'no-thinking': { icon: Brain, label: 'No thinking', description: 'Never used extended thinking' },
+interface FlagStyle {
+  icon: LucideIcon
+  label: string
+  description: string
+  ink: string
+  tint: string
+}
+
+const NEUTRAL = { ink: 'text-muted-foreground', tint: 'border-border bg-muted/50' }
+
+export const SESSION_FLAGS: Record<SessionFlag, FlagStyle> = {
+  compacted: { icon: Zap, label: 'Compacted', description: 'The context was compacted at least once', ink: 'text-tap-warn', tint: 'border-tap-warn/30 bg-tap-warn/10' },
+  agents: { icon: Bot, label: 'Agents', description: 'Launched sub-agents', ink: 'text-tap-series-4', tint: 'border-tap-series-4/30 bg-tap-series-4/10' },
+  mcp: { icon: Plug, label: 'MCP', description: 'Called an MCP tool', ink: 'text-tap-series-2', tint: 'border-tap-series-2/30 bg-tap-series-2/10' },
+  web: { icon: Globe, label: 'Web', description: 'Searched or fetched the web', ink: 'text-tap-series-5', tint: 'border-tap-series-5/30 bg-tap-series-5/10' },
+  thinking: { icon: Brain, label: 'Thinking', description: 'Used extended thinking', ...NEUTRAL },
+  'no-thinking': { icon: Brain, label: 'No thinking', description: 'Never used extended thinking', ...NEUTRAL },
 }
 
 export function FlagBadge({ flag, className }: { flag: SessionFlag; className?: string }) {
-  const { icon: Icon, label, description } = SESSION_FLAGS[flag]
+  const { icon: Icon, label, description, ink } = SESSION_FLAGS[flag]
   return (
     <span
       title={description}
       className={cn(
-        'inline-flex h-5 items-center gap-1 whitespace-nowrap rounded border border-border bg-muted/50 px-1.5 text-[12px] font-medium text-foreground',
+        'inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-sm border border-border bg-muted/50 px-1.5 text-[12px] font-medium text-foreground',
         flag === 'no-thinking' && 'text-muted-foreground',
         className,
       )}
     >
-      <Icon className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+      <Icon className={cn('size-3 shrink-0', ink)} aria-hidden />
       {label}
     </span>
+  )
+}
+
+function FlagIcon({ flag }: { flag: SessionFlag }) {
+  const { icon: Icon, label, description, ink, tint } = SESSION_FLAGS[flag]
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={label}
+          className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-sm border', tint)}
+        >
+          <Icon className={cn('size-3.5', ink)} aria-hidden />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="left" className="text-xs">
+        <span className="font-semibold">{label}</span> · {description}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -39,6 +70,8 @@ interface BadgeProps {
   uses_web_fetch?: boolean
   has_thinking?: boolean
   thinking?: 'when-used' | 'when-missing'
+  /** Icons on one line, each named by a tooltip; needs a TooltipProvider above it */
+  compact?: boolean
 }
 
 export function SessionBadges({
@@ -49,6 +82,7 @@ export function SessionBadges({
   uses_web_fetch,
   has_thinking,
   thinking = 'when-used',
+  compact = false,
 }: BadgeProps) {
   const flags: SessionFlag[] = []
   if (has_compaction) flags.push('compacted')
@@ -58,6 +92,13 @@ export function SessionBadges({
   if (thinking === 'when-used' && has_thinking) flags.push('thinking')
   if (thinking === 'when-missing' && has_thinking === false) flags.push('no-thinking')
   if (flags.length === 0) return null
+  if (compact) {
+    return (
+      <div className="flex gap-1">
+        {flags.map(f => <FlagIcon key={f} flag={f} />)}
+      </div>
+    )
+  }
   return (
     <div className="flex flex-wrap gap-1">
       {flags.map(f => <FlagBadge key={f} flag={f} />)}

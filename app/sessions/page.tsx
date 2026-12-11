@@ -56,7 +56,7 @@ function SessionsPageInner() {
         {isLoading && !data && (
           <div className="space-y-2">
             {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 rounded" />
+              <Skeleton key={i} className="h-10 rounded-sm" />
             ))}
           </div>
         )}

@@ -22,7 +22,7 @@ export function ProjectTable({ projects, sort, onSort }: {
   onSort: (key: ProjectSortKey) => void
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b border-border bg-muted">

@@ -25,7 +25,7 @@ interface Props {
 function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   return (
-    <div className="bg-card border border-border rounded-lg px-3 py-2 text-[13px]">
+    <div className="bg-card border border-border rounded-md px-3 py-2 text-[13px]">
       <p className="text-muted-foreground mb-1">{label}</p>
       {payload.map((p: { name: string; value: number; color: string }) => (
         <p key={p.name} style={{ color: p.color }}>
@@ -116,12 +116,12 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
       <AreaChart data={filtered} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
         <defs>
           <linearGradient id="gradMessages" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#d97706" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#d97706" stopOpacity={0} />
+            <stop offset="5%"  stopColor="var(--primary)" stopOpacity={0.3} />
+            <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
           </linearGradient>
           <linearGradient id="gradSessions" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%"  stopColor="#34d399" stopOpacity={0.2} />
-            <stop offset="95%" stopColor="#34d399" stopOpacity={0} />
+            <stop offset="5%"  stopColor="var(--tap-good)" stopOpacity={0.2} />
+            <stop offset="95%" stopColor="var(--tap-good)" stopOpacity={0} />
           </linearGradient>
         </defs>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
@@ -150,20 +150,20 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
         <Area
           type="monotone"
           dataKey="messages"
-          stroke="#d97706"
+          stroke="var(--primary)"
           strokeWidth={2}
           fill="url(#gradMessages)"
           dot={false}
-          activeDot={{ r: 3, fill: '#fbbf24' }}
+          activeDot={{ r: 3, fill: 'var(--primary)' }}
         />
         <Area
           type="monotone"
           dataKey="sessions"
-          stroke="#34d399"
+          stroke="var(--tap-good)"
           strokeWidth={1.5}
           fill="url(#gradSessions)"
           dot={false}
-          activeDot={{ r: 3, fill: '#6ee7b7' }}
+          activeDot={{ r: 3, fill: 'var(--tap-good)' }}
         />
       </AreaChart>
     </ResponsiveContainer>

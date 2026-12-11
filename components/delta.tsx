@@ -84,8 +84,8 @@ function FilledShell({
 			className={cn(
 				"inline-flex size-3 shrink-0 items-center justify-center rounded-full",
 				"[&_svg]:size-2! [&_svg]:shrink-0 [&_svg]:stroke-3! [&_svg]:text-background",
-				value > 0 && "bg-emerald-500",
-				value < 0 && "bg-red-500",
+				value > 0 && "bg-tap-good",
+				value < 0 && "bg-tap-bad",
 				value === 0 && "bg-muted-foreground"
 			)}
 			data-slot="delta-icon"

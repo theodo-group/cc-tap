@@ -161,7 +161,7 @@ export default function CostsPage() {
                 <CardTitle>Pricing Reference</CardTitle>
                 <CardDescription>
                   Estimates only — update rates in{' '}
-                  <code className="text-xs bg-muted px-1 rounded">lib/pricing.ts</code>
+                  <code className="text-xs bg-muted px-1 rounded-sm">lib/pricing.ts</code>
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -180,11 +180,11 @@ export default function CostsPage() {
                     {data.rates.map(r => (
                       <TableRow key={r.model}>
                         <TableCell className="font-mono text-sm">{r.model}</TableCell>
-                        <TableCell className="text-right font-mono text-blue-700 dark:text-[#60a5fa]">${r.input.toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#d97706]">${r.output.toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#a78bfa]">${r.cacheWrite.toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#a78bfa]">${r.cacheWrite1h.toFixed(2)}</TableCell>
-                        <TableCell className="text-right font-mono text-[#34d399]">${r.cacheRead.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-tap-series-2">${r.input.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-primary">${r.output.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-tap-series-4">${r.cacheWrite.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-tap-series-4">${r.cacheWrite1h.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-mono text-tap-good">${r.cacheRead.toFixed(2)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

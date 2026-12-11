@@ -69,7 +69,7 @@ export function Hero({ label, value, punch, children }: {
       <p className="text-6xl font-extrabold leading-none tracking-[-0.045em] text-tap-ink md:text-7xl">{value}</p>
       {punch && (
         <p className="text-base font-semibold leading-relaxed text-tap-ink">
-          <span className="rounded-[0.22em] bg-tap-accent-wash px-[0.42em] py-[0.1em] [box-decoration-break:clone]">{punch}</span>
+          <span className="rounded-sm bg-tap-accent-wash px-[0.42em] py-[0.1em] [box-decoration-break:clone]">{punch}</span>
         </p>
       )}
       {children}
@@ -180,7 +180,7 @@ export function Notice({ tone, title, children, action }: {
   const bar = tone === 'bad' ? 'bg-tap-bad' : tone === 'warn' ? 'bg-tap-warn' : 'bg-tap-accent'
   const label = tone === 'bad' ? 'Needs attention' : tone === 'warn' ? 'Worth a look' : 'Note'
   return (
-    <div role="note" className="relative flex flex-col gap-2 overflow-hidden rounded-lg border border-tap-line bg-tap-surface py-4 pl-5 pr-4 sm:flex-row sm:items-center sm:justify-between">
+    <div role="note" className="relative flex flex-col gap-2 overflow-hidden rounded-md border border-tap-line bg-tap-surface py-4 pl-5 pr-4 sm:flex-row sm:items-center sm:justify-between">
       <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', bar)} />
       <div className="space-y-1">
         <p className="text-sm font-semibold text-tap-ink">

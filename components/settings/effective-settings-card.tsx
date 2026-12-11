@@ -34,7 +34,7 @@ function FactTile({ fact }: { fact: SettingFact }) {
       {fact.detail && <p className="text-xs text-muted-foreground mt-1 line-clamp-2" title={fact.detail}>{fact.detail}</p>}
     </>
   )
-  const className = 'block rounded-lg border border-border p-3'
+  const className = 'block rounded-md border border-border p-3'
   if (!fact.href) return <div className={className}>{body}</div>
   return (
     <Link href={fact.href} className={`${className} transition-colors hover:border-primary/50`}>
@@ -52,7 +52,7 @@ function LayerRow({ layer }: { layer: SettingsLayer }) {
     <div className="flex items-center gap-3 text-xs">
       <ScopeBadge scope={layer.scope} className="w-16 justify-center" />
       <span className={`font-mono truncate ${layer.exists ? '' : 'text-muted-foreground/60'}`} title={layer.path}>{layer.path}</span>
-      <span className={`ml-auto shrink-0 ${layer.error ? 'text-red-500' : 'text-muted-foreground'}`}>{status}</span>
+      <span className={`ml-auto shrink-0 ${layer.error ? 'text-tap-bad' : 'text-muted-foreground'}`}>{status}</span>
     </div>
   )
 }
@@ -116,8 +116,8 @@ export function EffectiveSettingsCard() {
         </div>
       </CardHeader>
       <CardContent className={cn('space-y-5', stale && 'opacity-50')} aria-busy={stale}>
-        {error && <p className="text-sm text-red-500">Could not read settings: {String(error)}</p>}
-        {!shown && !error && <Skeleton className="h-48 rounded-lg" />}
+        {error && <p className="text-sm text-tap-bad">Could not read settings: {String(error)}</p>}
+        {!shown && !error && <Skeleton className="h-48 rounded-md" />}
         {shown && (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -157,7 +157,7 @@ export function EffectiveSettingsCard() {
               <summary className="cursor-pointer text-sm font-medium select-none">Raw files</summary>
               <div className="space-y-3 mt-3">
                 {shown.layers.filter(l => l.exists).map(l => (
-                  <div key={l.path} className="rounded-lg border border-border p-3">
+                  <div key={l.path} className="rounded-md border border-border p-3">
                     <div className="flex items-center gap-2 mb-2">
                       <ScopeBadge scope={l.scope} />
                       <span className="font-mono text-xs text-muted-foreground truncate">{l.path}</span>

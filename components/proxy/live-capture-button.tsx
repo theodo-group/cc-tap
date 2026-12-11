@@ -37,7 +37,7 @@ function CopyButton({ text }: { text: string }) {
       }}
       aria-label="Copy to clipboard"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? <Check className="h-3.5 w-3.5 text-tap-good" /> : <Copy className="h-3.5 w-3.5" />}
     </Button>
   )
 }
@@ -83,12 +83,12 @@ export function LiveCaptureButton() {
         >
           <span className="relative flex h-2 w-2">
             {running && (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tap-good opacity-60" />
             )}
             <span
               className={cn(
                 'relative inline-flex h-2 w-2 rounded-full',
-                running ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                running ? 'bg-tap-good' : 'bg-muted-foreground/40',
               )}
             />
           </span>
@@ -102,7 +102,7 @@ export function LiveCaptureButton() {
             <span
               className={cn(
                 'inline-flex h-2 w-2 rounded-full',
-                running ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                running ? 'bg-tap-good' : 'bg-muted-foreground/40',
               )}
             />
             <span className="text-sm font-medium">

@@ -72,13 +72,13 @@ export function AssistantMarkdown({ content, className }: Props) {
               )
             }
             return (
-              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground before:content-none after:content-none">
+              <code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[12px] text-foreground before:content-none after:content-none">
                 {children}
               </code>
             )
           },
           pre: ({ children }) => (
-            <pre className="my-3 overflow-x-auto rounded-lg border border-border bg-muted/60 p-3 font-mono text-[13px] leading-relaxed [&>code]:bg-transparent [&>code]:p-0">
+            <pre className="my-3 overflow-x-auto rounded-md border border-border bg-muted/60 p-3 font-mono text-[13px] leading-relaxed [&>code]:bg-transparent [&>code]:p-0">
               {children}
             </pre>
           ),

@@ -7,6 +7,52 @@ Skeleton) pick them up without edits. So far they are used by the prototype page
 Wrapped banner, the delta badges and the usage pill, and the light theme's `--primary` and
 `--ring` now point at `accent` (the old `#f97316` was 2.8:1 on white).
 
+## App palette
+
+Outside the `.tap` scope the app runs on zinc neutrals and one tangerine, set on the
+shadcn variables in `app/globals.css`. The neutral, accent and contrast tables below
+describe the `.tap` scope of the prototype pages; the status and chart values in them
+are replaced by these, which both scopes share.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--background` | #f4f4f5 | #09090b | Page |
+| `--card` | #ffffff | #18181b | Cards, tables |
+| `--foreground` | #18181b | #fafafa | Text |
+| `--muted-foreground` | #52525b | #a1a1aa | Secondary text |
+| `--border` | #d9d9de | #303036 | Dividers, outlines |
+| `--primary` | #ff8a1f | #ff8a1f | Fills, bars, icons, focus ring; carries `--primary-foreground` #18181b |
+| `--primary-ink` | = `--foreground` | #ffa94d | What `text-primary` resolves to on text |
+| `--tap-good` | #15803d | #4ade80 | Better, savings, running |
+| `--tap-bad` | #dc2626 | #f87171 | Worse, errors, over budget |
+| `--tap-warn` | #eab308 | #facc15 | Warning icons, dots and tints; warning text is `--foreground` in light |
+| `--tap-series-1` to `-6` | #ff8a1f #2563eb #16a34a #7c3aed #0f766e #db2777 | #ff8a1f #60a5fa #4ade80 #a78bfa #2dd4bf #f472b6 | Chart series, flags, categories |
+
+Tangerine is 2.4:1 on white, so in light it never colours text: `text-primary` and
+`text-tap-warn` resolve to an ink token, and only an `svg` carrying the class takes the
+bright value. A darkened orange or yellow reads as brown, which is why there is no
+"readable orange". Only `--primary-foreground` on `--primary` (7.5:1) has been measured;
+the status and series values have not been run through the contrast and colour-blindness
+checks below.
+
+`lib/series-color.ts` cycles the six series. A category list longer than six repeats
+colours, and "others" slices are `--muted-foreground`.
+
+Wrapped and the sidebar logo keep fixed palettes in `--wrapped-*` and `--logo-*`.
+
+## Radius
+
+| Class | Size | Use |
+|---|---|---|
+| `rounded-xs` | 2px | Heatmap cells, keyboard hints |
+| `rounded-sm` | 6px | Chips, flag icons, inline code |
+| `rounded-md` | 8px | Buttons, inputs, tabs, list rows, alerts, tooltips |
+| `rounded-xl` | 14px | Cards, tables, dialogs, chat bubbles |
+| `rounded-full` | pill | Pills, dots |
+
+`scripts/hardcoded-styles.mjs`, run by `npm test`, fails on a colour that is not a token
+and on a radius outside this scale. Wrapped keeps its own radii.
+
 ## Where the look comes from
 
 Wrapped is the one part of cc-tap with a voice: near-black warm background `#0f0b09`,

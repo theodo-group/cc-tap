@@ -64,12 +64,12 @@ function hasCacheControl(b: unknown): boolean {
 function CacheBreakpoint({ label }: { label?: string }) {
   return (
     <div className="my-2 flex items-center gap-2 text-xs">
-      <div className="h-px flex-1 bg-cyan-500/40" />
-      <Badge variant="outline" className="gap-1 border-cyan-500/40 bg-cyan-500/5 text-cyan-700 dark:text-cyan-400">
+      <div className="h-px flex-1 bg-tap-series-5/40" />
+      <Badge variant="outline" className="gap-1 border-tap-series-5/40 bg-tap-series-5/5 text-tap-series-5">
         <Snowflake className="h-3 w-3" />
         cache breakpoint{label ? ` · ${label}` : ''}
       </Badge>
-      <div className="h-px flex-1 bg-cyan-500/40" />
+      <div className="h-px flex-1 bg-tap-series-5/40" />
     </div>
   )
 }
@@ -86,7 +86,7 @@ function SectionHeader({ icon: Icon, title, subtitle, tokens }: {
       <h3 className="text-sm font-semibold">{title}</h3>
       {subtitle && <span className="text-xs text-muted-foreground">{subtitle}</span>}
       {tokens != null && (
-        <span className="ml-auto rounded bg-muted px-1.5 py-0.5 text-xs font-mono tabular-nums text-muted-foreground">
+        <span className="ml-auto rounded-sm bg-muted px-1.5 py-0.5 text-xs font-mono tabular-nums text-muted-foreground">
           ~{fmtTokens(tokens)} tok
         </span>
       )}
@@ -143,7 +143,7 @@ function SystemBlocks({ system }: { system: AnthropicContentBlock[] | string | u
               <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
                 <span>system[{i}]</span>
                 {cached && (
-                  <Badge variant="outline" className="gap-1 border-cyan-500/40 bg-cyan-500/5 text-cyan-700 dark:text-cyan-400">
+                  <Badge variant="outline" className="gap-1 border-tap-series-5/40 bg-tap-series-5/5 text-tap-series-5">
                     <Snowflake className="h-2.5 w-2.5" />
                     cached
                   </Badge>
@@ -235,7 +235,7 @@ function ContentBlock({ block }: { block: AnthropicContentBlock }) {
         </code>
       )}
       {cached && (
-        <Badge variant="outline" className="gap-1 border-cyan-500/40 bg-cyan-500/5 text-cyan-700 dark:text-cyan-400">
+        <Badge variant="outline" className="gap-1 border-tap-series-5/40 bg-tap-series-5/5 text-tap-series-5">
           <Snowflake className="h-2.5 w-2.5" />
           cached
         </Badge>
@@ -260,7 +260,7 @@ function ContentBlock({ block }: { block: AnthropicContentBlock }) {
     return (
       <div>
         {headerRow}
-        <pre className="max-h-64 overflow-auto rounded-md bg-violet-500/5 p-2 text-xs italic whitespace-pre-wrap break-words">
+        <pre className="max-h-64 overflow-auto rounded-md bg-tap-series-4/5 p-2 text-xs italic whitespace-pre-wrap break-words">
           {(block as { thinking?: string }).thinking ?? JSON.stringify(block, null, 2)}
         </pre>
       </div>
@@ -270,7 +270,7 @@ function ContentBlock({ block }: { block: AnthropicContentBlock }) {
     return (
       <div>
         {headerRow}
-        <pre className="max-h-64 overflow-auto rounded-md bg-amber-500/5 p-2 font-mono text-xs whitespace-pre-wrap break-words">
+        <pre className="max-h-64 overflow-auto rounded-md bg-tap-series-6/5 p-2 font-mono text-xs whitespace-pre-wrap break-words">
           {JSON.stringify((block as { input: unknown }).input, null, 2)}
         </pre>
       </div>
@@ -282,7 +282,7 @@ function ContentBlock({ block }: { block: AnthropicContentBlock }) {
     return (
       <div>
         {headerRow}
-        <pre className="max-h-64 overflow-auto rounded-md bg-emerald-500/5 p-2 text-xs whitespace-pre-wrap break-words">
+        <pre className="max-h-64 overflow-auto rounded-md bg-tap-good/5 p-2 text-xs whitespace-pre-wrap break-words">
           {txt}
         </pre>
       </div>
@@ -336,7 +336,7 @@ function MessagesBlock({ messages }: { messages: AnthropicRequestBody['messages'
               <div
                 className={cn(
                   'rounded-md border px-3 py-2',
-                  m.role === 'user' ? 'border-blue-500/30 bg-blue-500/5' : 'border-orange-500/30 bg-orange-500/5',
+                  m.role === 'user' ? 'border-tap-series-2/30 bg-tap-series-2/5' : 'border-tap-series-1/30 bg-tap-series-1/5',
                   isFinal && 'ring-2 ring-primary/30',
                 )}
               >
@@ -479,10 +479,10 @@ function Stat({
   tone,
 }: { label: string; value: number | null; sub?: string; tone: 'blue' | 'orange' | 'cyan' | 'violet' }) {
   const toneClass = {
-    blue: 'text-blue-600 dark:text-blue-400',
-    orange: 'text-orange-600 dark:text-orange-400',
-    cyan: 'text-cyan-600 dark:text-cyan-400',
-    violet: 'text-violet-600 dark:text-violet-400',
+    blue: 'text-tap-series-2',
+    orange: 'text-tap-series-1',
+    cyan: 'text-tap-series-5',
+    violet: 'text-tap-series-4',
   }[tone]
   return (
     <div>
@@ -520,7 +520,7 @@ function RawSseView({ events }: { events: SseEvent[] }) {
     flushPings(`ping-${i}`)
     rows.push(
       <div key={i} className="border-t border-border/40 px-3 py-2 first:border-t-0">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-orange-600 dark:text-orange-400">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-tap-series-1">
           {ev.event}
         </div>
         <pre className="mt-1 overflow-x-auto whitespace-pre font-mono text-xs text-muted-foreground">
@@ -579,8 +579,8 @@ function ResponseCard({ detail }: { detail: CaptureDetail }) {
                     type="button"
                     onClick={() => setView(v)}
                     className={cn(
-                      'rounded px-2 py-0.5 text-xs transition-colors',
-                      view === v ? 'bg-primary text-black font-medium' : 'text-muted-foreground hover:text-foreground',
+                      'rounded-sm px-2 py-0.5 text-xs transition-colors',
+                      view === v ? 'bg-primary text-primary-foreground font-medium' : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
                     {v === 'assembled' ? 'Assembled' : 'Raw SSE'}

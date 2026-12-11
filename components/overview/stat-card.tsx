@@ -4,7 +4,6 @@ import { LineChart, Line, ResponsiveContainer } from 'recharts'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Delta, DeltaIcon, DeltaValue } from '@/components/delta'
 import { AnimatedNumber } from '@/components/ui/animated-number'
-import { useTheme } from '@/components/theme-provider'
 import type { GoodDirection } from '@/lib/delta-tone'
 
 interface StatCardProps {
@@ -19,21 +18,12 @@ interface StatCardProps {
   goodWhen?: GoodDirection
 }
 
-function resolveChartColor(accentColor: string | undefined, theme: 'light' | 'dark'): string {
-  if (!accentColor) return theme === 'light' ? '#f97316' : '#d97706'
-  switch (accentColor) {
-    case 'var(--viz-sky)':
-      return theme === 'light' ? '#1d4ed8' : '#60a5fa'
-    case 'var(--foreground)':
-      return theme === 'light' ? '#18181b' : '#e8eaed'
-    default:
-      return accentColor
-  }
+function resolveChartColor(accentColor: string | undefined): string {
+  return accentColor ?? 'var(--primary)'
 }
 
 export function StatCard({ title, value, numericValue, format, description, trend, sparkData, accentColor, goodWhen = 'none' }: StatCardProps) {
-  const { theme } = useTheme()
-  const resolvedAccent = resolveChartColor(accentColor, theme)
+  const resolvedAccent = resolveChartColor(accentColor)
   const hasTrend = trend !== undefined && !isNaN(trend)
   const rawSpark = sparkData ?? []
   // Single point does not draw a line in Recharts; duplicate for a flat segment.

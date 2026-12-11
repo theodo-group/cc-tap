@@ -66,7 +66,7 @@ export function DailyBars({ days, marks, format, caption, hrefFor, unitPrefix = 
                   <BarColumn key={d.date} href={hrefFor?.(d.date)} title={title}>
                     <div
                       className={cn(
-                        'w-full rounded-t-[3px] transition-colors',
+                        'w-full rounded-t-xs transition-colors',
                         mark ? 'bg-tap-series-1' : 'bg-tap-ink-3 group-hover:bg-tap-ink-2',
                       )}
                       style={{ height: `${Math.max(pct, d.value > 0 ? 1 : 0)}%` }}

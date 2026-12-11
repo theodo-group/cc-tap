@@ -22,10 +22,10 @@ import { Activity, Bot, DollarSign, MessageSquare, Search, TrendingDown, Trendin
 type MetricKey = 'sessions' | 'estimated_cost' | 'tool_calls' | 'agent_sessions'
 
 const METRICS: Array<{ key: MetricKey; label: string; color: string }> = [
-  { key: 'sessions', label: 'Sessions', color: '#34d399' },
-  { key: 'estimated_cost', label: 'Cost', color: '#d97706' },
-  { key: 'tool_calls', label: 'Tools', color: '#38bdf8' },
-  { key: 'agent_sessions', label: 'Agents', color: '#a78bfa' },
+  { key: 'sessions', label: 'Sessions', color: 'var(--tap-good)' },
+  { key: 'estimated_cost', label: 'Cost', color: 'var(--primary)' },
+  { key: 'tool_calls', label: 'Tools', color: 'var(--tap-series-2)' },
+  { key: 'agent_sessions', label: 'Agents', color: 'var(--tap-series-4)' },
 ]
 
 function formatNumber(value: number): string {
@@ -47,8 +47,8 @@ function formatDelta(value: number | null): string {
 }
 
 function deltaClass(value: number | null): string {
-  if (value === null) return 'text-blue-600 dark:text-sky-400'
-  if (value > 0) return 'text-emerald-600 dark:text-emerald-400'
+  if (value === null) return 'text-tap-series-2'
+  if (value > 0) return 'text-tap-good'
   if (value < 0) return 'text-muted-foreground'
   return 'text-muted-foreground/70'
 }
@@ -70,7 +70,7 @@ function movementScore(value: number | null): number {
 function TrendTooltip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   return (
-    <div className="rounded-lg border border-border bg-card px-3 py-2 text-[12px] shadow-sm">
+    <div className="rounded-md border border-border bg-card px-3 py-2 text-[12px] shadow-sm">
       <p className="mb-1 text-muted-foreground">{label}</p>
       {payload.map((p: { name: string; value: number; color: string }) => (
         <p key={p.name} style={{ color: p.color }}>
@@ -208,7 +208,7 @@ export function ProjectTrends({ trends, rangeDays }: { trends: ProjectTrend[]; r
         <Card>
           <CardHeader className="pb-1">
             <CardDescription>Cost</CardDescription>
-            <CardTitle className="text-2xl tabular-nums text-[#d97706]">{formatCost(totals.cost)}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums text-primary">{formatCost(totals.cost)}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
@@ -220,13 +220,13 @@ export function ProjectTrends({ trends, rangeDays }: { trends: ProjectTrend[]; r
         <Card>
           <CardHeader className="pb-1">
             <CardDescription>Tool Calls</CardDescription>
-            <CardTitle className="text-2xl tabular-nums text-blue-700 dark:text-sky-400">{formatTokens(totals.tools)}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums text-tap-series-2">{formatTokens(totals.tools)}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader className="pb-1">
             <CardDescription>Agent Sessions</CardDescription>
-            <CardTitle className="text-2xl tabular-nums text-violet-600 dark:text-violet-400">{totals.agents}</CardTitle>
+            <CardTitle className="text-2xl tabular-nums text-tap-series-4">{totals.agents}</CardTitle>
           </CardHeader>
         </Card>
       </div>
@@ -246,20 +246,20 @@ export function ProjectTrends({ trends, rangeDays }: { trends: ProjectTrend[]; r
             <AreaChart data={combinedSeries} margin={{ top: 8, right: 12, bottom: 0, left: -10 }}>
               <defs>
                 <linearGradient id="project-trends-sessions" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#34d399" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="#34d399" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--tap-good)" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="var(--tap-good)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="project-trends-tools" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--tap-series-2)" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="var(--tap-series-2)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="date" tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} />
               <YAxis tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} />
               <Tooltip content={<TrendTooltip />} />
-              <Area type="monotone" dataKey="Tools" stroke="#38bdf8" strokeWidth={1.5} fill="url(#project-trends-tools)" dot={false} />
-              <Area type="monotone" dataKey="Sessions" stroke="#34d399" strokeWidth={2} fill="url(#project-trends-sessions)" dot={false} />
+              <Area type="monotone" dataKey="Tools" stroke="var(--tap-series-2)" strokeWidth={1.5} fill="url(#project-trends-tools)" dot={false} />
+              <Area type="monotone" dataKey="Sessions" stroke="var(--tap-good)" strokeWidth={2} fill="url(#project-trends-sessions)" dot={false} />
             </AreaChart>
           </ResponsiveContainer>
         </CardContent>

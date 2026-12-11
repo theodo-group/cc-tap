@@ -9,22 +9,22 @@ import { modelLabel, modelShortId } from '@/lib/model-label'
 import type { DailyCost } from '@/types/claude'
 
 const MODEL_COLORS: Record<string, string> = {
-  'claude-fable-5.2':  '#f472b6',
-  'claude-fable-5.1':  '#ec4899',
-  'claude-fable-5':    '#a21caf',
-  'claude-opus-5.5':   '#b91c1c',
-  'claude-opus-5':     '#ef4444',
-  'claude-opus-4.8':   '#fb923c',
-  'claude-opus-4.7':   '#f97316',
-  'claude-opus-4.6':   '#d97706',
-  'claude-opus-4.5':   '#a78bfa',
-  'claude-sonnet-5.5': '#1e40af',
-  'claude-sonnet-5':   '#2563eb',
-  'claude-sonnet-4.6': 'var(--viz-sky)',
-  'claude-haiku-4.5':  '#34d399',
+  'claude-fable-5.2': 'var(--tap-series-4)',
+  'claude-fable-5.1': 'color-mix(in srgb, var(--tap-series-4) 75%, transparent)',
+  'claude-fable-5': 'color-mix(in srgb, var(--tap-series-4) 55%, transparent)',
+  'claude-opus-5.5': 'var(--tap-series-1)',
+  'claude-opus-5': 'color-mix(in srgb, var(--tap-series-1) 85%, transparent)',
+  'claude-opus-4.8': 'color-mix(in srgb, var(--tap-series-1) 70%, transparent)',
+  'claude-opus-4.7': 'color-mix(in srgb, var(--tap-series-1) 60%, transparent)',
+  'claude-opus-4.6': 'color-mix(in srgb, var(--tap-series-1) 50%, transparent)',
+  'claude-opus-4.5': 'color-mix(in srgb, var(--tap-series-1) 40%, transparent)',
+  'claude-sonnet-5.5': 'var(--tap-series-2)',
+  'claude-sonnet-5': 'color-mix(in srgb, var(--tap-series-2) 75%, transparent)',
+  'claude-sonnet-4.6': 'color-mix(in srgb, var(--tap-series-2) 55%, transparent)',
+  'claude-haiku-4.5': 'var(--tap-series-3)',
 }
 
-const UNKNOWN_MODEL_COLOR = '#7a8494'
+const UNKNOWN_MODEL_COLOR = 'var(--muted-foreground)'
 
 function colorForModel(m: string): string {
   const id = modelShortId(m)
@@ -79,7 +79,7 @@ export function CostOverTimeChart({ daily }: Props) {
         />
         <Tooltip
           cursor={{ fill: 'var(--muted)', opacity: 0.5 }}
-          contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }}
+          contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
           labelFormatter={label => formatDayLabel(String(label))}
           formatter={(val: number | undefined, name?: string) => [formatCost(val ?? 0), shortModel(name ?? '')]}
         />

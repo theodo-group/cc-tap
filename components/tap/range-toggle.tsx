@@ -9,7 +9,7 @@ export function RangeToggle<T extends string>({ value, options, onChange, label 
   label: string
 }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-tap-line bg-tap-surface p-0.5">
+    <div role="group" aria-label={label} className="inline-flex h-9 items-center rounded-md bg-muted p-[3px]">
       {options.map(o => (
         <button
           key={o.value}
@@ -17,8 +17,10 @@ export function RangeToggle<T extends string>({ value, options, onChange, label 
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tap-accent',
-            o.value === value ? 'bg-tap-ink text-tap-page' : 'text-tap-ink-2 hover:bg-tap-sunken hover:text-tap-ink',
+            'inline-flex h-full items-center rounded-md border border-transparent px-2.5 text-sm font-medium whitespace-nowrap outline-none transition-[color,background-color,box-shadow] duration-150 ease focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            o.value === value
+              ? 'bg-background text-foreground shadow-sm dark:border-input dark:bg-input/30'
+              : 'text-muted-foreground hover:text-foreground',
           )}
         >
           {o.label}

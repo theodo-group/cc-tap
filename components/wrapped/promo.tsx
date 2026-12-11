@@ -42,14 +42,14 @@ export function WrappedPromoBanner({ pathname }: { pathname: string }) {
 
   return (
     <div className="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-tap-line bg-tap-accent-wash px-10 py-2.5 text-center text-sm text-tap-ink">
-      <Gift className="size-4 shrink-0 text-tap-accent" aria-hidden />
+      <Gift className="size-4 shrink-0 text-primary" aria-hidden />
       <span>
         <span className="font-bold">Your {year} Wrapped is ready.</span>{' '}
         <span className="text-tap-ink-2">Your year with Claude Code, one screen at a time, and a rank at the end.</span>
       </span>
       <Link
         href="/wrapped"
-        className="rounded-full bg-tap-accent px-3 py-1 text-xs font-bold text-tap-on-accent transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
+        className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
       >
         Play it
       </Link>

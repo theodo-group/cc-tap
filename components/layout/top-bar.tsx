@@ -68,11 +68,11 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
           variant="outline"
           size="sm"
           onClick={() => window.dispatchEvent(new CustomEvent('open-search'))}
-          className="hidden md:flex items-center gap-2 text-muted-foreground"
+          className="hidden items-center xl:w-52 justify-start gap-2 border-transparent bg-muted font-normal text-muted-foreground shadow-none hover:bg-accent md:flex dark:border-transparent dark:bg-muted dark:hover:bg-accent"
         >
           <Search className="w-3.5 h-3.5" />
           Search
-          <kbd className="ml-1 text-[10px] text-muted-foreground border border-border rounded px-1 font-sans">⌘K</kbd>
+          <kbd className="ml-auto text-[10px] text-muted-foreground border border-border rounded-sm px-1 font-sans">⌘K</kbd>
         </Button>
 
         <Button
@@ -86,7 +86,7 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
         </Button>
 
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           onClick={handleRefresh}
           disabled={refreshing}

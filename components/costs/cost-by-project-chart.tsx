@@ -36,12 +36,12 @@ export function CostByProjectChart({ projects }: Props) {
             width={90}
           />
           <Tooltip
-            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }}
+            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
             formatter={(val: number | undefined) => [formatCost(val ?? 0), 'Estimated cost']}
           />
-          <Bar dataKey="estimated_cost" radius={[0, 3, 3, 0]}>
+          <Bar dataKey="estimated_cost" radius={[0, 2, 2, 0]}>
             {top.map((_, i) => (
-              <Cell key={i} fill={i === 0 ? '#d97706' : '#d97706' + Math.max(30, 100 - i * 7).toString(16)} />
+              <Cell key={i} fill={`color-mix(in srgb, var(--primary) ${Math.max(30, 100 - i * 7)}%, transparent)`} />
             ))}
           </Bar>
         </BarChart>

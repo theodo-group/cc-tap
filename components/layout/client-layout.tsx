@@ -18,7 +18,7 @@ export function ClientLayout({ children, demo = false, bundle = false }: { child
           <span className="font-medium text-primary">● Demo data</span>
           <span className="text-muted-foreground">
             Fictional sample, not anyone&apos;s real history. Run{' '}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono">npx cc-tap</code> to see your own.
+            <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">npx cc-tap</code> to see your own.
           </span>
           <a
             href="https://github.com/theodo-group/cc-tap"
@@ -35,8 +35,8 @@ export function ClientLayout({ children, demo = false, bundle = false }: { child
           <span className="font-medium text-primary">● Shared session</span>
           <span className="text-muted-foreground">
             A redacted bundle someone sent you, not your own history. Secrets, e-mail addresses and home paths
-            are masked. Run <code className="rounded bg-muted px-1 py-0.5 font-mono">npx cc-tap</code> without{' '}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono">--open</code> to see your own.
+            are masked. Run <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">npx cc-tap</code> without{' '}
+            <code className="rounded-sm bg-muted px-1 py-0.5 font-mono">--open</code> to see your own.
           </span>
         </div>
       )}

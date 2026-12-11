@@ -9,6 +9,7 @@ import {
   Legend,
   type TooltipContentProps,
 } from 'recharts'
+import { seriesColor } from '@/lib/series-color'
 import type { ProjectSummary } from '@/types/claude'
 import { formatTokens } from '@/lib/decode'
 
@@ -16,20 +17,11 @@ interface Props {
   projects: ProjectSummary[]
 }
 
-const PROJECT_COLORS = [
-  '#d97706',
-  '#16a34a',
-  '#2563eb',
-  '#ea580c',
-  '#34d399',
-  '#64748b',
-]
-
 function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null
   const { name, value } = payload[0]
   return (
-    <div className="bg-card border border-border rounded px-3 py-2 text-[13px]">
+    <div className="bg-card border border-border rounded-sm px-3 py-2 text-[13px]">
       <p className="text-muted-foreground">{name}</p>
       <p className="text-foreground font-bold">{formatTokens(value)} tokens</p>
     </div>
@@ -76,8 +68,8 @@ export function ProjectActivityDonut({ projects }: Props) {
           dataKey="value"
           strokeWidth={0}
         >
-          {data.map((_, i) => (
-            <Cell key={i} fill={PROJECT_COLORS[i % PROJECT_COLORS.length]} />
+          {data.map((d, i) => (
+            <Cell key={i} fill={d.name === 'others' ? 'var(--muted-foreground)' : seriesColor(i)} />
           ))}
         </Pie>
         <Tooltip content={<CustomTooltip />} />

@@ -77,7 +77,7 @@ export function InsightsLab() {
               const sev = SEVERITY[s.severity]
               const Icon = sev.icon
               return (
-                <li key={s.id} className="relative overflow-hidden rounded-lg border border-tap-line bg-tap-surface py-4 pl-5 pr-4">
+                <li key={s.id} className="relative overflow-hidden rounded-md border border-tap-line bg-tap-surface py-4 pl-5 pr-4">
                   <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1', sev.bar)} />
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <h3 className="text-base font-semibold text-tap-ink">{s.title}</h3>
@@ -172,7 +172,7 @@ function BudgetPanel({ budget, onSaved }: { budget: BudgetStatus | null; onSaved
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-lg border border-dashed border-tap-line-strong p-4 sm:flex-row sm:items-end sm:justify-between"
+      className="flex flex-col gap-3 rounded-md border border-dashed border-tap-line-strong p-4 sm:flex-row sm:items-end sm:justify-between"
       onSubmit={e => { e.preventDefault(); if (Number(value) > 0) save(Number(value)) }}
     >
       <div className="space-y-1">

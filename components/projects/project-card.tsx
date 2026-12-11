@@ -10,35 +10,35 @@ import { FlagBadge } from '@/components/sessions/session-badges'
 import { ProjectPath } from './project-path'
 
 const LANG_COLORS: Record<string, string> = {
-  TypeScript:  'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/25',
-  JavaScript:  'bg-yellow-400/10 text-yellow-700 dark:text-yellow-400 border-yellow-400/30',
-  Python:      'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/25',
-  Rust:        'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/25',
-  Go:          'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/25',
-  Java:        'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/25',
-  'C++':       'bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-500/25',
-  C:           'bg-slate-500/10 text-slate-700 dark:text-slate-400 border-slate-500/25',
-  'C#':        'bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/25',
-  Ruby:        'bg-red-400/10 text-red-600 dark:text-red-400 border-red-400/25',
-  PHP:         'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/25',
-  Swift:       'bg-orange-400/10 text-orange-600 dark:text-orange-400 border-orange-400/25',
-  Kotlin:      'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/25',
-  CSS:         'bg-blue-700/10 dark:bg-sky-500/10 text-blue-700 dark:text-sky-400 border-blue-700/25 dark:border-sky-500/25',
-  HTML:        'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25',
-  Shell:       'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
-  Bash:        'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
-  Markdown:    'bg-gray-400/10 text-gray-600 dark:text-gray-400 border-gray-400/25',
-  JSON:        'bg-amber-400/10 text-amber-700 dark:text-amber-400 border-amber-400/25',
-  YAML:        'bg-lime-500/10 text-lime-700 dark:text-lime-500 border-lime-500/25',
+  TypeScript:  'bg-tap-series-2/10 text-tap-series-2 border-tap-series-2/25',
+  JavaScript:  'bg-tap-warn/10 text-tap-warn border-tap-warn/25',
+  Python:      'bg-tap-good/10 text-tap-good border-tap-good/25',
+  Rust:        'bg-tap-series-1/10 text-tap-series-1 border-tap-series-1/25',
+  Go:          'bg-tap-series-5/10 text-tap-series-5 border-tap-series-5/25',
+  Java:        'bg-tap-bad/10 text-tap-bad border-tap-bad/25',
+  'C++':       'bg-tap-series-4/10 text-tap-series-4 border-tap-series-4/25',
+  C:           'bg-muted-foreground/10 text-muted-foreground border-muted-foreground/25',
+  'C#':        'bg-tap-series-4/10 text-tap-series-4 border-tap-series-4/25',
+  Ruby:        'bg-tap-bad/10 text-tap-bad border-tap-bad/25',
+  PHP:         'bg-tap-series-2/10 text-tap-series-2 border-tap-series-2/25',
+  Swift:       'bg-tap-series-1/10 text-tap-series-1 border-tap-series-1/25',
+  Kotlin:      'bg-tap-series-4/10 text-tap-series-4 border-tap-series-4/25',
+  CSS:         'bg-tap-series-2/10 text-tap-series-2 border-tap-series-2/25',
+  HTML:        'bg-tap-bad/10 text-tap-bad border-tap-bad/25',
+  Shell:       'bg-tap-good/10 text-tap-good border-tap-good/25',
+  Bash:        'bg-tap-good/10 text-tap-good border-tap-good/25',
+  Markdown:    'bg-muted-foreground/10 text-muted-foreground border-muted-foreground/25',
+  JSON:        'bg-tap-warn/10 text-tap-warn border-tap-warn/25',
+  YAML:        'bg-tap-series-3/10 text-tap-series-3 border-tap-series-3/25',
 }
 
 const FALLBACK_PALETTE = [
-  'bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/25',
-  'bg-fuchsia-500/10 text-fuchsia-700 dark:text-fuchsia-400 border-fuchsia-500/25',
-  'bg-lime-500/10 text-lime-700 dark:text-lime-400 border-lime-500/25',
-  'bg-blue-700/10 dark:bg-sky-600/10 text-blue-700 dark:text-sky-400 border-blue-700/25 dark:border-sky-600/25',
-  'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25',
-  'bg-amber-600/10 text-amber-700 dark:text-amber-400 border-amber-600/25',
+  'bg-tap-series-5/10 text-tap-series-5 border-tap-series-5/25',
+  'bg-tap-series-4/10 text-tap-series-4 border-tap-series-4/25',
+  'bg-tap-series-3/10 text-tap-series-3 border-tap-series-3/25',
+  'bg-tap-series-2/10 text-tap-series-2 border-tap-series-2/25',
+  'bg-tap-bad/10 text-tap-bad border-tap-bad/25',
+  'bg-tap-warn/10 text-tap-warn border-tap-warn/25',
 ]
 
 function langColor(lang: string): string {
@@ -100,7 +100,7 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
         </CardHeader>
 
         <CardContent className="flex flex-col gap-3 px-4 pb-4">
-          <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-muted/30">
+          <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border bg-muted/30">
             <Metric label="Sessions" value={project.session_count.toLocaleString()} />
             <Metric label="Active" value={formatDuration(project.total_active_minutes)} />
             <Metric label="Cost" value={formatSpend(project.estimated_cost)} />
@@ -114,8 +114,8 @@ export function ProjectCard({ project }: { project: ProjectSummary }) {
                 </span>
                 {linesAdded + linesRemoved > 0 && (
                   <span className="shrink-0 font-mono [font-variant-numeric:tabular-nums]">
-                    <span className="text-emerald-500">+{linesAdded.toLocaleString()}</span>{' '}
-                    <span className="text-rose-400">−{linesRemoved.toLocaleString()}</span>
+                    <span className="text-tap-good">+{linesAdded.toLocaleString()}</span>{' '}
+                    <span className="text-tap-bad">−{linesRemoved.toLocaleString()}</span>
                   </span>
                 )}
               </div>

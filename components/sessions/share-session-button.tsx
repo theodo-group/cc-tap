@@ -104,7 +104,7 @@ export function ShareSessionButton({ sessionId }: { sessionId: string }) {
               and user name. Images and other attachments are removed.
             </p>
           </div>
-          <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          <p className="rounded-md border border-tap-warn/30 bg-tap-warn/10 px-3 py-2 text-xs text-tap-warn">
             Prompts, code, file contents and command output stay readable, and a secret with no recognisable
             shape is not caught. Send the file only to someone who may see this project.
           </p>

@@ -34,9 +34,9 @@ function formatDate(iso: string) {
 
 function StatusIcon({ status }: { status?: string }) {
   if (status === 'completed')
-    return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+    return <CheckCircle2 className="h-4 w-4 shrink-0 text-tap-good" aria-hidden />
   if (status === 'in_progress')
-    return <CircleDot className="h-4 w-4 shrink-0 text-[#d97706] dark:text-[#fbbf24]" aria-hidden />
+    return <CircleDot className="h-4 w-4 shrink-0 text-primary" aria-hidden />
   return <Circle className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden />
 }
 
@@ -60,7 +60,7 @@ function TaskRow({ task }: { task: TaskItem }) {
           {task.content}
         </p>
         {active && task.activeForm && (
-          <p className="text-xs font-mono text-[#d97706] dark:text-[#fbbf24] mt-0.5">
+          <p className="text-xs font-mono text-primary mt-0.5">
             {task.activeForm}…
           </p>
         )}
@@ -80,12 +80,12 @@ function SessionCard({ session }: { session: TaskSession }) {
       <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6">
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex items-center gap-2.5">
-            <ListTodo className="h-4 w-4 shrink-0 text-[#d97706]" aria-hidden />
+            <ListTodo className="h-4 w-4 shrink-0 text-primary" aria-hidden />
             <span className="truncate font-mono text-sm font-bold text-foreground">
               {projectName ?? session.sessionId.slice(0, 8)}
             </span>
             {inProgress > 0 && (
-              <span className="rounded-full bg-[#d97706]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#b45309] dark:text-[#fbbf24]">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">
                 active
               </span>
             )}
@@ -106,7 +106,7 @@ function SessionCard({ session }: { session: TaskSession }) {
         <div className="hidden sm:block w-28 shrink-0 pt-1.5">
           <div className="h-1.5 rounded-full bg-muted overflow-hidden">
             <div
-              className="h-full w-full rounded-full bg-emerald-500/80 transition-transform duration-300 ease-out"
+              className="h-full w-full rounded-full bg-tap-good/80 transition-transform duration-300 ease-out"
               style={{ transform: `translateX(-${100 - (total ? Math.round((done / total) * 100) : 0)}%)` }}
             />
           </div>
@@ -143,12 +143,12 @@ export default function TasksPage() {
       <TopBar title="claude-code-lens · tasks" subtitle="~/.claude/tasks/" />
       <div className="t-stagger-group p-4 md:p-6 space-y-5">
 
-        {error && <p className="text-[#f87171] text-sm font-mono">Error: {String(error)}</p>}
+        {error && <p className="text-tap-bad text-sm font-mono">Error: {String(error)}</p>}
 
         {isLoading && (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 rounded-lg" />
+              <Skeleton key={i} className="h-28 rounded-md" />
             ))}
           </div>
         )}
@@ -156,7 +156,7 @@ export default function TasksPage() {
         {data && (
           <>
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-              <div className="flex-1 border border-border rounded-lg bg-card w-full focus-within:border-primary/40 transition-colors">
+              <div className="flex-1 border border-border rounded-md bg-card w-full focus-within:border-primary/40 transition-colors">
                 <input
                   className="w-full bg-transparent px-4 py-2.5 text-sm font-mono text-foreground placeholder-muted-foreground/50 outline-none"
                   placeholder="search tasks by content, project, or session..."
@@ -165,7 +165,7 @@ export default function TasksPage() {
                 />
               </div>
               <p className="text-sm font-mono text-muted-foreground whitespace-nowrap">
-                <span className="text-[#fbbf24] font-bold">{filtered.length}</span>
+                <span className="text-tap-warn font-bold">{filtered.length}</span>
                 {filtered.length !== sessions.length && (
                   <span className="text-muted-foreground/60"> of {sessions.length}</span>
                 )} {pluralize(sessions.length, 'session')}
@@ -174,7 +174,7 @@ export default function TasksPage() {
 
             {filtered.length === 0 ? (
               <div className="text-center py-16">
-                <p className="text-[#d97706] text-2xl mb-3">☑️</p>
+                <p className="text-primary text-2xl mb-3">☑️</p>
                 <p className="text-muted-foreground/60 text-sm font-mono">
                   {sessions.length === 0
                     ? 'No task lists found in ~/.claude/tasks/'

@@ -25,7 +25,7 @@ export function BudgetAlertBanner() {
   return (
     <div className="space-y-3">
       {overPace && data.budget && (
-        <Alert className="border-red-500/40">
+        <Alert className="border-tap-bad/40">
           <Wallet className="h-4 w-4" />
           <AlertTitle>Pacing over budget</AlertTitle>
           <AlertDescription className="text-xs">
@@ -36,7 +36,7 @@ export function BudgetAlertBanner() {
         </Alert>
       )}
       {worst && (
-        <Alert className="border-amber-500/40">
+        <Alert className="border-tap-warn/40">
           <TrendingUp className="h-4 w-4" />
           <AlertTitle>
             {anomalies.length} of the last {ANOMALY_LOOKBACK_DAYS} days {pluralize(anomalies.length, 'was', 'were')} far above your usual spend

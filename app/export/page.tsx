@@ -279,7 +279,7 @@ export default function ExportPage() {
                     </CardDescription>
                     <CardTitle className="text-base font-medium">
                       {preview?.hasStatsCache ? (
-                        <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <span className="text-tap-good flex items-center gap-1.5">
                           <CheckCircle2 className="size-5 shrink-0" />
                           Included
                         </span>
@@ -301,13 +301,13 @@ export default function ExportPage() {
           <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Download className="size-5" />
                 </div>
                 <div className="space-y-1">
                   <CardTitle>Export</CardTitle>
                   <CardDescription>
-                    Download <code className="rounded bg-muted px-1 py-0.5 text-xs">.cclens.json</code> for backup or
+                    Download <code className="rounded-sm bg-muted px-1 py-0.5 text-xs">.cclens.json</code> for backup or
                     another machine.
                   </CardDescription>
                 </div>
@@ -394,7 +394,7 @@ export default function ExportPage() {
           <Card className="shadow-sm border-border/80 flex h-full min-h-0 flex-col">
             <CardHeader>
               <div className="flex items-start gap-3">
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
                   <Upload className="size-5" />
                 </div>
                 <div className="space-y-1">
@@ -453,7 +453,7 @@ export default function ExportPage() {
               )}
 
               {importDiff && (
-                <div className="rounded-lg border bg-muted/30 p-4 space-y-3 text-sm">
+                <div className="rounded-md border bg-muted/30 p-4 space-y-3 text-sm">
                   <p className="font-semibold text-foreground flex items-center gap-2">
                     <FileJson2 className="size-4 opacity-70" />
                     Import preview
@@ -473,7 +473,7 @@ export default function ExportPage() {
                       <dt>New sessions to add</dt>
                       <dd
                         className={`font-mono font-semibold tabular-nums ${
-                          importDiff.new_sessions > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground/60'
+                          importDiff.new_sessions > 0 ? 'text-tap-good' : 'text-muted-foreground/60'
                         }`}
                       >
                         {importDiff.new_sessions}
@@ -487,9 +487,9 @@ export default function ExportPage() {
                     </p>
                   ) : (
                     <div className="space-y-2 pt-1 border-t border-border/60">
-                      <Alert className="border-amber-500/40 bg-amber-500/5">
-                        <AlertTriangle className="h-4 w-4 text-amber-600" />
-                        <AlertDescription className="text-xs text-amber-800 dark:text-amber-200/90">
+                      <Alert className="border-tap-warn/40 bg-tap-warn/5">
+                        <AlertTriangle className="h-4 w-4 text-tap-warn" />
+                        <AlertDescription className="text-xs text-tap-warn">
                           Writing imported sessions to ~/.claude/ is not implemented in this build — this is a preview only.
                         </AlertDescription>
                       </Alert>
@@ -517,14 +517,14 @@ export default function ExportPage() {
         <Card className="shadow-sm border-border/80">
           <CardHeader>
             <div className="flex items-start gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <Users className="size-5" />
               </div>
               <div className="space-y-1">
                 <CardTitle>Team export</CardTitle>
                 <CardDescription>
                   Share a <strong className="text-foreground/90">redacted</strong>{' '}
-                  <code className="rounded bg-muted px-1 py-0.5 text-xs">.cclens-team.json</code> with your team.
+                  <code className="rounded-sm bg-muted px-1 py-0.5 text-xs">.cclens-team.json</code> with your team.
                   Prompts and full project paths are stripped — only usage metrics leave this machine.
                   Drop everyone&apos;s files in one folder and open the Team page.
                 </CardDescription>
@@ -568,7 +568,7 @@ export default function ExportPage() {
             <label className="flex items-start gap-2.5 text-sm cursor-pointer max-w-2xl">
               <input
                 type="checkbox"
-                className="mt-0.5 accent-[#d97706]"
+                className="mt-0.5 accent-primary"
                 checked={teamTitles}
                 onChange={e => setTeamTitles(e.target.checked)}
               />
@@ -601,7 +601,7 @@ export default function ExportPage() {
                 )}
               </Button>
               <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                <ShieldCheck className="size-3.5 text-emerald-600" />
+                <ShieldCheck className="size-3.5 text-tap-good" />
                 Respects the date range selected above
               </p>
             </div>

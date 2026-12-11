@@ -22,7 +22,6 @@ import { DateRangePicker, type DateRange } from '@/components/ui/date-range-pick
 import type { StatsCache, DailyActivity } from '@/types/claude'
 import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
 import { format, subDays } from 'date-fns'
-import { useTheme } from '@/components/theme-provider'
 
 interface ApiResponse {
   stats: StatsCache
@@ -88,7 +87,6 @@ function estimatedCostOf(session: SessionWithFacet): number {
 }
 
 export function OverviewClient() {
-  const { theme } = useTheme()
   const [datePreset, setDatePreset] = useState<DatePreset>('30d')
   const [customRange, setCustomRange] = useState<CustomRange>({})
 
@@ -309,12 +307,12 @@ export function OverviewClient() {
     }
   })()
 
-  const inputBlue = theme === 'light' ? '#1d4ed8' : '#60a5fa'
+  const inputBlue = 'var(--tap-series-2)'
   const tokenSegs = [
     { label: 'input',       value: rangeMetrics.totalInputTokens,      color: inputBlue },
-    { label: 'output',      value: rangeMetrics.totalOutputTokens,     color: '#d97706' },
-    { label: 'cache read',  value: rangeMetrics.totalCacheReadTokens,  color: '#34d399' },
-    { label: 'cache write', value: rangeMetrics.totalCacheWriteTokens, color: '#a78bfa' },
+    { label: 'output',      value: rangeMetrics.totalOutputTokens,     color: 'var(--primary)' },
+    { label: 'cache read',  value: rangeMetrics.totalCacheReadTokens,  color: 'var(--tap-good)' },
+    { label: 'cache write', value: rangeMetrics.totalCacheWriteTokens, color: 'var(--tap-series-4)' },
   ]
   const totalTokens =
     rangeMetrics.totalInputTokens +
@@ -371,7 +369,7 @@ export function OverviewClient() {
           description={`${rangeMetrics.activeDays} active days`}
           trend={rangeMetrics.messageTrend}
           sparkData={rangeMetrics.messageSpark}
-          accentColor="#d97706"
+          accentColor="var(--primary)"
         />
         <StatCard
           title="Tokens Used"
@@ -391,7 +389,7 @@ export function OverviewClient() {
           description={`$${rangeMetrics.totalCacheSavings.toFixed(2)} saved via cache`}
           trend={rangeMetrics.costTrend}
           sparkData={rangeMetrics.costSpark}
-          accentColor="#34d399"
+          accentColor="var(--tap-good)"
           goodWhen="down"
         />
 
@@ -412,7 +410,7 @@ export function OverviewClient() {
                   Messages and sessions — last {chartDays} {pluralize(chartDays, 'day')}
                 </CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <BarChart3 />
               </span>
             </div>
@@ -434,7 +432,7 @@ export function OverviewClient() {
                 <CardTitle>Model Distribution</CardTitle>
                 <CardDescription>Tokens by model</CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <PieChart />
               </span>
             </div>
@@ -455,7 +453,7 @@ export function OverviewClient() {
                 <CardTitle>Peak Hours</CardTitle>
                 <CardDescription>Activity by hour of day in selected range</CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <Clock />
               </span>
             </div>
@@ -472,7 +470,7 @@ export function OverviewClient() {
                 <CardTitle>Project Activity</CardTitle>
                 <CardDescription>Distribution across projects in selected range</CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <FolderGit2 />
               </span>
             </div>
@@ -498,7 +496,7 @@ export function OverviewClient() {
               <CardTitle>Token Breakdown</CardTitle>
               <CardDescription>Distribution across token types in selected range</CardDescription>
             </div>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
               <Coins />
             </span>
           </div>
@@ -550,7 +548,7 @@ export function OverviewClient() {
               <CardTitle>Recent Sessions</CardTitle>
               <CardDescription>Your latest Claude Code conversations in selected range</CardDescription>
             </div>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
               <MessagesSquare />
             </span>
           </div>

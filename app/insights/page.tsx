@@ -24,9 +24,9 @@ const fetcher = (url: string) =>
   apiFetch(url).then(r => { if (!r.ok) throw new Error(`API error ${r.status}`); return r.json() })
 
 const SEVERITY_STYLES: Record<Insight['severity'], { badge: string; label: string }> = {
-  high:   { badge: 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30',          label: 'High impact' },
-  medium: { badge: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',  label: 'Medium' },
-  info:   { badge: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',      label: 'Info' },
+  high:   { badge: 'bg-tap-bad/15 text-tap-bad border-tap-bad/30',          label: 'High impact' },
+  medium: { badge: 'bg-tap-warn/15 text-tap-warn border-tap-warn/30',  label: 'Medium' },
+  info:   { badge: 'bg-tap-series-2/15 text-tap-series-2 border-tap-series-2/30',      label: 'Info' },
 }
 
 function BudgetCard({ budget, onSaved }: {
@@ -68,7 +68,7 @@ function BudgetCard({ budget, onSaved }: {
       <CardHeader className="pb-2">
         <CardDescription className="flex items-center gap-2"><Wallet className="w-4 h-4" /> Monthly budget</CardDescription>
         {budget && !editing ? (
-          <CardTitle className={`text-3xl font-bold tabular-nums ${overPace ? 'text-red-500' : ''}`}>
+          <CardTitle className={`text-3xl font-bold tabular-nums ${overPace ? 'text-tap-bad' : ''}`}>
             <AnimatedNumber value={budget.month_to_date_cost} format={formatCost} />
             <span className="text-base font-normal text-muted-foreground"> / {formatCost(budget.monthly_budget_usd)}</span>
           </CardTitle>
@@ -79,7 +79,7 @@ function BudgetCard({ budget, onSaved }: {
       <CardContent className="space-y-2">
         {budget && !editing && (
           <>
-            <Progress value={pct} className={overPace ? '[&>div]:bg-red-500' : ''} />
+            <Progress value={pct} className={overPace ? '[&>div]:bg-tap-bad' : ''} />
             <p className="text-xs text-muted-foreground">
               Projected {formatCost(budget.projected_month_cost)} this month
               {overPace ? ' — over budget at this pace' : ' — on track'}
@@ -107,7 +107,7 @@ function BudgetCard({ budget, onSaved }: {
             )}
           </div>
         )}
-        {saveError && <p className="text-xs text-red-500">{saveError}</p>}
+        {saveError && <p className="text-xs text-tap-bad">{saveError}</p>}
         {!budget && !editing && (
           <p className="text-xs text-muted-foreground">Soft limit on API-equivalent spend; cc-lens warns when the month is pacing over.</p>
         )}
@@ -152,7 +152,7 @@ export default function InsightsPage() {
         {data && (
           <>
             {data.anomalies.length > 0 && (
-              <Alert className="border-amber-500/40">
+              <Alert className="border-tap-warn/40">
                 <TrendingUp className="h-4 w-4" />
                 <AlertTitle>Unusual spend detected</AlertTitle>
                 <AlertDescription>
@@ -169,14 +169,14 @@ export default function InsightsPage() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-2"><TrendingUp className="w-4 h-4" /> Monthly run rate</CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-[#d97706]"><AnimatedNumber value={data.monthly_run_rate} format={formatCost} /></CardTitle>
+                  <CardTitle className="text-3xl font-bold tabular-nums text-primary"><AnimatedNumber value={data.monthly_run_rate} format={formatCost} /></CardTitle>
                 </CardHeader>
                 <CardContent><p className="text-xs text-muted-foreground">{formatCost(data.window_cost)} in the last {data.window_days} days, scaled to 30</p></CardContent>
               </Card>
               <Card>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-2"><PiggyBank className="w-4 h-4" /> Potential savings</CardDescription>
-                  <CardTitle className="text-3xl font-bold tabular-nums text-[#34d399]"><AnimatedNumber value={data.total_monthly_savings} format={formatCost} /></CardTitle>
+                  <CardTitle className="text-3xl font-bold tabular-nums text-tap-good"><AnimatedNumber value={data.total_monthly_savings} format={formatCost} /></CardTitle>
                 </CardHeader>
                 <CardContent><p className="text-xs text-muted-foreground">Per month, if every insight below is acted on</p></CardContent>
               </Card>
@@ -193,7 +193,7 @@ export default function InsightsPage() {
             {data.insights.length === 0 ? (
               <Card>
                 <CardContent className="flex items-center gap-3 py-8 justify-center text-muted-foreground">
-                  <CheckCircle2 className="size-5 text-[#34d399]" />
+                  <CheckCircle2 className="size-5 text-tap-good" />
                   <span className="text-sm">Nothing to flag — usage in this window looks efficient.</span>
                 </CardContent>
               </Card>
@@ -203,7 +203,7 @@ export default function InsightsPage() {
                   <Card key={insight.id}>
                     <CardHeader className="pb-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Lightbulb className="size-4 text-[#d97706] shrink-0" />
+                        <Lightbulb className="size-4 text-primary shrink-0" />
                         <CardTitle className="text-base">{insight.title}</CardTitle>
                       </div>
                       <div className="flex items-center gap-2 pt-1">
@@ -211,7 +211,7 @@ export default function InsightsPage() {
                           {SEVERITY_STYLES[insight.severity].label}
                         </Badge>
                         {insight.monthly_savings_usd > 0 && (
-                          <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+                          <Badge variant="outline" className="text-[10px] bg-tap-good/10 text-tap-good border-tap-good/30">
                             ~{formatCost(insight.monthly_savings_usd)}/mo
                           </Badge>
                         )}

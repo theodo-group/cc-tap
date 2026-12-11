@@ -133,7 +133,7 @@ export default function ProjectsPage() {
             <TabsContent key={view} value={view} className="space-y-4">
               {isLoading && view === 'table' && (
                 <div className="space-y-2">
-                  {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 rounded" />)}
+                  {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-11 rounded-sm" />)}
                 </div>
               )}
               {isLoading && view === 'cards' && (

@@ -98,7 +98,7 @@ function InlineMarkdown({ text }: { text: string }) {
           return (
             <code
               key={i}
-              className="text-emerald-800 dark:text-emerald-300 bg-emerald-950/10 dark:bg-emerald-950/40 px-1 py-0.5 rounded text-xs font-mono"
+              className="text-tap-good bg-tap-good/10 px-1 py-0.5 rounded-sm text-xs font-mono"
             >
               {p.slice(1, -1)}
             </code>
@@ -128,7 +128,7 @@ function MarkdownContent({ content }: { content: string }) {
         result.push(
           <div
             key={i}
-            className="my-2 rounded-lg border border-border bg-muted/80 dark:bg-muted overflow-x-auto shadow-sm"
+            className="my-2 rounded-md border border-border bg-muted/80 dark:bg-muted overflow-x-auto shadow-sm"
           >
             {codeLang && (
               <div className="px-3 py-1.5 border-b border-border text-[10px] font-mono text-muted-foreground uppercase tracking-wide">
@@ -178,7 +178,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
       >
         <div className="min-w-0 flex-1">
           <div className="mb-2 flex items-center gap-2.5">
-            <ClipboardList className="h-4 w-4 shrink-0 text-[#d97706]" aria-hidden />
+            <ClipboardList className="h-4 w-4 shrink-0 text-primary" aria-hidden />
             <span className="truncate font-mono text-sm font-bold text-foreground">
               {title ?? plan.name}
             </span>
@@ -203,7 +203,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
 
       {!expanded && (
         <div className="px-5 pb-5 md:px-6 border-t border-border/60 bg-muted/25 dark:bg-muted/10">
-          <div className="pt-4 rounded-lg">
+          <div className="pt-4 rounded-md">
             <MarkdownContent content={previewContent} />
             {hasMore && (
               <p className="text-muted-foreground text-xs font-mono mt-3 pl-0.5">
@@ -216,7 +216,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
 
       {expanded && (
         <div className="px-5 pb-6 md:px-6 border-t border-primary/15 bg-muted/25 dark:bg-muted/10">
-          <div className="pt-5 max-h-[min(70vh,56rem)] overflow-y-auto rounded-lg pr-1">
+          <div className="pt-5 max-h-[min(70vh,56rem)] overflow-y-auto rounded-md pr-1">
             <MarkdownContent content={plan.content} />
           </div>
         </div>
@@ -243,12 +243,12 @@ export default function PlansPage() {
       <TopBar title="claude-code-lens · plans" subtitle="~/.claude/plans/" />
       <div className="p-4 md:p-6 space-y-5">
 
-        {error && <p className="text-[#f87171] text-sm font-mono">Error: {String(error)}</p>}
+        {error && <p className="text-tap-bad text-sm font-mono">Error: {String(error)}</p>}
 
         {isLoading && (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 rounded-lg" />
+              <Skeleton key={i} className="h-28 rounded-md" />
             ))}
           </div>
         )}
@@ -256,7 +256,7 @@ export default function PlansPage() {
         {data && (
           <>
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-              <div className="flex-1 border border-border rounded-lg bg-card w-full focus-within:border-primary/40 transition-colors">
+              <div className="flex-1 border border-border rounded-md bg-card w-full focus-within:border-primary/40 transition-colors">
                 <input
                   className="w-full bg-transparent px-4 py-2.5 text-sm font-mono text-foreground placeholder-muted-foreground/50 outline-none"
                   placeholder="search plans by name or content..."
@@ -265,7 +265,7 @@ export default function PlansPage() {
                 />
               </div>
               <p className="text-sm font-mono text-muted-foreground whitespace-nowrap">
-                <span className="text-[#fbbf24] font-bold">{filtered.length}</span>
+                <span className="text-tap-warn font-bold">{filtered.length}</span>
                 {filtered.length !== plans.length && (
                   <span className="text-muted-foreground/60"> of {plans.length}</span>
                 )} {pluralize(plans.length, 'plan')}
@@ -274,7 +274,7 @@ export default function PlansPage() {
 
             {filtered.length === 0 ? (
               <div className="text-center py-16">
-                <p className="text-[#d97706] text-2xl mb-3">📋</p>
+                <p className="text-primary text-2xl mb-3">📋</p>
                 <p className="text-muted-foreground/60 text-sm font-mono">
                   {plans.length === 0
                     ? 'No plans found in ~/.claude/plans/'

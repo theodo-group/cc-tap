@@ -2,6 +2,7 @@
 
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
+import { SERIES_COUNT, seriesColor } from '@/lib/series-color'
 import type { SearchScope, ToolSearchResult } from '@/lib/tool-search'
 
 export interface ToolFilter {
@@ -9,7 +10,7 @@ export interface ToolFilter {
   scope: SearchScope
 }
 
-export const FILTER_COLORS = ['#f472b6', '#facc15', '#22d3ee', '#a3e635', '#f43f5e', '#818cf8', '#fb923c', '#2dd4bf']
+export const FILTER_COLORS = Array.from({ length: SERIES_COUNT }, (_, i) => seriesColor(i))
 
 export function filterColor(index: number): string {
   return FILTER_COLORS[index % FILTER_COLORS.length]
