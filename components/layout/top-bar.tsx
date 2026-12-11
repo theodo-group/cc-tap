@@ -9,7 +9,6 @@ import { useSidebar } from '@/components/layout/sidebar-context'
 import { LiveCaptureButton } from '@/components/proxy/live-capture-button'
 import { useToast } from '@/components/ui/toast'
 import { UsagePill } from '@/components/usage/usage-pill'
-import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 
 interface TopBarProps {
@@ -53,7 +52,10 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <UsagePill />
+        <div className="contents [&>span:only-child]:hidden">
+          <UsagePill />
+          <span aria-hidden className="mx-1 hidden h-5 w-px bg-border md:block" />
+        </div>
 
         <Button
           variant="ghost"
@@ -87,18 +89,13 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
 
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={handleRefresh}
           disabled={refreshing}
-          className="gap-2"
-          aria-label="Refresh data"
+          aria-label={refreshing ? 'Refreshing data' : 'Refresh data'}
+          title="Refresh data"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? (
-            <ShimmerText text="Refreshing…" className="hidden sm:inline" />
-          ) : (
-            <span className="hidden sm:inline">Refresh</span>
-          )}
         </Button>
 
         <LiveCaptureButton />
