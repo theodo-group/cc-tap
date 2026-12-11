@@ -16,11 +16,11 @@ are replaced by these, which both scopes share.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--background` | #f8f8f9 | #09090b | Page |
-| `--card` | #ffffff | #18181b | Cards, tables |
-| `--foreground` | #18181b | #fafafa | Text |
-| `--muted-foreground` | #52525b | #a1a1aa | Secondary text |
-| `--border` | #e4e4e7 | #303036 | Dividers, outlines |
+| `--background` | #f8f8f9 | #101012 | Page |
+| `--card` | #ffffff | #19191b | Cards, tables |
+| `--foreground` | #18181b | #ededef | Text |
+| `--muted-foreground` | #52525b | #b0b0b8 | Secondary text |
+| `--border` | #e4e4e7 | #323236 | Dividers, outlines |
 | `--primary` | #ff8a1f | #ff8a1f | Fills, bars, icons, focus ring; carries `--primary-foreground` #18181b |
 | `--primary-ink` | = `--foreground` | #ffa94d | What `text-primary` resolves to on text |
 | `--tap-good` | #15803d | #4ade80 | Better, savings, running |

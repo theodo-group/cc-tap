@@ -92,9 +92,9 @@ const GROUPINGS: Array<{ value: SessionGrouping; label: string }> = [
 ]
 const MENU_HEADING = 'text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'
 const MENU_CHECK = 'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-50 has-disabled:hover:bg-transparent'
-const STICKY_HEAD = 'bg-secondary lg:sticky lg:top-16 lg:z-20 dark:bg-background'
+const STICKY_HEAD = 'bg-secondary lg:sticky lg:top-16 lg:z-20 dark:bg-muted'
 const CELL = 'px-3 py-2 align-top group-data-[density=compact]/body:py-1'
-const DAY_CELL = 'border-y border-border bg-muted px-3 py-2 lg:sticky lg:top-[calc(4rem+2.25rem)] lg:z-10'
+const DAY_CELL = 'border-y border-border bg-muted px-3 py-2 dark:bg-secondary lg:sticky lg:top-[calc(4rem+2.25rem)] lg:z-10'
 const LEADING_ACCENT = 'shadow-[inset_3px_0_0_0_var(--primary)]'
 const COLUMNS_BEFORE_COST: OptionalColumn[] = ['active', 'messages', 'tool_calls', 'tokens']
 const localDay = (iso: string) => new Date(iso).toDateString()
@@ -102,9 +102,9 @@ const localDay = (iso: string) => new Date(iso).toDateString()
 type FilterFlag = Extract<SessionFlag, 'compacted' | 'agents' | 'mcp'>
 const FILTERS: FilterFlag[] = ['compacted', 'agents', 'mcp']
 const FILTER_PRESSED: Record<FilterFlag, string> = {
-  compacted: 'aria-pressed:border-tap-warn/50 aria-pressed:bg-tap-warn/10 aria-pressed:hover:bg-tap-warn/15 dark:aria-pressed:border-tap-warn/60 dark:aria-pressed:bg-tap-warn/15 dark:aria-pressed:hover:bg-tap-warn/20',
-  agents: 'aria-pressed:border-tap-series-4/50 aria-pressed:bg-tap-series-4/10 aria-pressed:hover:bg-tap-series-4/15 dark:aria-pressed:border-tap-series-4/60 dark:aria-pressed:bg-tap-series-4/15 dark:aria-pressed:hover:bg-tap-series-4/20',
-  mcp: 'aria-pressed:border-tap-series-2/50 aria-pressed:bg-tap-series-2/10 aria-pressed:hover:bg-tap-series-2/15 dark:aria-pressed:border-tap-series-2/60 dark:aria-pressed:bg-tap-series-2/15 dark:aria-pressed:hover:bg-tap-series-2/20',
+  compacted: 'aria-pressed:border-tap-warn/50 aria-pressed:bg-tap-warn/10 aria-pressed:hover:bg-tap-warn/15 dark:aria-pressed:border-tap-warn/70 dark:aria-pressed:bg-tap-warn/20 dark:aria-pressed:hover:bg-tap-warn/25',
+  agents: 'aria-pressed:border-tap-series-4/50 aria-pressed:bg-tap-series-4/10 aria-pressed:hover:bg-tap-series-4/15 dark:aria-pressed:border-tap-series-4/70 dark:aria-pressed:bg-tap-series-4/20 dark:aria-pressed:hover:bg-tap-series-4/25',
+  mcp: 'aria-pressed:border-tap-series-2/50 aria-pressed:bg-tap-series-2/10 aria-pressed:hover:bg-tap-series-2/15 dark:aria-pressed:border-tap-series-2/70 dark:aria-pressed:bg-tap-series-2/20 dark:aria-pressed:hover:bg-tap-series-2/25',
 }
 const HAS_FLAG: Record<FilterFlag, (s: SessionWithFacet) => boolean | undefined> = {
   compacted: s => s.has_compaction,
@@ -337,7 +337,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
       <TooltipProvider delayDuration={100}>
       {view.activityStrip && groupByDay && <ActivityStrip dayTotals={dayTotals} onJump={jumpToDay} />}
       <div className="overflow-clip rounded-xl border border-border bg-card">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 dark:bg-muted">
           <div className="relative w-64 max-w-full">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
@@ -362,7 +362,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                   aria-pressed={filters[f]}
                   title={description}
                   onClick={() => { setFilters(prev => ({ ...prev, [f]: !prev[f] })); setPage(1); setFocusedIdx(null) }}
-                  className={cn('h-7 rounded-full px-2.5 text-[12px] text-muted-foreground shadow-none aria-pressed:text-foreground', FILTER_PRESSED[f])}
+                  className={cn('h-7 rounded-full px-2.5 text-[12px] text-muted-foreground shadow-none aria-pressed:font-semibold aria-pressed:text-foreground dark:bg-card dark:hover:bg-accent', FILTER_PRESSED[f])}
                 >
                   <Icon className={cn('size-3.5', ink)} aria-hidden />
                   {label}
@@ -566,7 +566,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                       router.push(`/sessions/${s.session_id}`)
                     }}
                     className={cn(
-                      'group/row cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-muted',
+                      'group/row cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-muted dark:hover:bg-accent',
                       i === focusedIdx && 'bg-primary/10 shadow-[inset_3px_0_0_0_var(--primary)] hover:bg-primary/10',
                       s.session_id === highlightedSession && 'bg-primary/10',
                     )}
@@ -604,7 +604,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                           </button>
                           <Link
                             href={`/sessions/${s.session_id}`}
-                            className="block truncate text-[12px] text-muted-foreground/85 transition-colors hover:text-foreground"
+                            className="block truncate text-[12px] text-muted-foreground/85 transition-colors hover:text-foreground dark:text-muted-foreground"
                             title={sessionTitle}
                           >
                             {sessionTitle || 'Untitled session'}
