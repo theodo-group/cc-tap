@@ -44,6 +44,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "check:styles": "node scripts/hardcoded-styles.mjs",
     "prepublishOnly": "npm run build:dist"
   },
   "devDependencies": {
