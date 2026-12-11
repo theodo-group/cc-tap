@@ -57,7 +57,7 @@ export function timeUntil(ms: number | null, now: number): string {
 }
 
 export function dayWindowHref(day: string): string {
-  const from = new Date(`${day}T00:00:00`)
+  const from = new Date(`${day}T00:00:00Z`)
   const to = new Date(from.getTime() + 86_400_000 - 1)
   return `/sessions?from=${from.toISOString()}&to=${to.toISOString()}`
 }
