@@ -22,12 +22,17 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
   const { setMobileOpen } = useSidebar()
   const { toast } = useToast()
   const [refreshing, setRefreshing] = useState(false)
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
+  const refreshHint = refreshedAt
+    ? `Refresh data · last refreshed at ${refreshedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    : 'Refresh data'
 
   async function handleRefresh() {
     setRefreshing(true)
     try {
       await mutate(() => true, undefined, { revalidate: true })
       router.refresh()
+      setRefreshedAt(new Date())
       toast({ title: 'Data refreshed', description: 'Latest analytics loaded from ~/.claude/' })
     } catch (err) {
       toast({
@@ -92,8 +97,8 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
           size="icon"
           onClick={handleRefresh}
           disabled={refreshing}
-          aria-label={refreshing ? 'Refreshing data' : 'Refresh data'}
-          title="Refresh data"
+          aria-label={refreshing ? 'Refreshing data' : refreshHint}
+          title={refreshHint}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
         </Button>

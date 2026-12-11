@@ -78,8 +78,12 @@ export function LiveCaptureButton() {
         <Button
           variant="outline"
           size="sm"
-          className="gap-2"
-          aria-label="Live capture"
+          className={cn(
+            'gap-2',
+            running && 'border-tap-good/50 bg-tap-good/10 hover:bg-tap-good/15 dark:border-tap-good/50 dark:bg-tap-good/10 dark:hover:bg-tap-good/15',
+          )}
+          aria-label={running ? 'Live capture is on' : 'Live capture is off'}
+          title={running ? 'Live capture is on' : 'Live capture is off'}
         >
           <span className="relative flex h-2 w-2">
             {running && (
@@ -94,6 +98,7 @@ export function LiveCaptureButton() {
           </span>
           <Radio className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Live Capture</span>
+          {running && <span className="hidden text-[11px] font-semibold text-tap-good sm:inline">On</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-0">
