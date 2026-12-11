@@ -4,13 +4,14 @@ export const OPTIONAL_COLUMNS = ['active', 'messages', 'tool_calls', 'tokens', '
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]
 
 export type RowDensity = 'comfortable' | 'compact'
+export type SessionGrouping = 'day' | 'project' | 'none'
 
 export interface SessionTableView {
   columns: Record<OptionalColumn, boolean>
   /** null follows the browser's locale */
   hour24: boolean | null
   density: RowDensity
-  groupByDay: boolean
+  groupBy: SessionGrouping
   costBars: boolean
   activityStrip: boolean
 }
@@ -19,7 +20,7 @@ export const DEFAULT_SESSION_TABLE_VIEW: SessionTableView = {
   columns: { active: true, messages: true, tool_calls: false, tokens: true, cost: true, flags: true },
   hour24: null,
   density: 'comfortable',
-  groupByDay: true,
+  groupBy: 'day',
   costBars: true,
   activityStrip: false,
 }
@@ -37,13 +38,24 @@ export function parseSessionTableView(raw: string | null): SessionTableView {
       columns,
       hour24: typeof stored?.hour24 === 'boolean' ? stored.hour24 : null,
       density: stored?.density === 'compact' ? 'compact' : 'comfortable',
-      groupByDay: typeof stored?.groupByDay === 'boolean' ? stored.groupByDay : DEFAULT_SESSION_TABLE_VIEW.groupByDay,
+      groupBy: stored?.groupBy === 'project' || stored?.groupBy === 'none' ? stored.groupBy : DEFAULT_SESSION_TABLE_VIEW.groupBy,
       costBars: typeof stored?.costBars === 'boolean' ? stored.costBars : DEFAULT_SESSION_TABLE_VIEW.costBars,
       activityStrip: stored?.activityStrip === true,
     }
   } catch {
     return DEFAULT_SESSION_TABLE_VIEW
   }
+}
+
+/** Items of one group brought together, groups in the order their first item appears, items in their given order */
+export function groupKeepingOrder<T>(items: T[], keyOf: (item: T) => string): T[] {
+  const groups = new Map<string, T[]>()
+  for (const item of items) {
+    const group = groups.get(keyOf(item))
+    if (group) group.push(item)
+    else groups.set(keyOf(item), [item])
+  }
+  return Array.from(groups.values()).flat()
 }
 
 export function localeUses24Hour(locale?: string): boolean {

@@ -3,6 +3,7 @@ import {
   DEFAULT_SESSION_TABLE_VIEW,
   formatDayAndTime,
   formatTimeOfDay,
+  groupKeepingOrder,
   localeUses24Hour,
   parseSessionTableView,
 } from '../session-table-view'
@@ -21,15 +22,29 @@ describe('parseSessionTableView', () => {
   })
 
   it('reads density, grouping and cost bars, and defaults each when missing or invalid', () => {
-    const view = parseSessionTableView(JSON.stringify({ density: 'compact', groupByDay: false, costBars: false, activityStrip: true }))
-    expect(view).toMatchObject({ density: 'compact', groupByDay: false, costBars: false, activityStrip: true })
-    expect(parseSessionTableView(JSON.stringify({ density: 'tiny', groupByDay: 1, costBars: 'off' })))
-      .toMatchObject({ density: 'comfortable', groupByDay: true, costBars: true, activityStrip: false })
+    const view = parseSessionTableView(JSON.stringify({ density: 'compact', groupBy: 'project', costBars: false, activityStrip: true }))
+    expect(view).toMatchObject({ density: 'compact', groupBy: 'project', costBars: false, activityStrip: true })
+    expect(parseSessionTableView(JSON.stringify({ density: 'tiny', groupBy: 'week', costBars: 'off' })))
+      .toMatchObject({ density: 'comfortable', groupBy: 'day', costBars: true, activityStrip: false })
   })
 
   it('ignores values of the wrong type and unknown columns', () => {
     const view = parseSessionTableView(JSON.stringify({ columns: { cost: 'no', gauge: true }, hour24: 'yes' }))
     expect(view).toEqual(DEFAULT_SESSION_TABLE_VIEW)
+  })
+})
+
+describe('groupKeepingOrder', () => {
+  it('gathers each group where its first item stands and keeps the order inside it', () => {
+    const sessions = [
+      { id: 1, project: 'delta' },
+      { id: 2, project: 'cc-tap' },
+      { id: 3, project: 'delta' },
+      { id: 4, project: 'gamma' },
+      { id: 5, project: 'cc-tap' },
+    ]
+    expect(groupKeepingOrder(sessions, s => s.project).map(s => s.id)).toEqual([1, 3, 2, 5, 4])
+    expect(groupKeepingOrder([], () => '')).toEqual([])
   })
 })
 
