@@ -24,6 +24,15 @@ export function niceScale(dataMax: number, targetTickCount = 5): AxisScale {
   return { ticks, max: ticks[ticks.length - 1], step }
 }
 
+/** A scale with exactly as many intervals as another axis, so both share its grid lines */
+export function scaleWithIntervals(dataMax: number, intervals: number, { wholeSteps = false }: { wholeSteps?: boolean } = {}): AxisScale {
+  const count = Math.max(1, Math.round(intervals))
+  const rough = dataMax > 0 && Number.isFinite(dataMax) ? dataMax / count : 1
+  const step = wholeSteps ? Math.max(1, niceStep(Math.ceil(rough))) : niceStep(rough)
+  const ticks = Array.from({ length: count + 1 }, (_, i) => roundTo(i * step, step))
+  return { ticks, max: ticks[count], step }
+}
+
 function roundTo(value: number, step: number): number {
   const decimals = Math.max(0, -Math.floor(Math.log10(step)) + 1)
   return Number(value.toFixed(decimals))

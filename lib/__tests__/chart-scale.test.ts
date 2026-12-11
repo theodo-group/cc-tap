@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatAxisValue, niceScale, niceStep } from '@/lib/chart-scale'
+import { formatAxisValue, niceScale, niceStep, scaleWithIntervals } from '@/lib/chart-scale'
 
 function labels(dataMax: number, opts?: { prefix?: string }) {
   const { ticks, step } = niceScale(dataMax)
@@ -75,5 +75,19 @@ describe('formatAxisValue', () => {
 
   it('keeps the sign of negative values', () => {
     expect(formatAxisValue(-1_500, 500, { prefix: '$' })).toBe('-$1.5k')
+  })
+})
+
+describe('scaleWithIntervals', () => {
+  it('covers the data with exactly the intervals asked for', () => {
+    expect(scaleWithIntervals(37, 3).ticks).toEqual([0, 20, 40, 60])
+    expect(scaleWithIntervals(5800, 3).ticks).toEqual([0, 2000, 4000, 6000])
+    expect(scaleWithIntervals(7, 4).ticks).toEqual([0, 2, 4, 6, 8])
+  })
+
+  it('keeps whole steps for counts and survives no data', () => {
+    expect(scaleWithIntervals(2, 3, { wholeSteps: true }).ticks).toEqual([0, 1, 2, 3])
+    expect(scaleWithIntervals(0, 3, { wholeSteps: true }).ticks).toEqual([0, 1, 2, 3])
+    expect(scaleWithIntervals(2, 4).ticks).toEqual([0, 0.5, 1, 1.5, 2])
   })
 })

@@ -13,7 +13,12 @@ import {
 } from 'recharts'
 import type { DailyActivity } from '@/types/claude'
 import { format, parseISO, subDays } from 'date-fns'
-import { formatAxisValue, niceScale } from '@/lib/chart-scale'
+import { formatAxisValue, niceScale, scaleWithIntervals } from '@/lib/chart-scale'
+
+const SERIES_LABELS: Record<string, string> = {
+  messages: 'messages (left axis)',
+  sessions: 'sessions (right axis)',
+}
 
 interface Props {
   data: DailyActivity[]
@@ -109,11 +114,12 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
     )
   }
 
-  const scale = niceScale(Math.max(0, ...filtered.map(d => Math.max(d.messages, d.sessions))))
+  const scale = niceScale(Math.max(0, ...filtered.map(d => d.messages)))
+  const sessionScale = scaleWithIntervals(Math.max(0, ...filtered.map(d => d.sessions)), scale.ticks.length - 1, { wholeSteps: true })
 
   return (
     <ResponsiveContainer width="100%" height={220}>
-      <AreaChart data={filtered} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+      <AreaChart data={filtered} margin={{ top: 8, right: -24, left: -10, bottom: 0 }}>
         <defs>
           <linearGradient id="gradMessages" x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%"  stopColor="var(--primary)" stopOpacity={0.3} />
@@ -133,6 +139,7 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
           interval="preserveStartEnd"
         />
         <YAxis
+          yAxisId="messages"
           tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
           tickLine={false}
           axisLine={false}
@@ -140,14 +147,25 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
           ticks={scale.ticks}
           tickFormatter={v => formatAxisValue(v, scale.step)}
         />
+        <YAxis
+          yAxisId="sessions"
+          orientation="right"
+          tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }}
+          tickLine={false}
+          axisLine={false}
+          domain={[0, sessionScale.max]}
+          ticks={sessionScale.ticks}
+          tickFormatter={v => formatAxisValue(v, sessionScale.step)}
+        />
         <Tooltip content={<CustomTooltip />} />
         <Legend
           wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
           formatter={(value) => (
-            <span style={{ color: 'var(--muted-foreground)', fontSize: 12 }}>{value}</span>
+            <span style={{ color: 'var(--muted-foreground)', fontSize: 12 }}>{SERIES_LABELS[value] ?? value}</span>
           )}
         />
         <Area
+          yAxisId="messages"
           type="monotone"
           dataKey="messages"
           stroke="var(--primary)"
@@ -157,6 +175,7 @@ export function UsageOverTimeChart({ data, days = 90, dateFrom, dateTo }: Props)
           activeDot={{ r: 3, fill: 'var(--primary)' }}
         />
         <Area
+          yAxisId="sessions"
           type="monotone"
           dataKey="sessions"
           stroke="var(--tap-good)"
