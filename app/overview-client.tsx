@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker'
+import { TopBar } from '@/components/layout/top-bar'
 import type { StatsCache, DailyActivity } from '@/types/claude'
 import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
 import { format, subDays } from 'date-fns'
@@ -115,24 +116,44 @@ export function OverviewClient() {
     ? format(customRange.to!, 'MM/dd/yyyy')
     : format(new Date(), 'MM/dd/yyyy')
 
+  const rangeControls = (
+    <>
+      <Tabs
+        value={usingCustom ? '' : datePreset}
+        onValueChange={v => {
+          setDatePreset(v as DatePreset)
+          setCustomRange({})
+        }}
+      >
+        <TabsList className="h-8">
+          <TabsTrigger value="7d">7d</TabsTrigger>
+          <TabsTrigger value="30d">30d</TabsTrigger>
+          <TabsTrigger value="90d">90d</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <DateRangePicker value={customRange} onChange={setCustomRange} />
+    </>
+  )
+  const stored = data?.computed ? `${formatBytes(data.computed.storageBytes)} stored` : null
+  const subtitle = !stored ? 'Loading…' : projectsData ? `${projectCount} ${pluralize(projectCount, 'project')} · ${stored}` : stored
+  const header = <TopBar title="Overview" subtitle={subtitle} actions={rangeControls} />
+
   if (error) {
     return (
-      <div className="px-6 py-6 text-destructive text-sm font-mono">
-        ✗ error loading data: {String(error)}
-      </div>
+      <>
+        {header}
+        <div className="px-6 py-6 text-destructive text-sm font-mono">
+          ✗ error loading data: {String(error)}
+        </div>
+      </>
     )
   }
 
   if (isLoading || !data || !data.computed) {
     return (
+      <>
+      {header}
       <div className="px-6 py-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-7 w-32" />
-            <Skeleton className="h-4 w-56" />
-          </div>
-          <Skeleton className="h-9 w-48" />
-        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
         </div>
@@ -141,6 +162,7 @@ export function OverviewClient() {
           <Skeleton className="h-72 rounded-xl" />
         </div>
       </div>
+      </>
     )
   }
 
@@ -323,34 +345,11 @@ export function OverviewClient() {
     rangeMetrics.messageTrend !== undefined && !isNaN(rangeMetrics.messageTrend)
 
   return (
+    <>
+    {header}
     <div className="t-stagger-group space-y-4 bg-background px-4 py-6 md:px-6">
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Overview</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {projectCount} {pluralize(projectCount, 'project')} · {formatBytes(computed.storageBytes)} stored
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Tabs
-            value={usingCustom ? '' : datePreset}
-            onValueChange={v => {
-              setDatePreset(v as DatePreset)
-              setCustomRange({})
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="7d">7d</TabsTrigger>
-              <TabsTrigger value="30d">30d</TabsTrigger>
-              <TabsTrigger value="90d">90d</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <DateRangePicker value={customRange} onChange={setCustomRange} />
-
-        </div>
-      </div>
+      <div className="flex items-center gap-2 md:hidden">{rangeControls}</div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -567,5 +566,6 @@ export function OverviewClient() {
       </Card>
 
     </div>
+    </>
   )
 }

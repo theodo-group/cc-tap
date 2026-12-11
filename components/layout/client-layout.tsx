@@ -9,7 +9,7 @@ export function ClientLayout({ children, demo = false, bundle = false }: { child
     <main
       data-sidebar-follower
       className={[
-        'flex-1 min-h-screen overflow-x-clip bg-background pb-16 md:pb-0',
+        'flex-1 min-w-0 min-h-screen overflow-x-clip bg-background pb-16 md:pb-0',
         'md:ml-56 rail:md:ml-14',
       ].join(' ')}
     >
