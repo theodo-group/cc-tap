@@ -135,7 +135,7 @@
 
 :root {
   --radius: 0.5rem;
-  --background: #f8f8f9;
+  --background: #f1f1f4;
   --foreground: #18181b;
   --card: #ffffff;
   --card-foreground: #18181b;
@@ -144,17 +144,17 @@
   --primary: #ff8a1f;
   --primary-foreground: #18181b;
   --primary-ink: var(--foreground);
-  --secondary: #ececef;
+  --secondary: #e3e3e8;
   --secondary-foreground: #18181b;
-  --muted: #f1f1f3;
+  --muted: #ebebef;
   --muted-foreground: #52525b;
-  --accent: #ececef;
+  --accent: #e3e3e8;
   --accent-foreground: #18181b;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --scrim: #000000;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
+  --border: #d9d9df;
+  --input: #c9c9d1;
   --ring: #ff8a1f;
   --viz-sky: #1d4ed8;
   --viz-tool-read: #1d4ed8;
@@ -178,37 +178,37 @@
   --chart-3: var(--tap-series-3);
   --chart-4: var(--tap-series-4);
   --chart-5: var(--tap-series-5);
-  --sidebar: #fbfbfc;
+  --sidebar: #fafafb;
   --sidebar-foreground: #3f3f46;
   --sidebar-primary: #ff8a1f;
   --sidebar-primary-foreground: #18181b;
-  --sidebar-accent: #ececef;
+  --sidebar-accent: #e7e7ec;
   --sidebar-accent-foreground: #18181b;
-  --sidebar-border: #e4e4e7;
+  --sidebar-border: #d9d9df;
   --sidebar-ring: #ff8a1f;
 }
 
 .dark {
-  --background: #101012;
+  --background: #0b0b0d;
   --foreground: #ededef;
-  --card: #19191b;
+  --card: #1c1c1f;
   --card-foreground: #ededef;
-  --popover: #232326;
+  --popover: #26262a;
   --popover-foreground: #ededef;
   --primary: #ff8a1f;
   --primary-foreground: #18181b;
   --primary-ink: #ffa94d;
-  --secondary: #27272a;
+  --secondary: #2c2c31;
   --secondary-foreground: #e4e4e7;
-  --muted: #1f1f22;
+  --muted: #232327;
   --muted-foreground: #b0b0b8;
-  --accent: #2a2a2e;
+  --accent: #313137;
   --accent-foreground: #ededef;
   --destructive: #f87171;
   --destructive-foreground: #ffffff;
   --scrim: #000000;
-  --border: #323236;
-  --input: #3a3a40;
+  --border: #3a3a41;
+  --input: #45454d;
   --ring: #ff8a1f;
   --viz-sky: #60a5fa;
   --viz-tool-read: #60a5fa;
@@ -232,13 +232,13 @@
   --chart-3: var(--tap-series-3);
   --chart-4: var(--tap-series-4);
   --chart-5: var(--tap-series-5);
-  --sidebar: #141416;
+  --sidebar: #131315;
   --sidebar-foreground: #b4b8bf;
   --sidebar-primary: #ff8a1f;
   --sidebar-primary-foreground: #18181b;
-  --sidebar-accent: #232326;
+  --sidebar-accent: #26262a;
   --sidebar-accent-foreground: #f7f8f8;
-  --sidebar-border: #2a2a2e;
+  --sidebar-border: #2e2e34;
   --sidebar-ring: #ff8a1f;
 }
 

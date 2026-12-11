@@ -48,7 +48,7 @@ export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
 
   return (
     <>
-      <div className="flex h-9 shrink-0 items-center justify-between gap-4 border-b border-border bg-muted px-4 md:px-6 dark:bg-sidebar">
+      <div className="flex h-9 shrink-0 items-center justify-between gap-4 border-b border-border bg-muted px-4 md:px-6 dark:bg-card">
         <UsagePill />
         <button
           type="button"
@@ -62,7 +62,7 @@ export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
       </div>
       <header
         className={cn(
-          'sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 backdrop-blur px-4 md:px-6',
+          'sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-sidebar/95 backdrop-blur px-4 md:px-6',
           className
         )}
       >

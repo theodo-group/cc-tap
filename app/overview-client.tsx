@@ -125,7 +125,7 @@ export function OverviewClient() {
           setCustomRange({})
         }}
       >
-        <TabsList className="h-8">
+        <TabsList className="group-data-[orientation=horizontal]/tabs:h-8">
           <TabsTrigger value="7d">7d</TabsTrigger>
           <TabsTrigger value="30d">30d</TabsTrigger>
           <TabsTrigger value="90d">90d</TabsTrigger>
