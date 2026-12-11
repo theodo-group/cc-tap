@@ -20,6 +20,13 @@ describe('parseSessionTableView', () => {
     expect(view.hour24).toBe(true)
   })
 
+  it('reads density, grouping and cost bars, and defaults each when missing or invalid', () => {
+    const view = parseSessionTableView(JSON.stringify({ density: 'compact', groupByDay: false, costBars: false, activityStrip: true }))
+    expect(view).toMatchObject({ density: 'compact', groupByDay: false, costBars: false, activityStrip: true })
+    expect(parseSessionTableView(JSON.stringify({ density: 'tiny', groupByDay: 1, costBars: 'off' })))
+      .toMatchObject({ density: 'comfortable', groupByDay: true, costBars: true, activityStrip: false })
+  })
+
   it('ignores values of the wrong type and unknown columns', () => {
     const view = parseSessionTableView(JSON.stringify({ columns: { cost: 'no', gauge: true }, hour24: 'yes' }))
     expect(view).toEqual(DEFAULT_SESSION_TABLE_VIEW)

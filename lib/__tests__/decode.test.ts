@@ -7,6 +7,7 @@ import {
   formatTokens,
   formatCost,
   formatSpend,
+  formatSpendToCent,
   formatBytes,
   formatDuration,
   formatPct,
@@ -101,6 +102,16 @@ describe('pluralize', () => {
   it('takes an irregular plural', () => {
     expect(pluralize(1, 'entry', 'entries')).toBe('entry')
     expect(pluralize(3, 'entry', 'entries')).toBe('entries')
+  })
+})
+
+describe('formatSpendToCent', () => {
+  it('keeps two decimals at every size', () => {
+    expect(formatSpendToCent(105)).toBe('$105.00')
+    expect(formatSpendToCent(7650.87)).toBe('$7,650.87')
+    expect(formatSpendToCent(0.3)).toBe('$0.30')
+    expect(formatSpendToCent(0.004)).toBe('<$0.01')
+    expect(formatSpendToCent(0)).toBe('$0.00')
   })
 })
 

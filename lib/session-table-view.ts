@@ -3,27 +3,44 @@ export const SESSIONS_VIEW_KEY = 'cc-tap:sessions-view'
 export const OPTIONAL_COLUMNS = ['active', 'messages', 'tool_calls', 'tokens', 'cost', 'flags'] as const
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]
 
+export type RowDensity = 'comfortable' | 'compact'
+
 export interface SessionTableView {
   columns: Record<OptionalColumn, boolean>
   /** null follows the browser's locale */
   hour24: boolean | null
+  density: RowDensity
+  groupByDay: boolean
+  costBars: boolean
+  activityStrip: boolean
 }
 
 export const DEFAULT_SESSION_TABLE_VIEW: SessionTableView = {
   columns: { active: true, messages: true, tool_calls: false, tokens: true, cost: true, flags: true },
   hour24: null,
+  density: 'comfortable',
+  groupByDay: true,
+  costBars: true,
+  activityStrip: false,
 }
 
 export function parseSessionTableView(raw: string | null): SessionTableView {
   if (!raw) return DEFAULT_SESSION_TABLE_VIEW
   try {
-    const stored = JSON.parse(raw) as { columns?: Record<string, unknown>; hour24?: unknown } | null
+    const stored = JSON.parse(raw) as { columns?: Record<string, unknown> } & Record<string, unknown> | null
     const columns = { ...DEFAULT_SESSION_TABLE_VIEW.columns }
     for (const column of OPTIONAL_COLUMNS) {
       const shown = stored?.columns?.[column]
       if (typeof shown === 'boolean') columns[column] = shown
     }
-    return { columns, hour24: typeof stored?.hour24 === 'boolean' ? stored.hour24 : null }
+    return {
+      columns,
+      hour24: typeof stored?.hour24 === 'boolean' ? stored.hour24 : null,
+      density: stored?.density === 'compact' ? 'compact' : 'comfortable',
+      groupByDay: typeof stored?.groupByDay === 'boolean' ? stored.groupByDay : DEFAULT_SESSION_TABLE_VIEW.groupByDay,
+      costBars: typeof stored?.costBars === 'boolean' ? stored.costBars : DEFAULT_SESSION_TABLE_VIEW.costBars,
+      activityStrip: stored?.activityStrip === true,
+    }
   } catch {
     return DEFAULT_SESSION_TABLE_VIEW
   }

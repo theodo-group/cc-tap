@@ -3,20 +3,20 @@
 import { Fragment, useState, useMemo, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, ArrowUpDown, ListFilter, SlidersHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
 import { SESSION_FLAGS, SessionBadges, type SessionFlag } from './session-badges'
 import { CopyResume } from '@/components/tap/copy-resume'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatCost, formatDuration, formatSpend, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
+import { formatCost, formatDuration, formatSpend, formatSpendToCent, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
 import { findContinuations } from '@/lib/session-continuations'
 import { ACTIVE_GAP_LIMIT_MS } from '@/lib/active-time'
 import {
   OPTIONAL_COLUMNS, formatDayAndTime, formatTimeOfDay, localeUses24Hour, parseSessionTableView,
-  readSessionTableView, subscribeSessionTableView, writeSessionTableView, type OptionalColumn,
+  readSessionTableView, subscribeSessionTableView, writeSessionTableView, type OptionalColumn, type RowDensity,
 } from '@/lib/session-table-view'
 import { cn } from '@/lib/utils'
 import type { SessionMetrics, SessionWithFacet, SessionsWindowSummary } from '@/types/claude'
@@ -35,7 +35,9 @@ interface Props {
 interface DayTotal {
   sessions: number
   cost: number
+  tokens: number
   estimated: boolean
+  shares: Array<{ id: string; label: string; cost: number }>
 }
 
 interface RowMetrics {
@@ -53,7 +55,13 @@ function rowMetrics(s: SessionWithFacet): RowMetrics {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const dayHeading = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+function dayHeading(iso: string): string {
+  const day = new Date(iso)
+  const year = day.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+  const relative = relativeDay(iso)
+  if (relative) return `${relative}, ${day.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year })}`
+  return day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year })
+}
 function relativeDay(iso: string): 'Today' | 'Yesterday' | null {
   const day = new Date(iso).toDateString()
   const today = new Date()
@@ -70,7 +78,17 @@ const COLUMN_LABELS: Record<OptionalColumn, string> = {
   flags: 'Flags',
 }
 const FIXED_COLUMNS = 2
+const ACTIVITY_DAYS = 14
 const noStoredView = () => null
+const DENSITIES: Array<{ value: RowDensity; label: string }> = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'compact', label: 'Compact' },
+]
+const STICKY_HEAD = 'bg-secondary lg:sticky lg:top-16 lg:z-20 dark:bg-background'
+const CELL = 'px-3 py-2 align-top group-data-[density=compact]/body:py-1'
+const DAY_CELL = 'border-y border-border bg-muted px-3 py-2 lg:sticky lg:top-[calc(4rem+2.25rem)] lg:z-10'
+const LEADING_ACCENT = 'shadow-[inset_3px_0_0_0_var(--primary)]'
+const COLUMNS_BEFORE_COST: OptionalColumn[] = ['active', 'messages', 'tool_calls', 'tokens']
 const localDay = (iso: string) => new Date(iso).toDateString()
 
 type FilterFlag = Extract<SessionFlag, 'compacted' | 'agents' | 'mcp'>
@@ -87,9 +105,10 @@ const HAS_FLAG: Record<FilterFlag, (s: SessionWithFacet) => boolean | undefined>
 }
 
 function SortHeader({
-  label, k, sortKey, sortDir, onSort, align = 'right', className,
+  label, title, k, sortKey, sortDir, onSort, align = 'right', className,
 }: {
   label: string
+  title?: string
   k: SortKey
   sortKey: SortKey
   sortDir: SortDir
@@ -103,10 +122,12 @@ function SortHeader({
     <th
       scope="col"
       aria-sort={active ? (sortDir === 'desc' ? 'descending' : 'ascending') : 'none'}
-      className={cn('px-3 py-2', align === 'right' ? 'text-right' : 'text-left', className)}
+      className={cn('px-3 py-2', STICKY_HEAD, align === 'right' ? 'text-right' : 'text-left', className)}
     >
       <button
         type="button"
+        title={title}
+        aria-label={title}
         onClick={() => onSort(k)}
         className={cn(
           'group/sort inline-flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors hover:text-foreground',
@@ -129,6 +150,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
   const shows = view.columns
   const hour24 = view.hour24 ?? localeUses24Hour()
   const columnCount = FIXED_COLUMNS + OPTIONAL_COLUMNS.filter(c => shows[c]).length
+  const columnsBeforeCost = FIXED_COLUMNS + COLUMNS_BEFORE_COST.filter(c => shows[c]).length
   const timeOfDay = (iso: string) => formatTimeOfDay(iso, hour24)
   const dayAndTime = (iso: string) => formatDayAndTime(iso, hour24)
   const [sortKey, setSortKey] = useState<SortKey>('start_time')
@@ -137,6 +159,10 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
   const [filters, setFilters] = useState<Record<FilterFlag, boolean>>({ compacted: false, agents: false, mcp: false })
   const [search, setSearch] = useState('')
   const [focusedIdx, setFocusedIdx] = useState<number | null>(null)
+  const [collapsedDays, setCollapsedDays] = useState<ReadonlySet<string>>(new Set())
+  const [highlightedSession, setHighlightedSession] = useState<string | null>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
+  const dayToReveal = useRef<string | null>(null)
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
   const router = useRouter()
 
@@ -222,30 +248,77 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
     setFocusedIdx(null)
   }
 
-  const groupByDay = sortKey === 'start_time'
+  const groupByDay = view.groupByDay && sortKey === 'start_time'
+  const highestCost = Math.max(0, ...paginated.map(s => metrics.get(s.session_id)!.shown.estimated_cost))
+
+  function filterByProject(name: string) {
+    setSearch(name)
+    setPage(1)
+    setFocusedIdx(null)
+  }
+
+  function revealDay(day: string) {
+    tableRef.current?.querySelector(`[data-day="${day}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+
+  function jumpToDay(day: string) {
+    const index = sorted.findIndex(s => localDay(s.start_time) === day)
+    if (index === -1) return
+    const target = Math.floor(index / PAGE_SIZE) + 1
+    setCollapsedDays(prev => {
+      const next = new Set(prev)
+      next.delete(day)
+      return next
+    })
+    setFocusedIdx(null)
+    if (target === page) {
+      revealDay(day)
+      return
+    }
+    dayToReveal.current = day
+    setPage(target)
+  }
+
+  function toggleDay(day: string) {
+    setCollapsedDays(prev => {
+      const next = new Set(prev)
+      if (!next.delete(day)) next.add(day)
+      return next
+    })
+  }
 
   const dayTotals = useMemo(() => {
     const totals = new Map<string, DayTotal>()
     for (const s of sorted) {
       const m = metrics.get(s.session_id)!
       const day = localDay(s.start_time)
-      const t = totals.get(day) ?? { sessions: 0, cost: 0, estimated: false }
+      const t = totals.get(day) ?? { sessions: 0, cost: 0, tokens: 0, estimated: false, shares: [] }
       t.sessions += 1
       t.cost += m.shown.estimated_cost
+      t.tokens += metricTokens(m.shown)
+      t.shares.push({ id: s.session_id, label: projectDisplayName(s.project_path ?? ''), cost: m.shown.estimated_cost })
       t.estimated ||= m.estimated
       totals.set(day, t)
     }
     return totals
   }, [sorted, metrics])
   const filteredOut = filtered.length !== sessions.length
+  const highestDayCost = Math.max(0, ...paginated.map(s => dayTotals.get(localDay(s.start_time))?.cost ?? 0))
+
+  useEffect(() => {
+    if (!dayToReveal.current) return
+    tableRef.current?.querySelector(`[data-day="${dayToReveal.current}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    dayToReveal.current = null
+  }, [page])
 
   return (
     <div className="space-y-3">
       <TooltipProvider delayDuration={100}>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      {view.activityStrip && groupByDay && <ActivityStrip dayTotals={dayTotals} onJump={jumpToDay} />}
+      <div className="overflow-clip rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
           <div className="relative w-64 max-w-full">
-            <ListFilter className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               type="search"
               aria-label="Filter sessions by project or prompt"
@@ -257,7 +330,6 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
           </div>
           {timeWindowFilter}
           <div role="group" aria-label="Only sessions flagged" className="flex flex-wrap items-center gap-2">
-            <span aria-hidden className="mr-0.5 text-[12px] text-muted-foreground">Show only</span>
             {FILTERS.map(f => {
               const { icon: Icon, label, description, ink } = SESSION_FLAGS[f]
               return (
@@ -311,70 +383,113 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                 ))}
               </fieldset>
               <div className="my-1.5 border-t border-border" />
-              <label className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted">
-                <input
-                  type="checkbox"
-                  className="size-3.5 accent-primary"
-                  checked={hour24}
-                  onChange={e => writeSessionTableView({ ...view, hour24: e.target.checked })}
-                />
-                24-hour time
-              </label>
+              <fieldset className="flex flex-col">
+                <legend className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Rows</legend>
+                {DENSITIES.map(d => (
+                  <label key={d.value} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted">
+                    <input
+                      type="radio"
+                      name="session-row-density"
+                      className="size-3.5 accent-primary"
+                      checked={view.density === d.value}
+                      onChange={() => writeSessionTableView({ ...view, density: d.value })}
+                    />
+                    {d.label}
+                  </label>
+                ))}
+              </fieldset>
+              <div className="my-1.5 border-t border-border" />
+              {([
+                ['Group by day', view.groupByDay, (on: boolean) => ({ ...view, groupByDay: on })],
+                ['Cost bars', view.costBars, (on: boolean) => ({ ...view, costBars: on })],
+                ['Activity strip', view.activityStrip, (on: boolean) => ({ ...view, activityStrip: on })],
+                ['24-hour time', hour24, (on: boolean) => ({ ...view, hour24: on })],
+              ] as const).map(([label, checked, next]) => (
+                <label key={label} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted">
+                  <input
+                    type="checkbox"
+                    className="size-3.5 accent-primary"
+                    checked={checked}
+                    onChange={e => writeSessionTableView(next(e.target.checked))}
+                  />
+                  {label}
+                </label>
+              ))}
             </PopoverContent>
           </Popover>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
+        <div className="max-lg:overflow-x-auto">
+          <table ref={tableRef} className="w-full min-w-176 table-fixed text-[13px]">
             <thead>
-              <tr className="bg-foreground/[0.06] dark:bg-background">
-                <SortHeader label={groupByDay ? 'Time' : 'Started'} k="start_time" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="left" />
-                <th scope="col" className="w-full min-w-56 px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Session</th>
-                {shows.active && <SortHeader label="Active" k="active_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
-                {shows.messages && <SortHeader label="Messages" k="total_messages" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
-                {shows.tool_calls && <SortHeader label="Tool calls" k="tool_calls" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
-                {shows.tokens && <SortHeader label="Tokens" k="total_tokens" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
-                {shows.cost && <SortHeader label="Cost" k="estimated_cost" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />}
-                {shows.flags && <th scope="col" className="px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground">Flags</th>}
+              <tr>
+                <SortHeader label={groupByDay ? 'Time' : 'Started'} k="start_time" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} align="left" className={groupByDay ? (hour24 ? 'w-16' : 'w-22') : (hour24 ? 'w-28' : 'w-32')} />
+                <th scope="col" className={cn('px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground', STICKY_HEAD)}>Session</th>
+                {shows.active && <SortHeader label="Active" k="active_minutes" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="w-18" />}
+                {shows.messages && <SortHeader label="Msgs" title="Messages" k="total_messages" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="w-16" />}
+                {shows.tool_calls && <SortHeader label="Tool calls" k="tool_calls" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="w-24" />}
+                {shows.tokens && <SortHeader label="Tokens" k="total_tokens" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="w-19" />}
+                {shows.cost && <SortHeader label="Cost" k="estimated_cost" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="w-26" />}
+                {shows.flags && <th scope="col" className={cn('w-28 px-3 py-2 text-left text-[12px] font-semibold text-muted-foreground', STICKY_HEAD)}>Flags</th>}
               </tr>
             </thead>
-            <tbody>
+            <tbody className="group/body" data-density={view.density}>
               {paginated.map((s, i) => {
                 const m = metrics.get(s.session_id)!
                 const projectName = projectDisplayName(s.project_path ?? '')
                 const sessionTitle = s.ai_title || s.first_prompt
                 const newDay = groupByDay && (i === 0 || localDay(paginated[i - 1].start_time) !== localDay(s.start_time))
                 const earlier = continues.get(s.session_id)
-                const dayTotal = newDay ? dayTotals.get(localDay(s.start_time)) : undefined
+                const day = localDay(s.start_time)
+                const dayTotal = newDay ? dayTotals.get(day) : undefined
+                const collapsed = groupByDay && collapsedDays.has(day)
+                const costShare = highestCost > 0 ? m.shown.estimated_cost / highestCost : 0
 
                 return (
                   <Fragment key={s.session_id}>
                   {newDay && (
-                    <tr className="bg-foreground/[0.03] dark:bg-foreground/[0.06]">
-                      <th scope="colgroup" colSpan={columnCount} className="px-3 py-2 text-left text-[13px] font-semibold text-foreground">
-                        <div className="flex items-baseline justify-between gap-3">
-                          <span className="flex items-center gap-2">
-                            {relativeDay(s.start_time) && (
-                              <span
-                                className={cn(
-                                  'rounded-full px-1.5 py-px text-[11px] font-semibold',
-                                  relativeDay(s.start_time) === 'Today' ? 'bg-primary text-primary-foreground' : 'bg-foreground/10 text-foreground',
-                                )}
-                              >
-                                {relativeDay(s.start_time)}
-                              </span>
-                            )}
-                            {dayHeading(s.start_time)}
-                          </span>
-                          {dayTotal && (
-                            <span className="flex items-baseline gap-3 text-[12px] font-normal text-muted-foreground [font-variant-numeric:tabular-nums]">
-                              {dayTotal.sessions.toLocaleString()} {pluralize(dayTotal.sessions, 'session')}
-                              <span className="text-[13px] font-semibold text-foreground">{dayTotal.estimated ? '~' : ''}{formatSpend(dayTotal.cost)}</span>
+                    <tr data-day={day} className="scroll-mt-28">
+                      <th
+                        scope="colgroup"
+                        colSpan={shows.cost ? columnsBeforeCost : columnCount}
+                        className={cn(DAY_CELL, 'text-left font-normal', relativeDay(s.start_time) === 'Today' && LEADING_ACCENT)}
+                      >
+                        <div className="flex items-center gap-4">
+                          <button
+                            type="button"
+                            aria-expanded={!collapsed}
+                            onClick={() => toggleDay(day)}
+                            className="-mx-1 flex min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150', collapsed && '-rotate-90')} aria-hidden />
+                            <span className="min-w-0">
+                              <span className="block truncate text-[14px] leading-5 font-semibold text-foreground">{dayHeading(s.start_time)}</span>
+                              {dayTotal && (
+                                <span className="block text-[12px] leading-4 text-muted-foreground [font-variant-numeric:tabular-nums]">
+                                  {dayTotal.sessions.toLocaleString()} {pluralize(dayTotal.sessions, 'session')} · {formatTokens(dayTotal.tokens)} tokens
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                          {dayTotal && view.costBars && dayTotal.cost > 0 && (
+                            <span className="ml-auto">
+                              <DayCostShares
+                                shares={dayTotal.shares}
+                                share={highestDayCost > 0 ? dayTotal.cost / highestDayCost : 0}
+                                onHighlight={setHighlightedSession}
+                              />
                             </span>
                           )}
                         </div>
                       </th>
+                      {shows.cost && (
+                        <td className={cn(DAY_CELL, 'text-right align-middle font-semibold whitespace-nowrap text-foreground [font-variant-numeric:tabular-nums]')}>
+                          {dayTotal && <>{dayTotal.estimated ? '~' : ''}{formatSpendToCent(dayTotal.cost)}</>}
+                        </td>
+                      )}
+                      {shows.cost && shows.flags && <td className={DAY_CELL} />}
                     </tr>
                   )}
+                  {!collapsed && (
                   <tr
                     ref={el => { rowRefs.current[i] = el }}
                     data-focused={i === focusedIdx || undefined}
@@ -383,11 +498,12 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                       router.push(`/sessions/${s.session_id}`)
                     }}
                     className={cn(
-                      'group/row cursor-pointer hover:bg-muted transition-colors',
-                      i === focusedIdx && 'ring-2 ring-primary ring-inset bg-muted',
+                      'group/row cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-muted',
+                      i === focusedIdx && 'bg-primary/10 shadow-[inset_3px_0_0_0_var(--primary)] hover:bg-primary/10',
+                      s.session_id === highlightedSession && 'bg-primary/10',
                     )}
                   >
-                    <td className="px-3 py-2 align-top text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                    <td className={cn(CELL, 'text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap')}>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span>{groupByDay ? timeOfDay(s.start_time) : dayAndTime(s.start_time)}</span>
@@ -399,7 +515,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                       {s.slice?.partial && (
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <span className="ml-1.5 px-1 rounded-sm text-[10px] uppercase tracking-wider bg-muted text-muted-foreground cursor-help">partial</span>
+                            <span className="mt-0.5 block w-fit px-1 rounded-sm text-[10px] uppercase tracking-wider bg-muted text-muted-foreground cursor-help">partial</span>
                           </TooltipTrigger>
                           <TooltipContent side="right" className="text-xs">
                             Session extends outside the time window; metrics count only the turns inside it
@@ -407,23 +523,26 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                         </Tooltip>
                       )}
                     </td>
-                    <td className="relative px-3 py-2 align-top max-w-0">
+                    <td className={cn(CELL, 'relative')}>
                       <div className="flex items-start gap-2.5">
-                        <div className="min-w-0 flex-auto">
-                          <Link
-                            href={`/sessions/${s.session_id}`}
-                            className="text-foreground hover:text-primary transition-colors font-semibold truncate block"
-                            title={s.project_path ?? ''}
+                        <div className="min-w-0 flex-auto group-data-[density=compact]/body:flex group-data-[density=compact]/body:items-baseline group-data-[density=compact]/body:gap-2">
+                          <button
+                            type="button"
+                            onClick={() => filterByProject(projectName)}
+                            title={`Show only ${projectName} sessions (${s.project_path ?? ''})`}
+                            className="block max-w-full shrink-0 truncate text-left font-semibold text-foreground underline-offset-2 hover:underline"
                           >
                             {projectName}
+                          </button>
+                          <Link
+                            href={`/sessions/${s.session_id}`}
+                            className="block truncate text-[12px] text-muted-foreground/85 transition-colors hover:text-foreground"
+                            title={sessionTitle}
+                          >
+                            {sessionTitle || 'Untitled session'}
                           </Link>
-                          {sessionTitle && (
-                            <p className="text-muted-foreground/85 truncate text-[12px]" title={sessionTitle}>
-                              {sessionTitle}
-                            </p>
-                          )}
                           {earlier && (
-                            <p className="text-[12px] text-muted-foreground">
+                            <p className="text-[12px] text-muted-foreground group-data-[density=compact]/body:hidden">
                               Continues{' '}
                               <Link href={`/sessions/${earlier}`} className="underline underline-offset-2 hover:text-foreground">
                                 an earlier session
@@ -440,32 +559,37 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                       </div>
                     </td>
                     {shows.active && (
-                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                      <td className={cn(CELL, 'text-right text-muted-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap')}>
                         <ActiveCell metrics={m} />
                       </td>
                     )}
                     {shows.messages && (
-                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                      <td className={cn(CELL, 'text-right text-muted-foreground [font-variant-numeric:tabular-nums]')}>
                         <SlicedValue value={messages(m.shown).toLocaleString()} whole={m.whole && messages(m.whole).toLocaleString()} />
                       </td>
                     )}
                     {shows.tool_calls && (
-                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                      <td className={cn(CELL, 'text-right text-muted-foreground [font-variant-numeric:tabular-nums]')}>
                         <SlicedValue value={m.shown.orchestrator_tool_calls.toLocaleString()} whole={m.whole && m.whole.orchestrator_tool_calls.toLocaleString()} />
                       </td>
                     )}
                     {shows.tokens && (
-                      <td className="px-3 py-2 align-top text-right text-muted-foreground [font-variant-numeric:tabular-nums]">
+                      <td className={cn(CELL, 'text-right text-muted-foreground [font-variant-numeric:tabular-nums]')}>
                         <TokensCell metrics={m} />
                       </td>
                     )}
                     {shows.cost && (
-                      <td className="px-3 py-2 align-top text-right font-medium text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap">
+                      <td className={cn(CELL, 'text-right font-medium text-foreground [font-variant-numeric:tabular-nums] whitespace-nowrap')}>
                         <SessionCostCell metrics={m} />
+                        {view.costBars && (
+                          <span aria-hidden className="mt-1 block h-0.75 overflow-hidden rounded-full bg-foreground/8 group-data-[density=compact]/body:mt-0.5">
+                            <span className="block h-full rounded-full bg-primary/80" style={{ width: `${costShare * 100}%` }} />
+                          </span>
+                        )}
                       </td>
                     )}
                     {shows.flags && (
-                      <td className="px-3 py-2 align-top">
+                      <td className={CELL}>
                         <SessionBadges
                           compact
                           has_compaction={s.has_compaction}
@@ -479,6 +603,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                       </td>
                     )}
                   </tr>
+                  )}
                   </Fragment>
                 )
               })}
@@ -541,6 +666,62 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
   )
 }
 
+function DayCostShares({ shares, share, onHighlight }: { shares: DayTotal['shares']; share: number; onHighlight: (id: string | null) => void }) {
+  return (
+    <span
+      role="img"
+      aria-label="This day's cost against the most expensive day shown, split by session"
+      className="hidden w-48 justify-end lg:flex"
+      onMouseLeave={() => onHighlight(null)}
+    >
+      <span className="flex h-1.5 min-w-1 gap-px overflow-hidden rounded-full" style={{ width: `${share * 100}%` }}>
+        {shares.map(s => (
+          <span
+            key={s.id}
+            title={`${s.label} · ${formatSpendToCent(s.cost)}`}
+            onMouseEnter={() => onHighlight(s.id)}
+            className="min-w-px bg-primary/60 transition-colors hover:bg-primary"
+            style={{ flexGrow: s.cost, flexBasis: 0 }}
+          />
+        ))}
+      </span>
+    </span>
+  )
+}
+
+function ActivityStrip({ dayTotals, onJump }: { dayTotals: Map<string, DayTotal>; onJump: (day: string) => void }) {
+  const today = new Date()
+  const days = Array.from({ length: ACTIVITY_DAYS }, (_, i) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (ACTIVITY_DAYS - 1 - i))
+    return { date, key: date.toDateString(), total: dayTotals.get(date.toDateString()) }
+  })
+  const highest = Math.max(0, ...days.map(d => d.total?.cost ?? 0))
+  return (
+    <nav aria-label="Daily cost, last 14 days" className="flex items-stretch gap-1 rounded-xl border border-border bg-card p-2">
+      {days.map(({ date, key, total }) => (
+        <button
+          key={key}
+          type="button"
+          disabled={!total}
+          onClick={() => onJump(key)}
+          title={total ? `${total.sessions} ${pluralize(total.sessions, 'session')} · ${formatSpendToCent(total.cost)}. Jump to this day` : 'No sessions'}
+          className="group/day flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[11px] text-muted-foreground transition-colors enabled:hover:bg-muted disabled:opacity-50"
+        >
+          <span>{date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+          <span className="text-[13px] font-semibold text-foreground [font-variant-numeric:tabular-nums]">{date.getDate()}</span>
+          <span aria-hidden className="flex h-6 w-full items-end justify-center">
+            <span
+              className="block w-3 min-h-px rounded-xs bg-primary/60 transition-colors group-hover/day:bg-primary"
+              style={{ height: `${highest > 0 && total ? (total.cost / highest) * 100 : 0}%` }}
+            />
+          </span>
+          <span className="[font-variant-numeric:tabular-nums]">{total ? formatSpend(total.cost) : '—'}</span>
+        </button>
+      ))}
+    </nav>
+  )
+}
+
 const HINT = 'cursor-help underline decoration-dotted decoration-transparent underline-offset-2 group-hover/row:decoration-muted-foreground group-data-focused/row:decoration-muted-foreground'
 
 function SlicedValue({ value, whole }: { value: string; whole?: string }) {
@@ -582,7 +763,7 @@ function SessionCostCell({ metrics: m }: { metrics: RowMetrics }) {
   const agents = m.shown.agents_cost
   const agentCount = m.agentCount
   const wholeDiffers = m.whole !== undefined && m.whole.estimated_cost !== total
-  const shown = `${m.estimated ? '~' : ''}${formatSpend(total)}`
+  const shown = `${m.estimated ? '~' : ''}${formatSpendToCent(total)}`
   if (agentCount === 0 && !wholeDiffers && !m.estimated) return <>{shown}</>
   const orchestrator = Math.max(0, total - agents)
   return (

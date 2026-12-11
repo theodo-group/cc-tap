@@ -35,6 +35,10 @@ bright value. A darkened orange or yellow reads as brown, which is why there is 
 the status and series values have not been run through the contrast and colour-blindness
 checks below.
 
+What each colour is for on the Sessions page, and the rule to extend elsewhere: orange marks
+selection, the current day and cost; green is usage and healthy status; yellow is compaction;
+purple is agent activity; blue is MCP; grey carries structure, grouping and secondary surfaces.
+
 `lib/series-color.ts` cycles the six series. A category list longer than six repeats
 colours, and "others" slices are `--muted-foreground`.
 

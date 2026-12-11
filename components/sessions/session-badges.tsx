@@ -50,7 +50,7 @@ function FlagIcon({ flag }: { flag: SessionFlag }) {
         <span
           role="img"
           aria-label={label}
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-foreground/10"
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-foreground/10"
         >
           <Icon className={cn('size-3.5', ink)} aria-hidden />
         </span>
@@ -70,7 +70,7 @@ interface BadgeProps {
   uses_web_fetch?: boolean
   has_thinking?: boolean
   thinking?: 'when-used' | 'when-missing'
-  /** Icons on one line, each named by a tooltip; needs a TooltipProvider above it */
+  /** Icons on one line, each flag in its own fixed slot and named by a tooltip; needs a TooltipProvider above it */
   compact?: boolean
 }
 
@@ -93,9 +93,10 @@ export function SessionBadges({
   if (thinking === 'when-missing' && has_thinking === false) flags.push('no-thinking')
   if (flags.length === 0) return null
   if (compact) {
+    const slots: SessionFlag[] = ['compacted', 'agents', 'mcp', 'web', thinking === 'when-used' ? 'thinking' : 'no-thinking']
     return (
-      <div className="flex gap-1">
-        {flags.map(f => <FlagIcon key={f} flag={f} />)}
+      <div className="flex gap-0.5 pt-0.5">
+        {slots.map(f => (flags.includes(f) ? <FlagIcon key={f} flag={f} /> : <span key={f} aria-hidden className="size-4 shrink-0" />))}
       </div>
     )
   }
