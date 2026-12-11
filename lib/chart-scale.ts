@@ -24,7 +24,6 @@ export function niceScale(dataMax: number, targetTickCount = 5): AxisScale {
   return { ticks, max: ticks[ticks.length - 1], step }
 }
 
-/** A scale with exactly as many intervals as another axis, so both share its grid lines */
 export function scaleWithIntervals(dataMax: number, intervals: number, { wholeSteps = false }: { wholeSteps?: boolean } = {}): AxisScale {
   const count = Math.max(1, Math.round(intervals))
   const rough = dataMax > 0 && Number.isFinite(dataMax) ? dataMax / count : 1

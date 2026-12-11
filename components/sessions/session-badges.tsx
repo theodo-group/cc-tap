@@ -1,7 +1,7 @@
 'use client'
 
 import { Bot, Brain, Globe, Plug, Zap, type LucideIcon } from 'lucide-react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 export type SessionFlag = 'compacted' | 'agents' | 'mcp' | 'web' | 'thinking' | 'no-thinking'
@@ -62,7 +62,7 @@ function FlagIcon({ flag }: { flag: SessionFlag }) {
   )
 }
 
-interface BadgeProps {
+interface SessionFlagSource {
   has_compaction?: boolean
   uses_task_agent?: boolean
   uses_mcp?: boolean
@@ -70,20 +70,9 @@ interface BadgeProps {
   uses_web_fetch?: boolean
   has_thinking?: boolean
   thinking?: 'when-used' | 'when-missing'
-  /** Icons on one line, each flag in its own fixed slot and named by a tooltip; needs a TooltipProvider above it */
-  compact?: boolean
 }
 
-export function SessionBadges({
-  has_compaction,
-  uses_task_agent,
-  uses_mcp,
-  uses_web_search,
-  uses_web_fetch,
-  has_thinking,
-  thinking = 'when-used',
-  compact = false,
-}: BadgeProps) {
+function flagsOf({ has_compaction, uses_task_agent, uses_mcp, uses_web_search, uses_web_fetch, has_thinking, thinking = 'when-used' }: SessionFlagSource): SessionFlag[] {
   const flags: SessionFlag[] = []
   if (has_compaction) flags.push('compacted')
   if (uses_task_agent) flags.push('agents')
@@ -91,18 +80,28 @@ export function SessionBadges({
   if (uses_web_search || uses_web_fetch) flags.push('web')
   if (thinking === 'when-used' && has_thinking) flags.push('thinking')
   if (thinking === 'when-missing' && has_thinking === false) flags.push('no-thinking')
+  return flags
+}
+
+export function SessionBadges(source: SessionFlagSource) {
+  const flags = flagsOf(source)
   if (flags.length === 0) return null
-  if (compact) {
-    const slots: SessionFlag[] = ['compacted', 'agents', 'mcp', 'web', thinking === 'when-used' ? 'thinking' : 'no-thinking']
-    return (
-      <div className="flex gap-0.5 pt-0.5">
-        {slots.map(f => (flags.includes(f) ? <FlagIcon key={f} flag={f} /> : <span key={f} aria-hidden className="size-4 shrink-0" />))}
-      </div>
-    )
-  }
   return (
     <div className="flex flex-wrap gap-1">
       {flags.map(f => <FlagBadge key={f} flag={f} />)}
     </div>
+  )
+}
+
+export function SessionFlagIcons(source: SessionFlagSource) {
+  const flags = flagsOf(source)
+  if (flags.length === 0) return null
+  const slots: SessionFlag[] = ['compacted', 'agents', 'mcp', 'web', source.thinking === 'when-missing' ? 'no-thinking' : 'thinking']
+  return (
+    <TooltipProvider delayDuration={100}>
+      <div className="flex gap-0.5 pt-0.5">
+        {slots.map(f => (flags.includes(f) ? <FlagIcon key={f} flag={f} /> : <span key={f} aria-hidden className="size-4 shrink-0" />))}
+      </div>
+    </TooltipProvider>
   )
 }

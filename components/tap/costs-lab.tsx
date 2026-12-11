@@ -5,7 +5,7 @@ import type { CostAnalytics, ModelCostBreakdown, RateRow } from '@/types/claude'
 import type { InsightsResponse } from '@/app/api/insights/route'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatTokens, pathToSlug } from '@/lib/decode'
-import { accountForTotal, foldTail, groupScratchProjects } from '@/lib/fold-tail'
+import { foldTail, withUnlistedRemainder, groupScratchProjects } from '@/lib/fold-tail'
 import { fillDailyGaps } from '@/lib/daily-series'
 import { DailyBars } from './daily-bars'
 import { BarList, Hero, LoadError, Notice, Section, TapLink, TapPage } from './primitives'
@@ -53,12 +53,13 @@ export function CostsLab() {
   const view = useMemo(() => {
     if (!data) return null
     const models = foldTail(data.models.map(m => ({ key: m.model, label: modelName(m.model), value: m.estimated_cost })), MODEL_ROWS)
-    const projects = accountForTotal(
+    const projects = withUnlistedRemainder(
       foldTail(
         groupScratchProjects(data.by_project.map(p => ({ key: p.slug, label: p.display_name, value: p.estimated_cost }))),
         PROJECT_ROWS,
       ),
       data.total_cost,
+      'Projects beyond the 20 biggest',
     )
     const split = tokenCostSplit(data.models, data.rates)
     const splitTokens = split.reduce((s, r) => s + r.tokens, 0)

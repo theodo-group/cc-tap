@@ -19,7 +19,6 @@ interface Props {
   className?: string
 }
 
-/** The range calendar on its own: the first click starts a range, the second completes it and calls onChange */
 export function DateRangeCalendar({ value, onChange, maxDate }: Pick<Props, 'value' | 'onChange' | 'maxDate'>) {
   const [pendingStart, setPendingStart] = useState<Date | null>(null)
   return (

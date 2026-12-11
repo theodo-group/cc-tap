@@ -5,11 +5,11 @@ export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number]
 
 export type RowDensity = 'comfortable' | 'compact'
 export type SessionGrouping = 'day' | 'project' | 'none'
+export type ClockChoice = 'locale' | '12h' | '24h'
 
 export interface SessionTableView {
   columns: Record<OptionalColumn, boolean>
-  /** null follows the browser's locale */
-  hour24: boolean | null
+  clock: ClockChoice
   density: RowDensity
   groupBy: SessionGrouping
   costBars: boolean
@@ -18,7 +18,7 @@ export interface SessionTableView {
 
 export const DEFAULT_SESSION_TABLE_VIEW: SessionTableView = {
   columns: { active: true, messages: true, tool_calls: false, tokens: true, cost: true, flags: true },
-  hour24: null,
+  clock: 'locale',
   density: 'comfortable',
   groupBy: 'day',
   costBars: true,
@@ -36,7 +36,7 @@ export function parseSessionTableView(raw: string | null): SessionTableView {
     }
     return {
       columns,
-      hour24: typeof stored?.hour24 === 'boolean' ? stored.hour24 : null,
+      clock: stored?.clock === '12h' || stored?.clock === '24h' ? stored.clock : 'locale',
       density: stored?.density === 'compact' ? 'compact' : 'comfortable',
       groupBy: stored?.groupBy === 'project' || stored?.groupBy === 'none' ? stored.groupBy : DEFAULT_SESSION_TABLE_VIEW.groupBy,
       costBars: typeof stored?.costBars === 'boolean' ? stored.costBars : DEFAULT_SESSION_TABLE_VIEW.costBars,
@@ -47,7 +47,6 @@ export function parseSessionTableView(raw: string | null): SessionTableView {
   }
 }
 
-/** Items of one group brought together, groups in the order their first item appears, items in their given order */
 export function groupKeepingOrder<T>(items: T[], keyOf: (item: T) => string): T[] {
   const groups = new Map<string, T[]>()
   for (const item of items) {

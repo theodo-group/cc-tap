@@ -16,9 +16,9 @@ describe('parseSessionTableView', () => {
   })
 
   it('keeps stored choices and fills in columns the stored view does not know', () => {
-    const view = parseSessionTableView(JSON.stringify({ columns: { tokens: false, tool_calls: true }, hour24: true }))
+    const view = parseSessionTableView(JSON.stringify({ columns: { tokens: false, tool_calls: true }, clock: '24h' }))
     expect(view.columns).toEqual({ ...DEFAULT_SESSION_TABLE_VIEW.columns, tokens: false, tool_calls: true })
-    expect(view.hour24).toBe(true)
+    expect(view.clock).toBe('24h')
   })
 
   it('reads density, grouping and cost bars, and defaults each when missing or invalid', () => {
@@ -29,7 +29,7 @@ describe('parseSessionTableView', () => {
   })
 
   it('ignores values of the wrong type and unknown columns', () => {
-    const view = parseSessionTableView(JSON.stringify({ columns: { cost: 'no', gauge: true }, hour24: 'yes' }))
+    const view = parseSessionTableView(JSON.stringify({ columns: { cost: 'no', gauge: true }, clock: 'yes' }))
     expect(view).toEqual(DEFAULT_SESSION_TABLE_VIEW)
   })
 })

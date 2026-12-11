@@ -4,7 +4,7 @@ import { Fragment, useState, useMemo, useEffect, useRef, useSyncExternalStore, t
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
-import { SESSION_FLAGS, SessionBadges, type SessionFlag } from './session-badges'
+import { SESSION_FLAGS, SessionFlagIcons, type SessionFlag } from './session-badges'
 import { CopyResume } from '@/components/tap/copy-resume'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -160,7 +160,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
   const storedView = useSyncExternalStore(subscribeSessionTableView, readSessionTableView, noStoredView)
   const view = useMemo(() => parseSessionTableView(storedView), [storedView])
   const shows = view.columns
-  const hour24 = view.hour24 ?? localeUses24Hour()
+  const hour24 = view.clock === 'locale' ? localeUses24Hour() : view.clock === '24h'
   const columnCount = FIXED_COLUMNS + OPTIONAL_COLUMNS.filter(c => shows[c]).length
   const columnsBeforeCost = FIXED_COLUMNS + COLUMNS_BEFORE_COST.filter(c => shows[c]).length
   const timeOfDay = (iso: string) => formatTimeOfDay(iso, hour24)
@@ -469,7 +469,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                 {([
                   ['Cost visualization', showsCostBars, !shows.cost, (on: boolean) => ({ ...view, costBars: on })],
                   ['Activity navigator', view.activityStrip, false, (on: boolean) => ({ ...view, activityStrip: on })],
-                  ['24-hour time', hour24, false, (on: boolean) => ({ ...view, hour24: on })],
+                  ['24-hour time', hour24, false, (on: boolean) => ({ ...view, clock: on ? '24h' as const : '12h' as const })],
                 ] as const).map(([label, checked, disabled, next]) => (
                   <label key={label} className={MENU_CHECK}>
                     <input
@@ -658,8 +658,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                     )}
                     {shows.flags && (
                       <td className={CELL}>
-                        <SessionBadges
-                          compact
+                        <SessionFlagIcons
                           has_compaction={s.has_compaction}
                           uses_task_agent={s.uses_task_agent}
                           uses_mcp={s.uses_mcp}

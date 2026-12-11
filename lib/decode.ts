@@ -51,7 +51,6 @@ export function formatSpend(usd: number): string {
   return Math.abs(usd) >= WHOLE_DOLLARS_FROM ? wholeDollars.format(usd) : dollarsAndCents.format(usd)
 }
 
-/** A spend to the cent at every size, so a column of them lines up on the decimal point */
 export function formatSpendToCent(usd: number): string {
   if (usd > 0 && usd < 0.01) return '<$0.01'
   return dollarsAndCents.format(usd)

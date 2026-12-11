@@ -349,7 +349,6 @@ export function OverviewClient() {
     {header}
     <div className="t-stagger-group space-y-4 bg-background px-4 py-6 md:px-6">
 
-      <div className="flex items-center gap-2 md:hidden">{rangeControls}</div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

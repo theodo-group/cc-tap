@@ -19,7 +19,6 @@ interface Props {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-/** The day calendar with hour and minute selects, on its own */
 export function DateTimeFields({ value, onChange, minuteStep = 5 }: Pick<Props, 'value' | 'onChange' | 'minuteStep'>) {
   const d = value === null ? null : new Date(value)
   const hours = Array.from({ length: 24 }, (_, i) => i)

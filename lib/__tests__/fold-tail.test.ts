@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { foldTail, groupScratchProjects, isScratchProject, accountForTotal } from '@/lib/fold-tail'
+import { foldTail, groupScratchProjects, isScratchProject, withUnlistedRemainder } from '@/lib/fold-tail'
 
 const row = (key: string, value: number) => ({ key, label: key, value })
 
@@ -32,19 +32,15 @@ describe('scratch projects', () => {
   })
 })
 
-describe('accountForTotal', () => {
+describe('withUnlistedRemainder', () => {
   const rows = [{ key: 'a', label: 'A', value: 60 }, { key: '__other__', label: 'Everything else', value: 10, folded: 3 }]
 
-  it('adds what the rows leave out to the folded row', () => {
-    expect(accountForTotal(rows, 100)).toEqual([
-      { key: 'a', label: 'A', value: 60 },
-      { key: '__other__', label: 'Everything else', value: 40 },
-    ])
+  it('adds a row for what the rows leave out of the total and keeps the others as they are', () => {
+    expect(withUnlistedRemainder(rows, 100, 'Beyond')).toEqual([...rows, { key: '__unlisted__', label: 'Beyond', value: 30 }])
   })
 
-  it('creates the folded row when there is none, and leaves complete rows alone', () => {
-    expect(accountForTotal([rows[0]], 75).at(-1)).toEqual({ key: '__other__', label: 'Everything else', value: 15 })
-    expect(accountForTotal(rows, 70)).toBe(rows)
-    expect(accountForTotal(rows, 70.001)).toBe(rows)
+  it('leaves rows that already add up alone', () => {
+    expect(withUnlistedRemainder(rows, 70, 'Beyond')).toBe(rows)
+    expect(withUnlistedRemainder(rows, 70.001, 'Beyond')).toBe(rows)
   })
 })

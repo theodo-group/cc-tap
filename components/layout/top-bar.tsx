@@ -14,7 +14,6 @@ import { cn } from '@/lib/utils'
 interface TopBarProps {
   title: string
   subtitle?: string
-  /** Controls that belong to this page, shown before Refresh from the md breakpoint up */
   actions?: ReactNode
   className?: string
 }
@@ -95,6 +94,7 @@ export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
           <LiveCaptureButton />
         </div>
       </header>
+      {actions && <div className="flex items-center gap-2 px-4 pt-4 md:hidden">{actions}</div>}
     </>
   )
 }

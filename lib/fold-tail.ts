@@ -13,13 +13,10 @@ export function foldTail(rows: RankedRow[], keep: number, otherLabel = 'Everythi
   return [...head, { key: '__other__', label: otherLabel, value: tail.reduce((sum, r) => sum + r.value, 0), folded: tail.length }]
 }
 
-/** Rows that add up to `total`: what the rows leave out joins the folded row, which then no longer knows how many it holds */
-export function accountForTotal(rows: RankedRow[], total: number, otherLabel = 'Everything else'): RankedRow[] {
-  const missing = total - rows.reduce((sum, r) => sum + r.value, 0)
-  if (!(missing >= 0.005)) return rows
-  const other = rows.find(r => r.key === '__other__')
-  const kept = rows.filter(r => r.key !== '__other__')
-  return [...kept, { key: '__other__', label: otherLabel, value: (other?.value ?? 0) + missing }]
+export function withUnlistedRemainder(rows: RankedRow[], total: number, label: string): RankedRow[] {
+  const unlisted = total - rows.reduce((sum, r) => sum + r.value, 0)
+  if (!(unlisted >= 0.005)) return rows
+  return [...rows, { key: '__unlisted__', label, value: unlisted }]
 }
 
 const SCRATCH_PATH_PARTS = ['/private/tmp/', '/tmp/', '/Application Support/Claude/', '/scratch-']
