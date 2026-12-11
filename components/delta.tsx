@@ -43,12 +43,12 @@ function Delta({
 			{variant === "badge" ? (
 				<Badge
 					className={cn(
-						"gap-1 border-none tabular-nums [&_svg]:size-4 [&_svg]:shrink-0",
+						"gap-1 border-none font-medium tabular-nums [&_svg]:size-4 [&_svg]:shrink-0",
 						tone === "good"
-							? "bg-tap-good/10 text-tap-good"
+							? "bg-tap-good/15 text-tap-good"
 							: tone === "bad"
-								? "bg-tap-bad/10 text-tap-bad"
-								: "bg-muted text-muted-foreground",
+								? "bg-tap-bad/15 text-tap-bad"
+								: "bg-foreground/10 text-foreground",
 						className
 					)}
 					data-slot="delta"
