@@ -5,9 +5,10 @@ import type { AgentTimeline } from '@/types/claude'
 import { Button } from '@/components/ui/button'
 import { DateTimePicker } from '@/components/ui/date-time-picker'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { activityBlocks, normalizeWindow, type TimeWindow } from '@/lib/time-window'
+import { activityBlocks, normalizeWindow, snapToBoundInSameMinute, type TimeWindow } from '@/lib/time-window'
 import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { formatDuration } from '@/lib/decode'
+import { cn } from '@/lib/utils'
 import { Crop, X } from 'lucide-react'
 
 interface Props {
@@ -50,10 +51,13 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
     }
   }
 
-  const setEdge = (edge: 'from' | 'to', t: number) => {
+  const setEdge = (edge: 'from' | 'to', pickedMinute: number) => {
+    const t = snapToBoundInSameMinute(pickedMinute, edge === 'from' ? sessionStart : sessionEnd)
     const base = win ?? { from: sessionStart ?? t, to: sessionEnd ?? t }
     onChange(normalizeWindow(edge === 'from' ? t : base.from, edge === 'to' ? t : base.to))
   }
+
+  const triggerClass = cn('text-xs', !win && 'text-muted-foreground')
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -95,19 +99,19 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
       <DateTimePicker
         value={win?.from ?? sessionStart ?? null}
         onChange={t => setEdge('from', t)}
-        placeholder="Window start"
+        label="Window start"
         minuteStep={1}
         triggerVariant="outline"
-        className="text-xs"
+        className={triggerClass}
       />
       <span className="text-muted-foreground">→</span>
       <DateTimePicker
         value={win?.to ?? sessionEnd ?? null}
         onChange={t => setEdge('to', t)}
-        placeholder="Window end"
+        label="Window end"
         minuteStep={1}
         triggerVariant="outline"
-        className="text-xs"
+        className={triggerClass}
       />
 
       {win && (
