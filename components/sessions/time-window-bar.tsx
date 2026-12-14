@@ -3,9 +3,9 @@
 import { useMemo } from 'react'
 import type { AgentTimeline } from '@/types/claude'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateTimePicker } from '@/components/ui/date-time-picker'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { activityBlocks, normalizeWindow, toLocalInputValue, type TimeWindow } from '@/lib/time-window'
+import { activityBlocks, normalizeWindow, type TimeWindow } from '@/lib/time-window'
 import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { formatDuration } from '@/lib/decode'
 import { Crop, X } from 'lucide-react'
@@ -50,9 +50,7 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
     }
   }
 
-  const setEdge = (edge: 'from' | 'to', value: string) => {
-    const t = new Date(value).getTime()
-    if (Number.isNaN(t)) return
+  const setEdge = (edge: 'from' | 'to', t: number) => {
     const base = win ?? { from: sessionStart ?? t, to: sessionEnd ?? t }
     onChange(normalizeWindow(edge === 'from' ? t : base.from, edge === 'to' ? t : base.to))
   }
@@ -94,20 +92,22 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
         </SelectContent>
       </Select>
 
-      <Input
-        type="datetime-local"
-        aria-label="Window start"
-        className="h-8 w-auto text-xs"
-        value={win ? toLocalInputValue(win.from) : ''}
-        onChange={e => setEdge('from', e.target.value)}
+      <DateTimePicker
+        value={win?.from ?? sessionStart ?? null}
+        onChange={t => setEdge('from', t)}
+        placeholder="Window start"
+        minuteStep={1}
+        triggerVariant="outline"
+        className="text-xs"
       />
       <span className="text-muted-foreground">→</span>
-      <Input
-        type="datetime-local"
-        aria-label="Window end"
-        className="h-8 w-auto text-xs"
-        value={win ? toLocalInputValue(win.to) : ''}
-        onChange={e => setEdge('to', e.target.value)}
+      <DateTimePicker
+        value={win?.to ?? sessionEnd ?? null}
+        onChange={t => setEdge('to', t)}
+        placeholder="Window end"
+        minuteStep={1}
+        triggerVariant="outline"
+        className="text-xs"
       />
 
       {win && (

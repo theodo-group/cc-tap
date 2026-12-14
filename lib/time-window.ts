@@ -59,9 +59,3 @@ export function timelineIntervals(timeline: AgentTimeline): Interval[] {
 export function activityBlocks(timeline: AgentTimeline, gapThresholdMs: number): Interval[] {
   return buildCompressedScale(timelineIntervals(timeline), gapThresholdMs, 0).blocks.map(b => ({ start: b.start, end: b.end }))
 }
-
-export function toLocalInputValue(t: number): string {
-  const d = new Date(t)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-}

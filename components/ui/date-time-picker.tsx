@@ -14,6 +14,7 @@ interface Props {
   placeholder?: string
   minuteStep?: number
   align?: 'start' | 'end'
+  triggerVariant?: 'default' | 'outline'
   className?: string
 }
 
@@ -68,13 +69,13 @@ export function DateTimeFields({ value, onChange, minuteStep = 5 }: Pick<Props, 
   )
 }
 
-export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', minuteStep = 5, align = 'start', className }: Props) {
+export function DateTimePicker({ value, onChange, placeholder = 'Pick a time', minuteStep = 5, align = 'start', triggerVariant, className }: Props) {
   const [open, setOpen] = useState(false)
   const d = value === null ? null : new Date(value)
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant={d ? 'default' : 'outline'} size="sm" className={`gap-2 font-mono ${className ?? ''}`}>
+        <Button variant={triggerVariant ?? (d ? 'default' : 'outline')} size="sm" className={`gap-2 font-mono ${className ?? ''}`}>
           <Clock className="w-3.5 h-3.5" />
           {d ? format(d, 'MMM d, yyyy HH:mm') : placeholder}
         </Button>
