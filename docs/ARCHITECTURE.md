@@ -161,6 +161,9 @@ Serialized names outlive a build. Rename the TypeScript symbol, map at the bound
   cc-tap versions; the general `.cclens.json` export (`ExportPayload`), read back by import.
 - Files on disk: every file in the `~/.cc-lens` table above (`config.json` is `CcLensConfig`), including the
   `inspector.db` schema and the `payloads/` layout it points into; export names `.cclens.json`, `.cclens-team.json`.
+- Session bundles, read by other machines and other cc-tap versions: the `manifest.json` fields (`BundleManifest`),
+  the `session/` layout and its allowlist (`bin/bundle-paths.js`). A change older readers cannot take raises
+  `BUNDLE_VERSION`; version 1 (`.cctap`, one gzipped JSON file) stays readable.
 - API routes, query params and JSON fields read from outside our own pages: `bin/cli.js` calls `/api/export/team`
   and `/api/digest?days&scope`, other machines call a hub's `/api/team/push`. A route or field only our pages read
   can be renamed together with those pages in the same PR.

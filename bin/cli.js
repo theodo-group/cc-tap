@@ -11,7 +11,7 @@ const { resolveBindHost, LOOPBACK } = require('./bind-host')
 const { readBasePath } = require('./read-base-path')
 const { demoDirs } = require('./demo-dirs')
 const { resolvePathEnv } = require('./path-env')
-const { isBundleFile, readBundle, unpackBundle } = require('./session-bundle')
+const { isBundleOnDisk, readBundle, unpackBundle } = require('./session-bundle')
 
 const PKG_DIR    = path.join(__dirname, '..')
 const STANDALONE = path.join(PKG_DIR, '.next', 'standalone')
@@ -110,9 +110,10 @@ function printHelp() {
                     cc-tap before you have history, or for screenshots/demos.
     --open <path>   Open the browser on that app path instead of the overview,
                     e.g. ${O2}/sessions/<id>${R}.
-    --open <file>   Open a session bundle (${O2}.cctap${R}) a colleague exported with
-                    the Share button of a session page. Only the bundle is
-                    shown; your own ~/.claude/ is not read.
+    --open <bundle> Open a session bundle a colleague exported with the Share
+                    button of a session page: the ${O2}.zip${R}, the folder it unpacks
+                    to, or an older ${O2}.cctap${R} file. Only the bundle is shown;
+                    your own ~/.claude/ is not read.
     --host <host>   Address to bind (default ${O2}127.0.0.1${R}, loopback only).
                     Set ${O2}0.0.0.0${R} to expose on your LAN. Env: ${O2}CC_LENS_HOST${R}.
     --port <port>   Port to listen on (default ${O2}3000${R}; auto-increments if
@@ -146,16 +147,16 @@ function browserOpenerCommand(url) {
 
 /** Unpack a session bundle into a throwaway config dir, removed on exit.
  *  Returns the dir, the checked bundle and the page to land on. */
-function prepareBundle(file) {
+function prepareBundle(target) {
   let dir
   try {
-    const bundle = readBundle(file)
+    const bundle = readBundle(target)
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-tap-bundle-'))
     const landing = unpackBundle(bundle, path.join(dir, '.claude'))
     return { dir, landing, bundle }
   } catch (err) {
     if (dir) fs.rmSync(dir, { recursive: true, force: true })
-    console.error(`  ${O}✗${R}  Could not open ${file}: ${err?.message ?? err}`)
+    console.error(`  ${O}✗${R}  Could not open ${target}: ${err?.message ?? err}`)
     process.exit(1)
   }
 }
@@ -354,7 +355,7 @@ async function main() {
     return
   }
 
-  const shared = isBundleFile(args.open) ? prepareBundle(args.open) : null
+  const shared = isBundleOnDisk(args.open) ? prepareBundle(args.open) : null
   const serverEnv = shared ? sharedSessionEnv(shared.dir)
     : args.demo ? { ...process.env, ...prepareDemoData(), CC_LENS_DEMO: '1' }
     : process.env

@@ -3,7 +3,7 @@ import { buildSessionBundle, bundleFilename, encodeBundle } from '@/lib/session-
 
 export const dynamic = 'force-dynamic'
 
-/** The session as a redacted bundle file: see lib/session-bundle.ts */
+/** The session as a redacted bundle, a zip: see lib/session-bundle.ts */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -18,8 +18,7 @@ export async function GET(
   const body = encodeBundle(bundle)
   return new Response(body as unknown as BodyInit, {
     headers: {
-      // Not Content-Encoding: the gzip is the file itself, and must reach the disk as it is
-      'Content-Type': 'application/octet-stream',
+      'Content-Type': 'application/zip',
       'Content-Length': String(body.byteLength),
       'Content-Disposition': `attachment; filename="${bundleFilename(bundle)}"`,
       'Cache-Control': 'no-store',
