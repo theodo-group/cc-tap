@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { formatTokens, formatRelativeDate, projectDisplayName } from '@/lib/decode'
 import type { SessionWithFacet } from '@/types/claude'
 import {
@@ -29,6 +30,7 @@ function shortId(id: string): string {
 }
 
 export function OverviewConversationTable({ sessions }: Props) {
+  const router = useRouter()
   const [filter, setFilter] = useState<FilterType>('recent')
   const [now, setNow] = useState<number | null>(null)
 
@@ -96,23 +98,25 @@ export function OverviewConversationTable({ sessions }: Props) {
             const isActive = now !== null && now - new Date(lastActive).getTime() < ONE_DAY_MS
 
             return (
-              <TableRow key={s.session_id}>
+              <TableRow
+                key={s.session_id}
+                onClick={e => {
+                  if ((e.target as HTMLElement).closest('a, button')) return
+                  router.push(`/sessions/${s.session_id}`)
+                }}
+                className="cursor-pointer hover:bg-muted/50"
+              >
                 <TableCell className={s.ai_title ? 'max-w-[260px]' : 'font-mono text-muted-foreground'}>
                   <Link
                     href={`/sessions/${s.session_id}`}
-                    className="hover:text-primary transition-colors truncate block"
+                    className="truncate block"
                     title={s.ai_title ?? s.session_id}
                   >
                     {s.ai_title ?? shortId(s.session_id)}
                   </Link>
                 </TableCell>
                 <TableCell>
-                  <Link
-                    href={`/sessions/${s.session_id}`}
-                    className="font-medium hover:text-primary transition-colors"
-                  >
-                    {projectName}
-                  </Link>
+                  <span className="font-medium">{projectName}</span>
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {totalMsgs.toLocaleString()}

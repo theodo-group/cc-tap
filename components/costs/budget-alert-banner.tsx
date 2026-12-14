@@ -31,7 +31,7 @@ export function BudgetAlertBanner() {
           <AlertDescription className="text-xs">
             {formatCost(data.budget.month_to_date_cost)} spent of a {formatCost(data.budget.monthly_budget_usd)} monthly budget —
             projected {formatCost(data.budget.projected_month_cost)} by month end.{' '}
-            <Link href="/insights" className="underline underline-offset-2">See insights</Link>
+            <Link href="/insights" className="underline underline-offset-2 hover:no-underline">See insights</Link>
           </AlertDescription>
         </Alert>
       )}
@@ -45,7 +45,7 @@ export function BudgetAlertBanner() {
             The biggest jump: {formatDayLabel(worst.date)}, {formatCost(worst.cost)} against a {formatCost(worst.baseline)} median day
             ({(worst.cost / worst.baseline).toFixed(1)}×). A day counts when it costs over {ANOMALY_MEDIAN_MULTIPLE}× the median of
             the {ANOMALY_BASELINE_DAYS} days with spend before it; older days are not checked.{' '}
-            <Link href="/insights" className="underline underline-offset-2">See every day</Link>
+            <Link href="/insights" className="underline underline-offset-2 hover:no-underline">See every day</Link>
           </AlertDescription>
         </Alert>
       )}

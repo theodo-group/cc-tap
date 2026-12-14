@@ -565,7 +565,7 @@ export default function ExportPage() {
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 text-sm cursor-pointer max-w-2xl">
+            <label className="group flex items-start gap-2.5 text-sm cursor-pointer max-w-2xl">
               <input
                 type="checkbox"
                 className="mt-0.5 accent-primary"
@@ -573,7 +573,7 @@ export default function ExportPage() {
                 onChange={e => setTeamTitles(e.target.checked)}
               />
               <span>
-                <span className="font-medium">Include session titles</span>
+                <span className="font-medium transition-colors group-hover:text-primary">Include session titles</span>
                 <span className="block text-xs text-muted-foreground">
                   Keeps the first prompt of each session so teammates can tell sessions apart. Off = metrics only.
                 </span>

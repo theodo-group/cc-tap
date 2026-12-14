@@ -102,7 +102,7 @@ export default function HistoryPage() {
                   {pageEntries.map((entry, i) => (
                     <div
                       key={i}
-                      className="border border-border rounded-md bg-card px-4 py-3 hover:border-primary/30 transition-colors"
+                      className="border border-border rounded-md bg-card px-4 py-3"
                     >
                       <p className="text-sm font-mono text-foreground leading-relaxed break-words">
                         {entry.display || '—'}

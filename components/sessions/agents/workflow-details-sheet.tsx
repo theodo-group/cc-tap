@@ -40,7 +40,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Section({ title, children, defaultOpen = false }: { title: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean }) {
   return (
     <details className="px-4" open={defaultOpen}>
-      <summary className="cursor-pointer text-sm font-medium">{title}</summary>
+      <summary className="text-sm font-medium underline-offset-4 hover:underline">{title}</summary>
       <div className="mt-2">{children}</div>
     </details>
   )

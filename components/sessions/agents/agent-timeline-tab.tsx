@@ -221,7 +221,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, expanded: e
         <div className="rounded-xl border border-border bg-card px-4 py-3">
           <button
             type="button"
-            className="flex w-full items-center justify-between text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground"
+            className="flex w-full items-center justify-between text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
             onClick={() => setListOpen(o => !o)}
           >
             <span>Matches · {matchList.length}{win ? ' in the selected window' : ''}</span>

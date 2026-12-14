@@ -166,14 +166,14 @@ function PlanCard({ plan }: { plan: PlanFile }) {
     <div
       className={[
         'border rounded-xl transition-[border-color,box-shadow] duration-200 ease-out',
-        expanded ? 'border-primary/40 bg-card ring-1 ring-primary/10' : 'border-border bg-card hover:border-primary/25',
+        expanded ? 'border-primary/40 bg-card ring-1 ring-primary/10' : 'border-border bg-card',
       ].join(' ')}
     >
 
       <button
         type="button"
         aria-expanded={expanded}
-        className="flex w-full items-start justify-between gap-4 rounded-t-xl px-5 py-4 text-left md:px-6"
+        className="flex w-full items-start justify-between gap-4 rounded-t-xl px-5 py-4 text-left transition-colors hover:bg-muted/50 md:px-6"
         onClick={() => setExpanded(e => !e)}
       >
         <div className="min-w-0 flex-1">
@@ -207,7 +207,7 @@ function PlanCard({ plan }: { plan: PlanFile }) {
             <MarkdownContent content={previewContent} />
             {hasMore && (
               <p className="text-muted-foreground text-xs font-mono mt-3 pl-0.5">
-                — {plan.content.split('\n').length - 12} more lines, click to expand —
+                — {plan.content.split('\n').length - 12} more lines, expand to read —
               </p>
             )}
           </div>

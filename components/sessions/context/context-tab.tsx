@@ -195,10 +195,10 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
                 {agents.map(a => {
                   const on = active.includes(a.id)
                   return (
-                    <div key={a.id} className="flex items-center gap-1 rounded-sm hover:bg-muted">
+                    <div key={a.id} className="flex items-center gap-1">
                       <button
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm"
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted"
                         style={{ paddingLeft: 8 + a.depth * 12 }}
                         onClick={() => togglePick(a.id)}
                       >
@@ -208,7 +208,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
                       </button>
                       <button
                         type="button"
-                        className="mr-1 shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                        className="mr-1 shrink-0 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         title="Open the conversation at this agent"
                         aria-label={`Open the conversation at ${a.description}`}
                         onClick={() => {

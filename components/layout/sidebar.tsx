@@ -105,7 +105,7 @@ function PinButton({ label, pinned, onClick }: { label: string; pinned: boolean;
       title={action}
       className={cn(
         'absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm rail:hidden',
-        'text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-sidebar-foreground',
+        'text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-sidebar-border hover:text-sidebar-foreground',
         'focus-visible:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:opacity-60',
       )}
     >
@@ -130,7 +130,7 @@ function MoreToggle({
         aria-label={collapsed ? `More pages (${count})` : undefined}
         className={cn(
           'flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-1 text-[11px] font-medium uppercase tracking-wider',
-          'transition-colors hover:text-sidebar-foreground/80 rail:w-8 rail:justify-center rail:p-2',
+          'transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground rail:w-8 rail:justify-center rail:p-2',
           holdsCurrentPage && !open ? 'text-primary' : 'text-muted-foreground',
         )}
       >

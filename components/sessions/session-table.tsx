@@ -138,8 +138,8 @@ function SortHeader({
         aria-label={title}
         onClick={() => onSort(k)}
         className={cn(
-          'group/sort relative inline-flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors hover:text-foreground',
-          active ? 'text-foreground' : 'text-muted-foreground',
+          'group/sort relative inline-flex items-center gap-1 text-[12px] font-semibold whitespace-nowrap transition-colors',
+          active ? 'text-foreground hover:text-primary' : 'text-muted-foreground hover:text-foreground',
         )}
       >
         {label}
@@ -526,7 +526,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                             type="button"
                             aria-expanded={!collapsed}
                             onClick={() => toggleDay(day)}
-                            className="-mx-1 flex min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="-mx-1 flex min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150', collapsed && '-rotate-90')} aria-hidden />
                             <span className="min-w-0">
@@ -604,7 +604,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                           </button>
                           <Link
                             href={`/sessions/${s.session_id}`}
-                            className="block truncate text-[12px] text-muted-foreground/85 transition-colors hover:text-foreground dark:text-muted-foreground"
+                            className="block truncate text-[12px] text-muted-foreground/85 transition-colors group-hover/row:text-foreground dark:text-muted-foreground"
                             title={sessionTitle}
                           >
                             {sessionTitle || 'Untitled session'}
@@ -622,7 +622,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                         <CopyResume
                           sessionId={s.session_id}
                           title={sessionTitle || projectName}
-                          className="pointer-events-none absolute top-1 right-2 border border-border bg-card opacity-0 shadow-xs hover:bg-card focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-focused/row:pointer-events-auto group-data-focused/row:opacity-100"
+                          className="pointer-events-none absolute top-1 right-2 border border-border bg-card opacity-0 shadow-xs hover:bg-accent dark:hover:bg-muted focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-data-focused/row:pointer-events-auto group-data-focused/row:opacity-100"
                         />
                       </div>
                     </td>
@@ -700,7 +700,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
             <button
               onClick={() => { setPage(p => Math.max(1, p - 1)); setFocusedIdx(null) }}
               disabled={page === 1}
-              className="px-2 py-1 rounded-sm border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="px-2 py-1 rounded-sm border border-border text-muted-foreground enabled:hover:text-foreground enabled:hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               ←
             </button>
@@ -722,7 +722,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
             <button
               onClick={() => { setPage(p => Math.min(totalPages, p + 1)); setFocusedIdx(null) }}
               disabled={page === totalPages}
-              className="px-2 py-1 rounded-sm border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="px-2 py-1 rounded-sm border border-border text-muted-foreground enabled:hover:text-foreground enabled:hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               →
             </button>

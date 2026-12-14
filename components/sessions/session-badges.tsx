@@ -50,7 +50,7 @@ function FlagIcon({ flag }: { flag: SessionFlag }) {
         <span
           role="img"
           aria-label={label}
-          className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-foreground/10"
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-sm"
         >
           <Icon className={cn('size-3.5', ink)} aria-hidden />
         </span>

@@ -128,6 +128,7 @@
 @keyframes wr-rank-tick { from { transform: scale(.5); opacity: .8; } to { transform: scale(1.7); opacity: 0; } }
 .wr-rank-gate-glow { position: absolute; left: 50%; top: 50%; width: 110vmin; height: 110vmin; margin: -55vmin 0 0 -55vmin; border-radius: 9999px; pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--wr-fg) 40%, transparent) 0, transparent 60%); opacity: calc(.12 + var(--c, 0) * .75); transform: scale(calc(.45 + var(--c, 0) * .6)); }
 .wr-rank-hold { position: relative; flex: none; width: clamp(9rem, 30vmin, 17rem); aspect-ratio: 1; border: 0; border-radius: 9999px; display: grid; place-items: center; cursor: pointer; color: var(--wr-fg); background: color-mix(in srgb, var(--wr-fg) calc(8% + var(--c, 0) * 16%), transparent); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+.wr-rank-hold:not(.wr-rank-holding):hover { background: color-mix(in srgb, var(--wr-fg) calc(16% + var(--c, 0) * 16%), transparent); }
 .wr-rank-hold::before { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--wr-fg); animation: wr-rank-invite 1.8s ease-out infinite; }
 .wr-rank-holding::before { animation: none; opacity: 0; }
 @keyframes wr-rank-invite { from { transform: scale(1); opacity: .6; } to { transform: scale(1.45); opacity: 0; } }
@@ -176,15 +177,15 @@
 .wr-art-wide > svg { filter: none; }
 
 .wr-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5em; padding: .7em 1.1em; border-radius: 14px; font-weight: 700; font-size: .9rem; background: var(--wrapped-cream); color: var(--wrapped-coal); border: 2px solid var(--wrapped-coal); box-shadow: 4px 4px 0 var(--wr-btn-shadow, var(--wrapped-orange)); transition: transform .12s ease, box-shadow .12s ease; cursor: pointer; }
-.wr-btn:hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--wr-btn-shadow, var(--wrapped-orange)); }
-.wr-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--wr-btn-shadow, var(--wrapped-orange)); }
+.wr-btn:not(:disabled):hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 var(--wr-btn-shadow, var(--wrapped-orange)); }
+.wr-btn:not(:disabled):active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--wr-btn-shadow, var(--wrapped-orange)); }
 .wr-btn:disabled { opacity: .5; cursor: default; }
 .wr-btn-primary { background: var(--wr-btn-primary, var(--wrapped-amber)); }
 .wr-btn-ghost { background: transparent; color: var(--wrapped-cream); border-color: color-mix(in srgb, var(--wrapped-cream) 35%, transparent); box-shadow: none; }
-.wr-btn-ghost:hover { box-shadow: none; background: color-mix(in srgb, var(--wrapped-cream) 8%, transparent); }
-.wr-btn-ghost:active { box-shadow: none; }
+.wr-btn-ghost:not(:disabled):hover { box-shadow: none; background: color-mix(in srgb, var(--wrapped-cream) 8%, transparent); }
+.wr-btn-ghost:not(:disabled):active { box-shadow: none; }
 .wr-ctl { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 9999px; background: color-mix(in srgb, var(--wrapped-cream) 10%, transparent); color: var(--wrapped-cream); transition: background-color .15s ease; }
-.wr-ctl:hover { background: color-mix(in srgb, var(--wrapped-cream) 22%, transparent); }
+.wr-ctl:not(:disabled):hover { background: color-mix(in srgb, var(--wrapped-cream) 22%, transparent); }
 .wr-ctl:disabled { opacity: .3; }
 
 .wr-paused .wr-stage *, .wr-paused .wr-stage { animation-play-state: paused !important; }

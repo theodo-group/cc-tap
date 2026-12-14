@@ -62,12 +62,14 @@ export function DailyBars({ days, marks, format, caption, hrefFor, unitPrefix = 
                 const mark = marks?.get(d.date)
                 const pct = max > 0 ? (d.value / max) * 100 : 0
                 const title = `${shortDate(d.date)}: ${format(d.value)}${mark ? ` (${mark})` : ''}`
+                const href = hrefFor?.(d.date)
                 return (
-                  <BarColumn key={d.date} href={hrefFor?.(d.date)} title={title}>
+                  <BarColumn key={d.date} href={href} title={title}>
                     <div
                       className={cn(
                         'w-full rounded-t-xs transition-colors',
-                        mark ? 'bg-tap-series-1' : 'bg-tap-ink-3 group-hover:bg-tap-ink-2',
+                        mark ? 'bg-tap-series-1' : 'bg-tap-ink-3',
+                        href && (mark ? 'group-hover:bg-tap-series-1/70' : 'group-hover:bg-tap-ink-2'),
                       )}
                       style={{ height: `${Math.max(pct, d.value > 0 ? 1 : 0)}%` }}
                     />

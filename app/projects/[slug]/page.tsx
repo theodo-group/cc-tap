@@ -1,6 +1,6 @@
 'use client'
 
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
@@ -40,6 +40,7 @@ interface ProjectDetail {
 
 export default function ProjectDetailPage() {
   const params = useParams()
+  const router = useRouter()
   const slug = params?.slug as string
 
   const { data, error, isLoading } = useSWR<ProjectDetail>(
@@ -194,14 +195,21 @@ export default function ProjectDetailPage() {
                   {sessions.map(s => {
                     const msgs = (s.user_message_count ?? 0) + (s.assistant_message_count ?? 0)
                     return (
-                      <TableRow key={s.session_id}>
+                      <TableRow
+                        key={s.session_id}
+                        onClick={e => {
+                          if ((e.target as HTMLElement).closest('a, button')) return
+                          router.push(`/sessions/${s.session_id}`)
+                        }}
+                        className="cursor-pointer hover:bg-muted/50"
+                      >
                         <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
                           {formatDate(s.start_time)}
                         </TableCell>
                         <TableCell>
                           <Link
                             href={`/sessions/${s.session_id}`}
-                            className="text-foreground hover:text-primary transition-colors font-medium text-sm"
+                            className="text-foreground font-medium text-sm"
                           >
                             {s.slug ?? s.session_id.slice(0, 8) + '…'}
                           </Link>
