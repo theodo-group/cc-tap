@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { formatTokens, formatRelativeDate, projectDisplayName } from '@/lib/decode'
+import { opensRow } from '@/lib/row-click'
 import type { SessionWithFacet } from '@/types/claude'
 import {
   Table,
@@ -101,10 +102,9 @@ export function OverviewConversationTable({ sessions }: Props) {
               <TableRow
                 key={s.session_id}
                 onClick={e => {
-                  if ((e.target as HTMLElement).closest('a, button')) return
-                  router.push(`/sessions/${s.session_id}`)
+                  if (opensRow(e)) router.push(`/sessions/${s.session_id}`)
                 }}
-                className="cursor-pointer hover:bg-muted/50"
+                className="cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
               >
                 <TableCell className={s.ai_title ? 'max-w-[260px]' : 'font-mono text-muted-foreground'}>
                   <Link
@@ -116,7 +116,9 @@ export function OverviewConversationTable({ sessions }: Props) {
                   </Link>
                 </TableCell>
                 <TableCell>
-                  <span className="font-medium">{projectName}</span>
+                  <Link href={`/sessions/${s.session_id}`} tabIndex={-1} className="font-medium">
+                    {projectName}
+                  </Link>
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {totalMsgs.toLocaleString()}

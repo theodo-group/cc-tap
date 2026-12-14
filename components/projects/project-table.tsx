@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowDown } from 'lucide-react'
 import { formatDuration, formatRelativeDate, formatSpend } from '@/lib/decode'
+import { opensRow } from '@/lib/row-click'
 import { cn } from '@/lib/utils'
 import type { ProjectSummary } from '@/types/claude'
 import { ProjectPath } from './project-path'
@@ -51,10 +52,9 @@ export function ProjectTable({ projects, sort, onSort }: {
             <tr
               key={p.slug}
               onClick={e => {
-                if ((e.target as HTMLElement).closest('a, button')) return
-                router.push(`/projects/${p.slug}`)
+                if (opensRow(e)) router.push(`/projects/${p.slug}`)
               }}
-              className="cursor-pointer border-b border-border/50 transition-colors last:border-0 hover:bg-muted/50"
+              className="cursor-pointer border-b border-border/50 transition-colors last:border-0 hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
             >
               <td className="max-w-0 px-3 py-2">
                 <Link href={`/projects/${p.slug}`} className="block truncate font-medium text-foreground">

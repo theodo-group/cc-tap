@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
+import { opensRow } from '@/lib/row-click'
 import { seriesColor } from '@/lib/series-color'
 import { TopBar } from '@/components/layout/top-bar'
 import { formatCost, formatDuration, formatDate, formatTokens, pluralize } from '@/lib/decode'
@@ -198,10 +199,9 @@ export default function ProjectDetailPage() {
                       <TableRow
                         key={s.session_id}
                         onClick={e => {
-                          if ((e.target as HTMLElement).closest('a, button')) return
-                          router.push(`/sessions/${s.session_id}`)
+                          if (opensRow(e)) router.push(`/sessions/${s.session_id}`)
                         }}
-                        className="cursor-pointer hover:bg-muted/50"
+                        className="cursor-pointer hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
                       >
                         <TableCell className="text-muted-foreground whitespace-nowrap text-sm">
                           {formatDate(s.start_time)}

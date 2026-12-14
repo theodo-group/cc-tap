@@ -14,6 +14,7 @@ import { formatCost, formatDuration, formatSpend, formatSpendToCent, formatToken
 import { metricTokens, sessionMetrics } from '@/lib/session-ledger'
 import { findContinuations } from '@/lib/session-continuations'
 import { ACTIVE_GAP_LIMIT_MS } from '@/lib/active-time'
+import { opensRow } from '@/lib/row-click'
 import {
   DEFAULT_SESSION_TABLE_VIEW, OPTIONAL_COLUMNS, formatDayAndTime, formatTimeOfDay, groupKeepingOrder, localeUses24Hour,
   parseSessionTableView, readSessionTableView, subscribeSessionTableView, writeSessionTableView,
@@ -562,8 +563,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                     ref={el => { rowRefs.current[i] = el }}
                     data-focused={i === focusedIdx || undefined}
                     onClick={e => {
-                      if ((e.target as HTMLElement).closest('a, button')) return
-                      router.push(`/sessions/${s.session_id}`)
+                      if (opensRow(e)) router.push(`/sessions/${s.session_id}`)
                     }}
                     className={cn(
                       'group/row cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-muted dark:hover:bg-accent',

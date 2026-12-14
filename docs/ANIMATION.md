@@ -44,7 +44,7 @@ When a row, card or list item is clickable and also contains controls, each poin
 
 - The inner control stops propagation, or sits outside the element that owns the row action, so its click never runs both.
 - While the pointer is on the inner control the row keeps its hover: the control's effect is read on top of it, which is why it cannot be the same background.
-- The row action is reachable from the keyboard: the row holds a real `Link` or `button` for it, not only an `onClick`. A `tr` keeps the `Link` in its main cell and adds an `onClick` that navigates unless the click landed on `a, button`, as in `components/sessions/session-table.tsx`; a cell or list item can stretch its `Link` over itself with `after:absolute after:inset-0`, as `StatStrip` in `components/tap/primitives.tsx` does.
+- The row action is reachable from the keyboard: the row holds a real `Link` or `button` for it, not only an `onClick`. A `tr` keeps the `Link` in its main cell and adds an `onClick` that navigates when `opensRow` in `lib/row-click.ts` says so (not on an inner control, with a modifier key, or at the end of a text selection), as in `components/sessions/session-table.tsx`; the row shows the hover background while that `Link` has keyboard focus (`has-[a:focus-visible]:`); a cell or list item can stretch its `Link` over itself with `after:absolute after:inset-0`, as `StatStrip` in `components/tap/primitives.tsx` does.
 - If only one cell is clickable, only that cell has the hover and the pointer, not the row.
 
 ## Easing
