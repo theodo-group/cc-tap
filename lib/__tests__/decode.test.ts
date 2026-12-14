@@ -6,6 +6,8 @@ import {
   projectShortPath,
   formatTokens,
   formatCost,
+  formatSpend,
+  formatSpendToCent,
   formatBytes,
   formatDuration,
   formatPct,
@@ -100,5 +102,32 @@ describe('pluralize', () => {
   it('takes an irregular plural', () => {
     expect(pluralize(1, 'entry', 'entries')).toBe('entry')
     expect(pluralize(3, 'entry', 'entries')).toBe('entries')
+  })
+})
+
+describe('formatSpendToCent', () => {
+  it('keeps two decimals at every size', () => {
+    expect(formatSpendToCent(105)).toBe('$105.00')
+    expect(formatSpendToCent(7650.87)).toBe('$7,650.87')
+    expect(formatSpendToCent(0.3)).toBe('$0.30')
+    expect(formatSpendToCent(0.004)).toBe('<$0.01')
+    expect(formatSpendToCent(0)).toBe('$0.00')
+  })
+})
+
+describe('formatSpend', () => {
+  it('rounds headline amounts to whole dollars with thousands separators', () => {
+    expect(formatSpend(7650.87)).toBe('$7,651')
+    expect(formatSpend(52_328.84)).toBe('$52,329')
+  })
+
+  it('keeps cents below a hundred dollars', () => {
+    expect(formatSpend(40.15)).toBe('$40.15')
+    expect(formatSpend(0)).toBe('$0.00')
+    expect(formatSpend(0.288)).toBe('$0.29')
+  })
+
+  it('says less than a cent instead of rounding a real cost to zero', () => {
+    expect(formatSpend(0.004)).toBe('<$0.01')
   })
 })

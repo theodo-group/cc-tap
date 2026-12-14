@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { apiFetch } from '@/lib/base-path'
+import { seriesColor } from '@/lib/series-color'
 import { TopBar } from '@/components/layout/top-bar'
 import { formatCost, formatDuration, formatDate, formatTokens, pluralize } from '@/lib/decode'
 import { AnimatedNumber } from '@/components/ui/animated-number'
@@ -36,7 +37,6 @@ interface ProjectDetail {
   branches: Array<{ branch: string; turns: number }>
 }
 
-const LANG_CHART_COLORS = ['#d97706', 'var(--viz-sky)', '#34d399', '#a78bfa', '#fbbf24', '#f87171']
 
 export default function ProjectDetailPage() {
   const params = useParams()
@@ -150,7 +150,7 @@ export default function ProjectDetailPage() {
               <CardDescription className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" /> Tokens
               </CardDescription>
-              <CardTitle className="text-3xl font-bold tabular-nums text-blue-700 dark:text-[#60a5fa]">
+              <CardTitle className="text-3xl font-bold tabular-nums text-tap-series-2">
                 <AnimatedNumber value={totalTokens} format={n => formatTokens(Math.round(n))} />
               </CardTitle>
             </CardHeader>
@@ -164,7 +164,7 @@ export default function ProjectDetailPage() {
               <CardDescription className="flex items-center gap-2">
                 <DollarSign className="w-4 h-4" /> Est. Cost
               </CardDescription>
-              <CardTitle className="text-3xl font-bold tabular-nums text-[#d97706]">
+              <CardTitle className="text-3xl font-bold tabular-nums text-primary">
                 <AnimatedNumber value={totalCost} format={formatCost} />
               </CardTitle>
             </CardHeader>
@@ -207,7 +207,7 @@ export default function ProjectDetailPage() {
                           </Link>
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">{msgs}</TableCell>
-                        <TableCell className="text-right tabular-nums text-[#d97706] font-mono font-medium">
+                        <TableCell className="text-right tabular-nums text-primary font-mono font-medium">
                           {formatCost(s.estimated_cost)}
                         </TableCell>
                       </TableRow>
@@ -293,10 +293,10 @@ export default function ProjectDetailPage() {
                     width={52}
                   />
                   <Tooltip
-                    contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
+                    contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
                     formatter={(v: unknown) => [formatCost(v as number), 'Cost']}
                   />
-                  <Line type="monotone" dataKey="cost" stroke="#d97706" strokeWidth={2} dot={{ r: 3, fill: '#d97706' }} activeDot={{ r: 5 }} />
+                  <Line type="monotone" dataKey="cost" stroke="var(--primary)" strokeWidth={2} dot={{ r: 3, fill: 'var(--primary)' }} activeDot={{ r: 5 }} />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
@@ -332,7 +332,7 @@ export default function ProjectDetailPage() {
                         dataKey="value" strokeWidth={0}
                       >
                         {topLangs.map((_, i) => (
-                          <Cell key={i} fill={LANG_CHART_COLORS[i % LANG_CHART_COLORS.length]} />
+                          <Cell key={i} fill={seriesColor(i)} />
                         ))}
                       </Pie>
                     </PieChart>
@@ -340,7 +340,7 @@ export default function ProjectDetailPage() {
                   <div className="space-y-1.5">
                     {topLangs.map(([lang], i) => (
                       <div key={lang} className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: LANG_CHART_COLORS[i % LANG_CHART_COLORS.length] }} />
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: seriesColor(i) }} />
                         <Badge variant="outline" className="text-xs py-0">{lang}</Badge>
                       </div>
                     ))}
@@ -369,7 +369,7 @@ export default function ProjectDetailPage() {
                       <div key={branch} className="flex items-center gap-2">
                         <span className="text-xs text-muted-foreground/70 w-24 truncate font-mono">{branch}</span>
                         <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full rounded-full bg-emerald-500/60" style={{ width: `${width}%` }} />
+                          <div className="h-full rounded-full bg-tap-good/60" style={{ width: `${width}%` }} />
                         </div>
                         <span className="text-xs text-muted-foreground/50 w-16 text-right tabular-nums">{turns} {pluralize(turns, 'turn')}</span>
                       </div>

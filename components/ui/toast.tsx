@@ -46,8 +46,8 @@ const ICONS: Record<ToastVariant, typeof CheckCircle2> = {
 }
 
 const ICON_COLOR: Record<ToastVariant, string> = {
-  success: 'text-emerald-600 dark:text-emerald-400',
-  error: 'text-red-500',
+  success: 'text-tap-good',
+  error: 'text-tap-bad',
   info: 'text-primary',
 }
 
@@ -126,7 +126,7 @@ function Toast({
           onBlur={e => {
             if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false)
           }}
-          className="pointer-events-auto flex items-start gap-3 rounded-lg border border-border bg-popover/95 px-4 py-3 shadow-lg backdrop-blur"
+          className="pointer-events-auto flex items-start gap-3 rounded-md border border-border bg-popover/95 px-4 py-3 shadow-lg backdrop-blur"
         >
           <Icon className={cn('mt-0.5 size-4 shrink-0', ICON_COLOR[item.variant])} />
           <div className="min-w-0 flex-1">
@@ -139,7 +139,7 @@ function Toast({
             type="button"
             onClick={() => setLeaving(true)}
             aria-label="Dismiss notification"
-            className="-mr-1 -mt-0.5 rounded p-0.5 text-muted-foreground/60 transition-colors hover:text-foreground"
+            className="-mr-1 -mt-0.5 rounded-sm p-0.5 text-muted-foreground/60 transition-colors hover:text-foreground"
           >
             <X className="size-3.5" />
           </button>

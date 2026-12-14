@@ -69,7 +69,7 @@ export default function HistoryPage() {
 
         {isLoading && (
           <div className="space-y-2">
-            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
+            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-14 rounded-md" />)}
           </div>
         )}
 
@@ -102,7 +102,7 @@ export default function HistoryPage() {
                   {pageEntries.map((entry, i) => (
                     <div
                       key={i}
-                      className="border border-border rounded-lg bg-card px-4 py-3 hover:border-primary/30 transition-colors"
+                      className="border border-border rounded-md bg-card px-4 py-3 hover:border-primary/30 transition-colors"
                     >
                       <p className="text-sm font-mono text-foreground leading-relaxed break-words">
                         {entry.display || '—'}

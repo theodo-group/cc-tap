@@ -255,7 +255,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
               <CardDescription className="flex items-center gap-2">
                 <Coins className="h-4 w-4" /> Tokens
               </CardDescription>
-              <CardTitle className="text-3xl font-bold tabular-nums text-blue-700 dark:text-[#60a5fa]">{formatTokens(shownTokens)}</CardTitle>
+              <CardTitle className="text-3xl font-bold tabular-nums text-tap-series-2">{formatTokens(shownTokens)}</CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xs text-muted-foreground">
@@ -269,7 +269,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
               <CardDescription className="flex items-center gap-2">
                 <DollarSign className="h-4 w-4" /> Cost
               </CardDescription>
-              <CardTitle className="text-3xl font-bold tabular-nums text-[#d97706]">
+              <CardTitle className="text-3xl font-bold tabular-nums text-primary">
                 {formatCost(shownCost)}
               </CardTitle>
             </CardHeader>
@@ -284,7 +284,7 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
               {!win && sessionAgentCount > 0 && <p className="mt-0.5 text-xs text-muted-foreground">{costSource}</p>}
               {fallbackPriced.length > 0 && (
                 <p
-                  className="mt-1.5 flex items-start gap-1 text-xs text-amber-600 dark:text-amber-400"
+                  className="mt-1.5 flex items-start gap-1 text-xs text-tap-warn"
                   title={`${fallbackPriced.map(u => `${u.model} is charged at ${u.priced_as} rates`).join('\n')}\nAdd an entry keyed on the model id to ~/.cc-lens/pricing.json to price it exactly.`}
                 >
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-px" />
@@ -314,12 +314,12 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
           )}
 
           {windowedReplay.compactions.length > 0 && (
-            <Card className="gap-0 border-amber-500/25">
+            <Card className="gap-0 border-tap-warn/25">
               <CardHeader className="pb-2">
                 <CardDescription className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-amber-500" /> Compactions
+                  <Zap className="h-4 w-4 text-tap-warn" /> Compactions
                 </CardDescription>
-                <CardTitle className="text-3xl font-bold tabular-nums text-amber-500">
+                <CardTitle className="text-3xl font-bold tabular-nums text-tap-warn">
                   {windowedReplay.compactions.length}
                 </CardTitle>
               </CardHeader>
@@ -418,8 +418,8 @@ function SessionDetailPageInner({ params }: { params: Promise<{ id: string }> })
         <TabsContent value="agents" className="flex-1 overflow-y-auto data-[state=inactive]:hidden">
           {tab === 'agents' && !timeline && (
             <div className="space-y-4 px-4 py-5 md:px-6">
-              <Skeleton className="h-5 w-72 rounded" />
-              <Skeleton className="h-4 w-full max-w-3xl rounded" />
+              <Skeleton className="h-5 w-72 rounded-sm" />
+              <Skeleton className="h-4 w-full max-w-3xl rounded-sm" />
               <Skeleton className="h-64 rounded-xl" />
             </div>
           )}

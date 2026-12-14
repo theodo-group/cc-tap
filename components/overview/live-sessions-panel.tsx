@@ -15,15 +15,15 @@ const fetcher = (url: string) =>
 function StatusBadge({ status }: { status?: string }) {
   if (status === 'running') {
     return (
-      <Badge variant="outline" className="text-[#34d399] border-[#34d399]/30 bg-[#34d399]/10 gap-1.5">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#34d399] inline-block animate-pulse" />
+      <Badge variant="outline" className="text-tap-good border-tap-good/30 bg-tap-good/10 gap-1.5">
+        <span className="w-1.5 h-1.5 rounded-full bg-tap-good inline-block animate-pulse" />
         Running
       </Badge>
     )
   }
   return (
-    <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1.5">
-      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+    <Badge variant="outline" className="text-muted-foreground border-border bg-muted gap-1.5">
+      <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 inline-block" />
       Idle
     </Badge>
   )
@@ -44,8 +44,8 @@ export function LiveSessionsPanel() {
           <div>
             <CardTitle className="flex items-center gap-2">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#34d399] opacity-60" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#34d399]" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tap-good opacity-60" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-tap-good" />
               </span>
               Live Sessions
             </CardTitle>
@@ -62,7 +62,7 @@ export function LiveSessionsPanel() {
             <Link
               key={s.pid}
               href={`/sessions/${s.sessionId}`}
-              className="border border-border rounded-lg p-3 hover:border-primary/40 hover:bg-muted/50 transition-colors block"
+              className="border border-border rounded-md p-3 hover:border-primary/40 hover:bg-muted/50 transition-colors block"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-sm truncate" title={s.cwd}>

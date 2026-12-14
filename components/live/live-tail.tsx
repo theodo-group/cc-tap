@@ -44,8 +44,8 @@ function statusTone(status: number | null, error: string | null): string {
   if (error) return 'text-destructive'
   if (status == null) return 'text-muted-foreground'
   if (status >= 500) return 'text-destructive'
-  if (status >= 400) return 'text-amber-600 dark:text-amber-500'
-  return 'text-emerald-600 dark:text-emerald-500'
+  if (status >= 400) return 'text-tap-warn'
+  return 'text-tap-good'
 }
 
 function CommandSnippet({ port }: { port: number }) {
@@ -67,7 +67,7 @@ function CommandSnippet({ port }: { port: number }) {
         }}
         aria-label="Copy connect command"
       >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+        {copied ? <Check className="h-3.5 w-3.5 text-tap-good" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
     </div>
   )
@@ -97,8 +97,8 @@ function EmptyState({ status, onStart }: { status: ProxyStatus | undefined; onSt
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 py-10 text-center max-w-2xl mx-auto">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10">
-          <Radio className="h-5 w-5 text-emerald-500" />
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-tap-good/10">
+          <Radio className="h-5 w-5 text-tap-good" />
         </div>
         <h3 className="text-base font-semibold">Proxy running on :{status.port}</h3>
         <p className="text-sm text-muted-foreground">
@@ -159,7 +159,7 @@ export function LiveTail() {
               <span
                 className={cn(
                   'inline-flex h-2 w-2 rounded-full',
-                  status?.running ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                  status?.running ? 'bg-tap-good' : 'bg-muted-foreground/40',
                 )}
               />
               <span className="text-xs font-medium">

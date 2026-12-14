@@ -97,7 +97,7 @@ function HoverCard({ rows, mode, xAxis, leadKey }: { rows: Array<{ key: string; 
   const ordered = [...rows].sort((a, b) => Number(!!b.emphasis) - Number(!!a.emphasis))
   const first = (rows.find(r => r.key === leadKey) ?? ordered[0]).row
   return (
-    <div className="rounded border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md">
+    <div className="rounded-sm border border-border bg-popover px-2.5 py-1.5 text-xs shadow-md">
       <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
         {xAxis === 'turn' ? `Turn ${first.assistantOrdinal}` : formatDayClock(first.time)}
       </div>
@@ -387,18 +387,18 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
 
           {band && mode === 'pct' && (
             bandFrom === bandTo
-              ? <ReferenceLine y={bandFrom} stroke="#f59e0b" strokeDasharray="6 3" label={{ value: 'autocompact', position: 'insideTopLeft', fontSize: 9, fill: '#f59e0b' }} />
-              : <ReferenceArea y1={bandFrom} y2={bandTo} fill="#f59e0b" fillOpacity={0.12} stroke="#f59e0b" strokeOpacity={0.35} strokeDasharray="4 2" label={{ value: 'autocompact', position: 'insideTopLeft', fontSize: 9, fill: '#f59e0b' }} />
+              ? <ReferenceLine y={bandFrom} stroke="var(--tap-warn)" strokeDasharray="6 3" label={{ value: 'autocompact', position: 'insideTopLeft', fontSize: 9, fill: 'var(--tap-warn)' }} />
+              : <ReferenceArea y1={bandFrom} y2={bandTo} fill="var(--tap-warn)" fillOpacity={0.12} stroke="var(--tap-warn)" strokeOpacity={0.35} strokeDasharray="4 2" label={{ value: 'autocompact', position: 'insideTopLeft', fontSize: 9, fill: 'var(--tap-warn)' }} />
           )}
 
-          {mode === 'pct' && <ReferenceLine y={100} stroke="#ef4444" strokeDasharray="4 2" />}
+          {mode === 'pct' && <ReferenceLine y={100} stroke="var(--tap-bad)" strokeDasharray="4 2" />}
           {mode === 'diff' && <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.6} />}
 
           {marks.map(m => (
             <ReferenceLine
               key={m.uuid || `${m.assistantOrdinal}`}
               x={xAxis === 'turn' ? m.assistantOrdinal : m.time}
-              stroke="#f59e0b"
+              stroke="var(--tap-warn)"
               strokeDasharray="4 2"
               label={{ value: '⚡', position: 'top', fontSize: 12 }}
             />
@@ -434,7 +434,7 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
       )}
       {cursor && !drag && onPointClick && (
         <div className="pointer-events-none absolute inset-y-1 w-px bg-primary/70" style={{ left: cursor.px }}>
-          <span className="absolute -top-0.5 left-1 rounded bg-popover px-1 font-mono text-[10px] tabular-nums text-primary">
+          <span className="absolute -top-0.5 left-1 rounded-sm bg-popover px-1 font-mono text-[10px] tabular-nums text-primary">
             {cursor.label}
           </span>
         </div>

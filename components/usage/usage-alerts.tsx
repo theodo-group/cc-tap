@@ -112,7 +112,7 @@ export function UsageAlerts({ data }: { data: UsageResponse }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="space-y-1">
         <div className="flex items-center gap-2 font-medium">
-          {active ? <Bell className="w-4 h-4 text-[#d97706]" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
+          {active ? <Bell className="w-4 h-4 text-primary" /> : <BellOff className="w-4 h-4 text-muted-foreground" />}
           Reset pings &amp; cap warnings
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed max-w-xl">

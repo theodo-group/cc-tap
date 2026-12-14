@@ -25,12 +25,12 @@ const STALE_AFTER_MS = 30 * 86_400_000
 const isStale = (mtime: string, now: number) => now - new Date(mtime).getTime() >= STALE_AFTER_MS
 
 const TYPE_META: Record<MemoryType, { label: string; color: string; bg: string; border: string; dot: string }> = {
-  user:      { label: 'user',      color: 'text-blue-700 dark:text-blue-400', bg: 'bg-blue-700/10 dark:bg-blue-400/10', border: 'border-blue-700/30 dark:border-blue-400/30', dot: 'var(--viz-sky)' },
-  feedback:  { label: 'feedback',  color: 'text-[#f87171]', bg: 'bg-[#f87171]/10', border: 'border-[#f87171]/30', dot: '#f87171' },
-  project:   { label: 'project',   color: 'text-[#a78bfa]', bg: 'bg-[#a78bfa]/10', border: 'border-[#a78bfa]/30', dot: '#a78bfa' },
-  reference: { label: 'reference', color: 'text-[#34d399]', bg: 'bg-[#34d399]/10', border: 'border-[#34d399]/30', dot: '#34d399' },
-  index:     { label: 'index',     color: 'text-[#fbbf24]', bg: 'bg-[#fbbf24]/10', border: 'border-[#fbbf24]/30', dot: '#fbbf24' },
-  unknown:   { label: '?',         color: 'text-muted-foreground', bg: 'bg-muted', border: 'border-border', dot: '#94a3b8' },
+  user:      { label: 'user',      color: 'text-tap-series-2', bg: 'bg-tap-series-2/10', border: 'border-tap-series-2/30', dot: 'var(--tap-series-2)' },
+  feedback:  { label: 'feedback',  color: 'text-tap-bad', bg: 'bg-tap-bad/10', border: 'border-tap-bad/30', dot: 'var(--tap-bad)' },
+  project:   { label: 'project',   color: 'text-tap-series-4', bg: 'bg-tap-series-4/10', border: 'border-tap-series-4/30', dot: 'var(--tap-series-4)' },
+  reference: { label: 'reference', color: 'text-tap-good', bg: 'bg-tap-good/10', border: 'border-tap-good/30', dot: 'var(--tap-good)' },
+  index:     { label: 'index',     color: 'text-tap-warn', bg: 'bg-tap-warn/10', border: 'border-tap-warn/30', dot: 'var(--tap-warn)' },
+  unknown:   { label: '?',         color: 'text-muted-foreground', bg: 'bg-muted', border: 'border-border', dot: 'var(--muted-foreground)' },
 }
 
 const FILTER_TYPES = ['all', 'user', 'feedback', 'project', 'reference', 'index'] as const
@@ -39,7 +39,7 @@ type FilterType = typeof FILTER_TYPES[number]
 function TypeBadge({ type }: { type: MemoryType }) {
   const m = TYPE_META[type] ?? TYPE_META.unknown
   return (
-    <span className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded border ${m.color} ${m.bg} ${m.border}`}>
+    <span className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-sm border ${m.color} ${m.bg} ${m.border}`}>
       {m.label}
     </span>
   )
@@ -48,7 +48,7 @@ function TypeBadge({ type }: { type: MemoryType }) {
 function StaleBadge({ mtime, now }: { mtime: string; now: number }) {
   if (!isStale(mtime, now)) return null
   return (
-    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[#f87171]/30 bg-[#f87171]/10 text-[#f87171]">
+    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-sm border border-tap-bad/30 bg-tap-bad/10 text-tap-bad">
       stale
     </span>
   )
@@ -174,7 +174,7 @@ function MemoryCard({ entry, now, onClick, expanded }: { entry: MemoryEntry; now
                 spellCheck={false}
               />
               {saveError && (
-                <p className="text-[11px] text-[#f87171]">{saveError}</p>
+                <p className="text-[11px] text-tap-bad">{saveError}</p>
               )}
               <div className="flex gap-2">
                 <Button onClick={handleSave} disabled={saving} size="sm" className="h-8">
@@ -188,7 +188,7 @@ function MemoryCard({ entry, now, onClick, expanded }: { entry: MemoryEntry; now
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <span className="text-[10px] text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded">
+            <span className="text-[10px] text-muted-foreground/70 bg-muted px-1.5 py-0.5 rounded-sm">
               {projectName}
             </span>
             <span className="text-[10px] font-mono text-muted-foreground/40">{shortPath}</span>
@@ -207,7 +207,7 @@ function StatCard({ value, label, color, icon }: { value: number; label: string;
     <Card className="py-0">
       <CardContent className="flex items-center gap-3 px-4 py-3.5">
         <span
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/50 [&_svg]:size-4"
+          className="flex size-9 shrink-0 items-center justify-center rounded-md border bg-muted/50 [&_svg]:size-4"
           style={{ color }}
         >
           {icon}
@@ -276,13 +276,13 @@ export default function MemoryPage() {
       <TopBar title="Memory" subtitle="AI-written memory from ~/.claude/projects/*/memory/" />
       <div className="t-stagger-group p-4 md:p-6 space-y-5">
 
-        {error && <p className="text-[#f87171] text-sm">Error loading memories.</p>}
+        {error && <p className="text-tap-bad text-sm">Error loading memories.</p>}
 
         {isLoading && (
           <div className="space-y-3">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-20 rounded-lg" />
+                <Skeleton key={i} className="h-20 rounded-md" />
               ))}
             </div>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
@@ -296,10 +296,10 @@ export default function MemoryPage() {
         {data && (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <StatCard value={memories.length}      label="Total memories" color="#fbbf24"        icon={<Brain />} />
+              <StatCard value={memories.length}      label="Total memories" color="var(--tap-warn)"        icon={<Brain />} />
               <StatCard value={projectCount}         label="Projects"       color="var(--viz-sky)" icon={<FolderGit2 />} />
-              <StatCard value={counts.feedback ?? 0} label="Feedback"       color="#f87171"        icon={<MessagesSquare />} />
-              <StatCard value={staleCount}           label="Stale (>30d)"   color="#94a3b8"        icon={<Clock3 />} />
+              <StatCard value={counts.feedback ?? 0} label="Feedback"       color="var(--tap-bad)"        icon={<MessagesSquare />} />
+              <StatCard value={staleCount}           label="Stale (>30d)"   color="var(--muted-foreground)"        icon={<Clock3 />} />
             </div>
 
             <div className="sticky top-[57px] z-20 -mx-4 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">

@@ -11,7 +11,7 @@ import { pluralize } from '@/lib/decode'
 const CARD_W = 1080
 const CARD_H = 1350
 
-const EXTRUDE = '#f97316'
+const EXTRUDE = 'var(--wrapped-orange)'
 const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif'
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace'
 const LEFT = 48
@@ -72,9 +72,9 @@ export function RecapCard({
           <stop offset="1" stopColor={accent} stopOpacity="0" />
         </radialGradient>
         <linearGradient id="wr-goat" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#bef264" />
-          <stop offset="0.5" stopColor="#7dd3fc" />
-          <stop offset="1" stopColor="#f9a8d4" />
+          <stop offset="0" stopColor="var(--wrapped-lime)" />
+          <stop offset="0.5" stopColor="var(--wrapped-ice)" />
+          <stop offset="1" stopColor="var(--wrapped-blush)" />
         </linearGradient>
       </defs>
 
@@ -116,7 +116,7 @@ export function RecapCard({
         <Radar axes={m.axes} ink={CREAM} fill={accent} line={accent} x={556} y={214} size={340} labelSize={17} fontFamily={SANS} />
 
         <rect x={LEFT} y="594" width={RIGHT - LEFT} height="164" rx="34" fill={accent} />
-        <Art name={ARCHETYPE_ART[a.id]} colors={{ ink: INK, a: CREAM, b: INK, c: '#ffffff' }} x={LEFT + 22} y={610} size={132} />
+        <Art name={ARCHETYPE_ART[a.id]} colors={{ ink: INK, a: CREAM, b: INK, c: 'var(--wrapped-white)' }} x={LEFT + 22} y={610} size={132} />
         <text x={LEFT + 176} y="640" fill={INK} fillOpacity="0.7" fontSize="20" fontWeight="700" letterSpacing="3" fontFamily={MONO}>
           ARCHETYPE
         </text>
@@ -193,12 +193,18 @@ export function RecapCard({
   )
 }
 
+// An SVG drawn as an image cannot see the page's CSS variables.
+function resolveCssVariables(xml: string): string {
+  const root = getComputedStyle(document.documentElement)
+  return xml.replace(/var\((--[\w-]+)\)/g, (_, name: string) => root.getPropertyValue(name).trim())
+}
+
 export async function cardToPng(svg: SVGSVGElement, scale = 2): Promise<Blob> {
   // Firefox will not draw an SVG onto a canvas unless it states its own size.
   const sized = svg.cloneNode(true) as SVGSVGElement
   sized.setAttribute('width', String(CARD_W))
   sized.setAttribute('height', String(CARD_H))
-  const xml = new XMLSerializer().serializeToString(sized)
+  const xml = resolveCssVariables(new XMLSerializer().serializeToString(sized))
   const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }))
   const canvas = document.createElement('canvas')
   canvas.width = CARD_W * scale

@@ -41,10 +41,10 @@ export function FeatureAdoptionTable({ adoption, totalSessions }: Props) {
                   <span className="text-foreground/80">{r.label}</span>
                 </td>
                 <td className="py-2 text-right text-foreground font-bold">{r.sessions}</td>
-                <td className="py-2 text-right text-[#d97706]">{pct}%</td>
+                <td className="py-2 text-right text-primary">{pct}%</td>
                 <td className="py-2 pl-4">
                   <div className="h-2 bg-muted rounded-full overflow-hidden w-24">
-                    <div className="h-full rounded-full bg-[#d97706]/60" style={{ width: `${width}%` }} />
+                    <div className="h-full rounded-full bg-primary/60" style={{ width: `${width}%` }} />
                   </div>
                 </td>
               </tr>

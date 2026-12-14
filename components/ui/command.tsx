@@ -156,7 +156,7 @@ function CommandKbd({
   return (
     <kbd
       className={cn(
-        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-current/25 px-1 font-mono text-[10px] leading-none",
+        "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-xs border border-current/25 px-1 font-mono text-[10px] leading-none",
         className
       )}
       {...props}

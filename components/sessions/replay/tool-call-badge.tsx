@@ -74,7 +74,7 @@ export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool:
 
   return (
     <div
-      className="overflow-hidden rounded-lg border text-sm font-mono"
+      className="overflow-hidden rounded-md border text-sm font-mono"
       style={{
         borderColor: categoryColorMix(color, 32),
         backgroundColor: categoryColorMix(color, 9),
@@ -100,7 +100,7 @@ export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool:
             {arg ? <>{' '}<span className="truncate text-muted-foreground">{arg}</span></> : null}
           </span>
           {failed ? (
-            <span className="shrink-0 rounded border border-red-500/30 bg-red-500/10 px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide text-red-400">
+            <span className="shrink-0 rounded-sm border border-tap-bad/30 bg-tap-bad/10 px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide text-tap-bad">
               Error
             </span>
           ) : null}

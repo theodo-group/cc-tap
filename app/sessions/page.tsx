@@ -45,22 +45,28 @@ function SessionsPageInner() {
   return (
     <div className="flex flex-col min-h-screen">
       <TopBar
-        title="Claude Code Analytics · Sessions"
-        subtitle={data ? (data.window_summary ? `${data.total} ${pluralize(data.total, 'session')} in this time window` : `${data.total} total ${pluralize(data.total, 'session')}`) : 'loading...'}
+        title="Sessions"
+        subtitle={data ? `${data.total.toLocaleString()} ${pluralize(data.total, 'session')} ${data.window_summary ? 'in this time window' : 'in all'}` : 'Loading…'}
       />
       <div className="p-6 space-y-3">
-        <TimeWindowFilter window={window} mode={mode} onChange={setWindow} />
         {error && (
-          <p className="text-[#f87171] text-sm font-mono">Error: {String(error)}</p>
+          <p className="text-tap-bad text-sm">Could not load sessions: {String(error)}</p>
         )}
         {isLoading && !data && (
           <div className="space-y-2">
             {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 rounded" />
+              <Skeleton key={i} className="h-10 rounded-sm" />
             ))}
           </div>
         )}
-        {data && <SessionTable sessions={data.sessions} windowSummary={data.window_summary} />}
+        {!data && error && <TimeWindowFilter window={window} mode={mode} onChange={setWindow} />}
+        {data && (
+          <SessionTable
+            sessions={data.sessions}
+            windowSummary={data.window_summary}
+            timeWindowFilter={<TimeWindowFilter window={window} mode={mode} onChange={setWindow} />}
+          />
+        )}
       </div>
     </div>
   )

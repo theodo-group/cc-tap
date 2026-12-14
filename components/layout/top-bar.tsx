@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useState, useEffect } from 'react'
+import { useState, type ReactNode } from 'react'
 import { mutate } from 'swr'
 import { Search, RefreshCw, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,48 +9,31 @@ import { useSidebar } from '@/components/layout/sidebar-context'
 import { LiveCaptureButton } from '@/components/proxy/live-capture-button'
 import { useToast } from '@/components/ui/toast'
 import { UsagePill } from '@/components/usage/usage-pill'
-import { ShimmerText } from '@/components/ui/shimmer-text'
 import { cn } from '@/lib/utils'
 
 interface TopBarProps {
   title: string
   subtitle?: string
+  actions?: ReactNode
   className?: string
 }
 
-function formatTimestamp(d: Date) {
-  return d.toLocaleString('en-US', {
-    month: 'numeric',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-}
-
-export function TopBar({ title, subtitle, className }: TopBarProps) {
+export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
   const router = useRouter()
   const { setMobileOpen } = useSidebar()
   const { toast } = useToast()
   const [refreshing, setRefreshing] = useState(false)
-  const [now, setNow] = useState<string>('')
-
-  useEffect(() => {
-    const update = () => setNow(formatTimestamp(new Date()))
-    const initial = window.setTimeout(update, 0)
-    const interval = window.setInterval(update, 1000)
-    return () => {
-      window.clearTimeout(initial)
-      window.clearInterval(interval)
-    }
-  }, [])
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
+  const refreshHint = refreshedAt
+    ? `Refresh data · last refreshed at ${refreshedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    : 'Refresh data'
 
   async function handleRefresh() {
     setRefreshing(true)
     try {
       await mutate(() => true, undefined, { revalidate: true })
       router.refresh()
+      setRefreshedAt(new Date())
       toast({ title: 'Data refreshed', description: 'Latest analytics loaded from ~/.claude/' })
     } catch (err) {
       toast({
@@ -63,75 +46,55 @@ export function TopBar({ title, subtitle, className }: TopBarProps) {
   }
 
   return (
-    <header
-      className={cn(
-        'sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 backdrop-blur px-4 md:px-6',
-        className
-      )}
-    >
-      <div className="min-w-0">
-        <h1 className="text-base font-semibold text-foreground truncate">{title}</h1>
-        {subtitle && (
-          <p className="text-xs text-muted-foreground truncate" suppressHydrationWarning>
-            {subtitle}{now ? ` · ${now}` : ''}
-          </p>
-        )}
-        {!subtitle && now && (
-          <p className="text-xs text-muted-foreground" suppressHydrationWarning>{now}</p>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 shrink-0">
+    <>
+      <div className="flex h-9 shrink-0 items-center justify-between gap-4 border-b border-border bg-muted px-4 md:px-6 dark:bg-card">
         <UsagePill />
-
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setMobileOpen(true)}
-          className="md:hidden"
-          aria-label="Open menu"
-        >
-          <Menu className="w-4 h-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('open-search'))}
-          className="hidden md:flex items-center gap-2 text-muted-foreground"
+          className="-mx-2 ml-auto flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
         >
-          <Search className="w-3.5 h-3.5" />
-          Search
-          <kbd className="ml-1 text-[10px] text-muted-foreground/50 border border-border rounded px-1 font-sans">⌘K</kbd>
-        </Button>
-
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => window.dispatchEvent(new CustomEvent('open-search'))}
-          className="md:hidden"
-          aria-label="Search"
-        >
-          <Search className="w-4 h-4" />
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="gap-2"
-          aria-label="Refresh data"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? (
-            <ShimmerText text="Refreshing…" className="hidden sm:inline" />
-          ) : (
-            <span className="hidden sm:inline">Refresh</span>
-          )}
-        </Button>
-
-        <LiveCaptureButton />
+          <Search className="size-3.5" aria-hidden />
+          <span className="hidden sm:inline">Search</span>
+          <kbd className="font-sans text-[11px] tracking-wide">⌘K</kbd>
+        </button>
       </div>
-    </header>
+      <header
+        className={cn(
+          'sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-sidebar/95 backdrop-blur px-4 md:px-6',
+          className
+        )}
+      >
+        <div className="min-w-0">
+          <h1 className="text-[22px] leading-7 font-semibold tracking-tight text-foreground truncate">{title}</h1>
+          {subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {actions && <div className="hidden items-center gap-2 md:flex">{actions}</div>}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setMobileOpen(true)}
+            className="md:hidden"
+            aria-label="Open menu"
+          >
+            <Menu className="w-4 h-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            aria-label={refreshing ? 'Refreshing data' : refreshHint}
+            title={refreshHint}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          </Button>
+          <LiveCaptureButton />
+        </div>
+      </header>
+      {actions && <div className="flex items-center gap-2 px-4 pt-4 md:hidden">{actions}</div>}
+    </>
   )
 }

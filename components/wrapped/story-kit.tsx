@@ -55,7 +55,7 @@ export function Punch({ at, children }: { at: number; children: React.ReactNode 
   return <div className="wr-punch wr-in" style={delay(at)}><span>{children}</span></div>
 }
 
-const CONFETTI_COLORS = ['#bef264', '#f472b6', '#fbbf24', '#38bdf8', '#fff7e6', '#f97316']
+const CONFETTI_COLORS = ['var(--wrapped-lime)', 'var(--wrapped-pink)', 'var(--wrapped-amber)', 'var(--wrapped-sky)', 'var(--wrapped-cream)', 'var(--wrapped-orange)']
 
 export function Confetti({ count = 40, at = 0 }: { count?: number; at?: number }) {
   return (

@@ -41,19 +41,18 @@ export function SidebarLogo() {
       className={cn(
         'relative inline-block rounded-md px-2.5 py-1.5 text-[12px] leading-snug tracking-[0.06em]',
         'whitespace-nowrap select-none cursor-pointer',
-        'text-[#9a3412]',
-        'bg-linear-to-b from-[#f97316]/14 to-[#f97316]/6',
-        'ring-1 ring-inset ring-[#f97316]/28',
-        'shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_1px_3px_rgba(24,24,27,0.08)]',
-        'dark:text-[#c2703a]',
-        'dark:from-[#c2703a]/18 dark:to-[#c2703a]/8 dark:ring-[#c2703a]/40',
-        'dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_0_22px_-8px_rgba(194,112,58,0.45)]',
-        '[-webkit-text-stroke:0.35px_rgba(124,45,18,0.35)] dark:[-webkit-text-stroke:0.45px_#b56230]',
+        'text-logo-ink',
+        'bg-linear-to-b from-logo-glow/14 to-logo-glow/6',
+        'ring-1 ring-inset ring-logo-glow/28',
+        'shadow-[inset_0_1px_0_color-mix(in_srgb,var(--logo-highlight)_70%,transparent),0_1px_3px_color-mix(in_srgb,var(--logo-shade)_8%,transparent)]',
+        'dark:from-logo-glow/18 dark:to-logo-glow/8 dark:ring-logo-glow/40',
+        'dark:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--logo-highlight)_6%,transparent),0_0_22px_-8px_color-mix(in_srgb,var(--logo-glow)_45%,transparent)]',
+        '[-webkit-text-stroke:0.35px_color-mix(in_srgb,var(--logo-stroke)_35%,transparent)] dark:[-webkit-text-stroke:0.45px_var(--logo-stroke)]',
         'transition-[transform,filter,box-shadow] duration-150 ease-out',
         'active:scale-[0.92] active:translate-y-px active:brightness-95',
-        'active:shadow-[inset_0_2px_3px_rgba(24,24,27,0.18)] dark:active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]',
+        'active:shadow-[inset_0_2px_3px_color-mix(in_srgb,var(--logo-shade)_18%,transparent)] dark:active:shadow-[inset_0_2px_4px_color-mix(in_srgb,var(--logo-shade)_50%,transparent)]',
         wrapping && 'cctap-wrap',
-        open && 'text-sky-700 dark:text-sky-300 from-sky-400/20 to-sky-400/8 ring-sky-400/40 dark:from-sky-300/18 dark:to-sky-300/8 dark:ring-sky-300/40',
+        open && 'text-logo-water-ink from-logo-water/20 to-logo-water/8 ring-logo-water/40 dark:from-logo-water/18 dark:to-logo-water/8 dark:ring-logo-water/40',
         open && '[-webkit-text-stroke:0] dark:[-webkit-text-stroke:0]',
       )}
       style={{ fontFamily: 'var(--font-press-start)' }}
@@ -61,7 +60,7 @@ export function SidebarLogo() {
       <span
         className={cn(
           'inline-block',
-          !open && 'dark:[text-shadow:0_1px_0_#5c2a0c,0_2px_0_#3d1c08,0_3px_6px_rgba(0,0,0,0.35)] [text-shadow:0_1px_0_rgba(255,255,255,0.4)]',
+          !open && 'dark:[text-shadow:0_1px_0_var(--logo-extrude),0_2px_0_var(--logo-extrude-deep),0_3px_6px_color-mix(in_srgb,var(--logo-shade)_35%,transparent)] [text-shadow:0_1px_0_color-mix(in_srgb,var(--logo-highlight)_40%,transparent)]',
         )}
       >
         {open ? (
@@ -88,11 +87,11 @@ const TAP_MAP = [
   '.L###D..........',
 ]
 const TAP_FILL: Record<string, string> = {
-  '#': 'fill-zinc-400 dark:fill-zinc-300',
-  'L': 'fill-zinc-200 dark:fill-white',
-  'D': 'fill-zinc-600 dark:fill-zinc-500',
-  'H': 'fill-zinc-200 dark:fill-white',
-  'h': 'fill-zinc-400 dark:fill-zinc-300',
+  '#': 'fill-logo-tap',
+  'L': 'fill-logo-tap-hi',
+  'D': 'fill-logo-tap-lo',
+  'H': 'fill-logo-tap-hi',
+  'h': 'fill-logo-tap',
 }
 
 function pixels(rows: string[], pick: (c: string) => boolean) {
@@ -102,7 +101,7 @@ function pixels(rows: string[], pick: (c: string) => boolean) {
 }
 
 function PixelTap() {
-  const water = 'stroke-sky-400 dark:stroke-sky-300'
+  const water = 'stroke-logo-water'
   const handle = pixels(TAP_MAP, c => c === 'H' || c === 'h')
   const body = pixels(TAP_MAP, c => c !== 'H' && c !== 'h')
   const STREAM_X = 12.5
@@ -134,7 +133,7 @@ function PixelTap() {
           strokeDasharray="2.5 1.5"
           className={cn(water, 'cctap-flow')}
         />
-        <line x1={STREAM_X - 0.45} y1={STREAM_TOP} x2={STREAM_X - 0.45} y2={STREAM_END - 2} strokeWidth="0.3" className="stroke-white/70 dark:stroke-white/60" />
+        <line x1={STREAM_X - 0.45} y1={STREAM_TOP} x2={STREAM_X - 0.45} y2={STREAM_END - 2} strokeWidth="0.3" className="stroke-logo-highlight/70 dark:stroke-logo-highlight/60" />
       </g>
 
       <g className="cctap-splash">
@@ -147,8 +146,8 @@ function PixelTap() {
             style={{ animationDelay: `${delay}s` }}
           />
         ))}
-        <rect x={STREAM_X - 2.6} y={STREAM_END - 0.3} width="0.8" height="0.8" className="fill-sky-400 dark:fill-sky-300 cctap-splash-l" />
-        <rect x={STREAM_X + 1.8} y={STREAM_END - 0.3} width="0.8" height="0.8" className="fill-sky-400 dark:fill-sky-300 cctap-splash-r" style={{ animationDelay: '0.35s' }} />
+        <rect x={STREAM_X - 2.6} y={STREAM_END - 0.3} width="0.8" height="0.8" className="fill-logo-water cctap-splash-l" />
+        <rect x={STREAM_X + 1.8} y={STREAM_END - 0.3} width="0.8" height="0.8" className="fill-logo-water cctap-splash-r" style={{ animationDelay: '0.35s' }} />
       </g>
     </svg>
   )

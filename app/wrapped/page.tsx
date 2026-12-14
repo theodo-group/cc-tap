@@ -70,7 +70,7 @@ export default function WrappedPage() {
           </Alert>
         )}
 
-        {isLoading && <Skeleton className="h-[420px] w-full max-w-5xl rounded-3xl" />}
+        {isLoading && <Skeleton className="h-[420px] w-full max-w-5xl rounded-xl" />}
 
         {data && data.sessions === 0 && (
           <Alert>
@@ -81,7 +81,7 @@ export default function WrappedPage() {
 
         {data && hasData && (
           <section
-            className="relative max-w-5xl overflow-hidden rounded-3xl p-8 sm:p-12"
+            className="relative max-w-5xl overflow-hidden rounded-xl p-8 sm:p-12"
             style={{
               background: HERO.bg, color: HERO.fg,
               '--wr-fg': HERO.fg, '--wr-accent': HERO.accent, '--wr-shadow': HERO.shadow, '--wr-cx': '80%',
@@ -108,7 +108,7 @@ export default function WrappedPage() {
                   <Share2 className="size-4" /> Skip to the share card
                 </button>
               </div>
-              <p className="text-sm text-white/55">
+              <p className="text-sm text-wrapped-white/55">
                 About two and a half minutes, with sound. Computed on this machine from your local history; nothing is uploaded.
               </p>
             </div>

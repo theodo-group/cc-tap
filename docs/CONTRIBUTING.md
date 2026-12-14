@@ -61,6 +61,7 @@ Data flow, boundaries and code standards are in [ARCHITECTURE.md](ARCHITECTURE.m
 - Add focused tests when changing parsing, pricing, import/export, or filesystem behavior.
 - Preserve compatibility with missing, partial, or malformed Claude Code files.
 - Avoid broad refactors unless they directly support the change.
+- Take every colour and border radius from `app/globals.css`: no hex, `rgb()`, Tailwind palette class (`text-amber-500`) or `white`/`black` class, and no radius outside `rounded-xs`, `-sm`, `-md`, `-xl`, `-full` and `-none` (chips `sm`, controls `md`, containers `xl`), in `app/`, `components/` or `lib/`. `npm test` fails on one; `npm run check:styles` lists them.
 - Let names, types, and tests explain the code; see [Comments](#comments).
 
 ## Comments

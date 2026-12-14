@@ -13,7 +13,7 @@ export function FallbackPricedModelsAlert({ models }: Props) {
   if (fallbackPriced.length === 0) return null
 
   return (
-    <Alert className="border-amber-500/40">
+    <Alert className="border-tap-warn/40">
       <AlertTriangle className="h-4 w-4" />
       <AlertTitle>
         {fallbackPriced.length === 1 ? 'One model has' : `${fallbackPriced.length} models have`} no price entry, so costs are estimates

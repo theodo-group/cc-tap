@@ -1,5 +1,6 @@
 "use client";
 import { cn } from "@/lib/utils";
+import { deltaTone, type GoodDirection } from "@/lib/delta-tone";
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { MinusIcon, TrendingUpIcon, ArrowUpIcon, ChevronUpIcon, TrendingDownIcon, ArrowDownIcon, ChevronDownIcon } from "lucide-react";
@@ -29,22 +30,25 @@ function Delta({
 	className,
 	value,
 	variant = "default",
+	goodWhen = "up",
 	...props
 }: React.ComponentProps<"div"> & {
 	value: number;
 	variant?: DeltaVariant;
+	goodWhen?: GoodDirection;
 }) {
+	const tone = deltaTone(value, goodWhen);
 	return (
 		<DeltaContext.Provider value={{ value }}>
 			{variant === "badge" ? (
 				<Badge
 					className={cn(
-						"gap-1 border-none tabular-nums [&_svg]:size-4 [&_svg]:shrink-0",
-						value > 0
-							? "bg-emerald-500/10 text-emerald-500"
-							: value < 0
-								? "bg-red-500/10 text-red-500"
-								: "bg-muted text-muted-foreground",
+						"gap-1 border-none font-medium tabular-nums [&_svg]:size-4 [&_svg]:shrink-0",
+						tone === "good"
+							? "bg-tap-good/15 text-tap-good"
+							: tone === "bad"
+								? "bg-tap-bad/15 text-tap-bad"
+								: "bg-foreground/10 text-foreground",
 						className
 					)}
 					data-slot="delta"
@@ -56,8 +60,8 @@ function Delta({
 					className={cn(
 						"inline-flex items-center gap-1 text-muted-foreground tabular-nums",
 						"[&_svg]:size-3 [&_svg]:shrink-0",
-						value > 0 ? "text-emerald-600 dark:text-emerald-400" : "",
-						value < 0 ? "text-rose-600 dark:text-rose-400" : "",
+						tone === "good" && "text-tap-good",
+						tone === "bad" && "text-tap-bad",
 						className
 					)}
 					data-slot="delta"
@@ -80,8 +84,8 @@ function FilledShell({
 			className={cn(
 				"inline-flex size-3 shrink-0 items-center justify-center rounded-full",
 				"[&_svg]:size-2! [&_svg]:shrink-0 [&_svg]:stroke-3! [&_svg]:text-background",
-				value > 0 && "bg-emerald-500",
-				value < 0 && "bg-red-500",
+				value > 0 && "bg-tap-good",
+				value < 0 && "bg-tap-bad",
 				value === 0 && "bg-muted-foreground"
 			)}
 			data-slot="delta-icon"

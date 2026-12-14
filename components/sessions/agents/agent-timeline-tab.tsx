@@ -247,7 +247,7 @@ export function AgentTimelineTab({ sessionId, timeline, window: win, expanded: e
                     <button type="button" onClick={open} className="shrink-0 max-w-48 truncate text-left text-xs hover:underline" title={agent?.description ?? 'Orchestrator'}>
                       {agent?.description ?? m.agent_description ?? 'Orchestrator'}
                     </button>
-                    <span className="shrink-0 rounded border border-border px-1 font-mono text-[10px] text-muted-foreground">{m.tool}{m.in_result ? ' · result' : ''}{m.is_error ? ' · error' : ''}</span>
+                    <span className="shrink-0 rounded-sm border border-border px-1 font-mono text-[10px] text-muted-foreground">{m.tool}{m.in_result ? ' · result' : ''}{m.is_error ? ' · error' : ''}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-xs" title={m.snippet}>{m.snippet}</span>
                     <button type="button" onClick={open} className="shrink-0 text-muted-foreground hover:text-foreground" aria-label="Open">
                       <ExternalLink className="h-3.5 w-3.5" />

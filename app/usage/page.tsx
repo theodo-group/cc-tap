@@ -45,7 +45,7 @@ const fetcher = (url: string) =>
 
 function IconChip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
       {children}
     </span>
   )
@@ -53,9 +53,9 @@ function IconChip({ children }: { children: React.ReactNode }) {
 
 function statusOf(open: boolean, fraction: number) {
   if (!open) return { label: 'Idle', cls: 'border-border bg-muted text-muted-foreground' }
-  if (fraction >= 0.9) return { label: 'Critical', cls: 'border-red-500/20 bg-red-500/10 text-red-500' }
-  if (fraction >= 0.7) return { label: 'Watch', cls: 'border-amber-500/20 bg-amber-500/10 text-amber-500' }
-  return { label: 'Healthy', cls: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500' }
+  if (fraction >= 0.9) return { label: 'Critical', cls: 'border-tap-bad/20 bg-tap-bad/10 text-tap-bad' }
+  if (fraction >= 0.7) return { label: 'Watch', cls: 'border-tap-warn/20 bg-tap-warn/10 text-tap-warn' }
+  return { label: 'Healthy', cls: 'border-tap-good/20 bg-tap-good/10 text-tap-good' }
 }
 
 function SectionHeader({
@@ -127,7 +127,7 @@ function PaceCard({ data }: { data: UsageResponse }) {
             variant="outline"
             className={cn(
               'h-5 shrink-0 px-2 text-[11px] font-medium',
-              onTrack ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500' : 'border-red-500/20 bg-red-500/10 text-red-500',
+              onTrack ? 'border-tap-good/20 bg-tap-good/10 text-tap-good' : 'border-tap-bad/20 bg-tap-bad/10 text-tap-bad',
             )}
           >
             {onTrack ? 'On track' : 'At risk'}
@@ -155,12 +155,12 @@ function PaceCard({ data }: { data: UsageResponse }) {
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full w-full rounded-full transition-transform duration-300 ease-out"
-                  style={{ transform: `translateX(-${100 - Math.min(100, projFrac * 100)}%)`, backgroundColor: onTrack ? '#34d399' : '#ef4444' }}
+                  style={{ transform: `translateX(-${100 - Math.min(100, projFrac * 100)}%)`, backgroundColor: onTrack ? 'var(--tap-good)' : 'var(--tap-bad)' }}
                 />
               </div>
             </div>
 
-            <p className={cn('text-xs', capHit ? 'text-red-500' : 'text-emerald-500')}>
+            <p className={cn('text-xs', capHit ? 'text-tap-bad' : 'text-tap-good')}>
               {capHit
                 ? `On track to hit the cap around ${capHit}.`
                 : 'On track to stay under the cap.'}
@@ -240,16 +240,16 @@ export default function UsagePage() {
 
             <Card className="gap-0 py-0">
               <SectionHeader
-                icon={<Info className="text-amber-500" />}
+                icon={<Info className="text-tap-warn" />}
                 title="Read this before trusting the numbers"
                 subtitle="What this gauge can and can't know."
               />
               <CardContent className="pt-5 pb-6">
                 <ul className="space-y-2.5 text-sm text-muted-foreground leading-relaxed">
                   <li><span className="text-foreground font-medium">Estimates, not official limits.</span> Anthropic never writes your plan&apos;s real token/message cap to disk. The percentage is your measured consumption divided by a cap you pick or calibrate — it is not the number Anthropic enforces.</li>
-                  <li><span className="text-foreground font-medium">This machine only.</span> Like Claude Code&apos;s own <code className="bg-muted px-1 rounded">/usage</code>, this reads local <code className="bg-muted px-1 rounded">~/.claude/</code> history. Usage from other devices, the web app, or claude.ai is not counted.</li>
+                  <li><span className="text-foreground font-medium">This machine only.</span> Like Claude Code&apos;s own <code className="bg-muted px-1 rounded-sm">/usage</code>, this reads local <code className="bg-muted px-1 rounded-sm">~/.claude/</code> history. Usage from other devices, the web app, or claude.ai is not counted.</li>
                   <li><span className="text-foreground font-medium">Consumption is measured as API-equivalent cost.</span> Cache-read tokens dominate raw token counts and are nearly free, so a cost-weighted proxy tracks &ldquo;how much of your plan you&apos;ve burned&rdquo; far better than a token sum. It still won&apos;t match Anthropic&apos;s opaque internal metering exactly.</li>
-                  <li><span className="text-foreground font-medium">The 5-hour reset is computed; the weekly reset is not.</span> The 5-hour block opens on your first message and resets 5h later — derivable from timestamps. The weekly reset is a fixed time Anthropic assigns your account and lives only on their servers, so you must pin it once from <code className="bg-muted px-1 rounded">/usage</code>; otherwise the week shows a trailing rolling 7 days.</li>
+                  <li><span className="text-foreground font-medium">The 5-hour reset is computed; the weekly reset is not.</span> The 5-hour block opens on your first message and resets 5h later — derivable from timestamps. The weekly reset is a fixed time Anthropic assigns your account and lives only on their servers, so you must pin it once from <code className="bg-muted px-1 rounded-sm">/usage</code>; otherwise the week shows a trailing rolling 7 days.</li>
                   <li><span className="text-foreground font-medium">Calibration drifts.</span> Backing the cap out of a shown percentage is only as fresh as your last calibration, and rounding in the displayed percent adds error. Re-calibrate occasionally, especially after Anthropic changes limits (the 5-hour caps doubled on 2026-05-06).</li>
                 </ul>
               </CardContent>
@@ -263,9 +263,9 @@ export default function UsagePage() {
               />
               <CardContent className="pt-5 pb-6">
                 <ul className="space-y-2.5 text-sm text-muted-foreground leading-relaxed">
-                  <li><span className="inline-block rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold px-1.5 py-0.5 mr-1.5 align-middle">NOW</span> Local, estimate-based gauge with computed 5-hour reset, pinnable weekly reset, calibration, and reset/cap alerts (browser notifications while the tab is open). No account, nothing leaves your machine.</li>
-                  <li><span className="inline-block rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px] font-semibold px-1.5 py-0.5 mr-1.5 align-middle">NEXT</span> Background pings via a service worker, so resets notify even when the tab is closed; plus usage history and burn-pattern charts.</li>
-                  <li><span className="inline-block rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 text-[10px] font-semibold px-1.5 py-0.5 mr-1.5 align-middle">MANAGED</span> Authenticated mode — sign in to read Anthropic&apos;s <span className="text-foreground">official</span> remaining usage and exact reset times via API, replacing the estimate and calibration entirely. Opt-in, off by default.</li>
+                  <li><span className="inline-block rounded-sm bg-tap-good/15 text-tap-good text-[10px] font-semibold px-1.5 py-0.5 mr-1.5 align-middle">NOW</span> Local, estimate-based gauge with computed 5-hour reset, pinnable weekly reset, calibration, and reset/cap alerts (browser notifications while the tab is open). No account, nothing leaves your machine.</li>
+                  <li><span className="inline-block rounded-sm bg-tap-series-2/15 text-tap-series-2 text-[10px] font-semibold px-1.5 py-0.5 mr-1.5 align-middle">NEXT</span> Background pings via a service worker, so resets notify even when the tab is closed; plus usage history and burn-pattern charts.</li>
+                  <li><span className="inline-block rounded-sm bg-tap-series-4/15 text-tap-series-4 text-[10px] font-semibold px-1.5 py-0.5 mr-1.5 align-middle">MANAGED</span> Authenticated mode — sign in to read Anthropic&apos;s <span className="text-foreground">official</span> remaining usage and exact reset times via API, replacing the estimate and calibration entirely. Opt-in, off by default.</li>
                 </ul>
               </CardContent>
             </Card>

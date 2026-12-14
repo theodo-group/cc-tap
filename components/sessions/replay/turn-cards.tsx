@@ -19,7 +19,7 @@ function SidechainBadge() {
   return (
     <Badge
       variant="outline"
-      className="text-[11px] px-1.5 py-0 h-5 gap-1 text-purple-700 border-purple-500/30 bg-purple-500/10 dark:text-purple-300"
+      className="text-[11px] px-1.5 py-0 h-5 gap-1 text-tap-series-4 border-tap-series-4/30 bg-tap-series-4/10"
     >
       <Bot className="w-3 h-3" /> sub-agent
     </Badge>
@@ -40,10 +40,10 @@ function TokenBreakdown({ turn }: { turn: ReplayTurn }) {
   if (!turn.usage) return null
   const u = turn.usage
   const items = [
-    u.input_tokens       ? { label: 'In',     value: u.input_tokens,       color: 'var(--viz-sky)' } : null,
-    u.output_tokens      ? { label: 'Out',    value: u.output_tokens,      color: '#d97706' } : null,
-    u.cache_creation_input_tokens ? { label: 'cW', value: u.cache_creation_input_tokens, color: '#a78bfa' } : null,
-    u.cache_read_input_tokens     ? { label: 'cR', value: u.cache_read_input_tokens,     color: '#34d399' } : null,
+    u.input_tokens       ? { label: 'In',     value: u.input_tokens,       color: 'var(--tap-series-2)' } : null,
+    u.output_tokens      ? { label: 'Out',    value: u.output_tokens,      color: 'var(--primary)' } : null,
+    u.cache_creation_input_tokens ? { label: 'cW', value: u.cache_creation_input_tokens, color: 'var(--tap-series-4)' } : null,
+    u.cache_read_input_tokens     ? { label: 'cR', value: u.cache_read_input_tokens,     color: 'var(--tap-good)' } : null,
   ].filter(Boolean) as { label: string; value: number; color: string }[]
 
   if (items.length === 0) return null
@@ -54,14 +54,14 @@ function TokenBreakdown({ turn }: { turn: ReplayTurn }) {
       {items.map(({ label, value, color }) => (
         <span
           key={label}
-          className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-border/50 bg-muted/50"
+          className="text-[11px] font-mono px-1.5 py-0.5 rounded-sm border border-border/50 bg-muted/50"
           style={{ color }}
         >
           {label}:{formatTokens(value)}
         </span>
       ))}
       {turn.estimated_cost ? (
-        <span className="text-[11px] font-mono text-[#d97706] px-1 py-0.5">
+        <span className="text-[11px] font-mono text-primary px-1 py-0.5">
           {formatCost(turn.estimated_cost)}
         </span>
       ) : null}
@@ -74,14 +74,14 @@ function UserTurnCardView({ turn, compactionBefore, match }: TurnCardProps) {
     <div>
       {compactionBefore && <CompactionCard event={compactionBefore} />}
 
-      <div className={cn('mb-5 flex flex-col items-end gap-1.5', turn.is_sidechain && 'pl-6 border-l-2 border-purple-500/25')}>
+      <div className={cn('mb-5 flex flex-col items-end gap-1.5', turn.is_sidechain && 'pl-6 border-l-2 border-tap-series-4/25')}>
         <span className="flex items-center gap-2 text-[11px] text-muted-foreground/40 pr-1">
           {turn.is_sidechain && <SidechainBadge />}
           {new Date(turn.timestamp).toLocaleTimeString()}
         </span>
 
         {turn.text && (
-          <div className="max-w-[85%] bg-primary/10 border border-primary/20 rounded-2xl rounded-tr-sm px-4 py-3">
+          <div className="max-w-[85%] bg-primary/10 border border-primary/20 rounded-xl rounded-tr-sm px-4 py-3">
             <p data-search-part="text" className="text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
               {turn.text}
             </p>
@@ -111,7 +111,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
   const needsExpandToggle = textToShow.length > ASSISTANT_COLLAPSE_THRESHOLD
 
   return (
-    <div className={cn('mb-6 flex flex-col gap-1.5', turn.is_sidechain && 'pl-6 border-l-2 border-purple-500/25')}>
+    <div className={cn('mb-6 flex flex-col gap-1.5', turn.is_sidechain && 'pl-6 border-l-2 border-tap-series-4/25')}>
       <div className="flex items-center gap-2 flex-wrap">
         <div className="flex items-center gap-1.5">
           <div className="w-6 h-6 rounded-full bg-primary/20 border border-primary/30 flex items-center justify-center shrink-0">
@@ -138,7 +138,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             type="button"
             variant="ghost"
             size="sm"
-            className="h-auto gap-1.5 px-2 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-500/10 hover:text-indigo-900 dark:text-indigo-400/90 dark:hover:text-indigo-300"
+            className="h-auto gap-1.5 px-2 py-1.5 text-xs font-medium text-tap-series-2 hover:bg-tap-series-2/10 hover:text-tap-series-2"
             onClick={toggleThinking}
           >
             <Brain className="h-3.5 w-3.5 shrink-0" />
@@ -148,11 +148,11 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             />
           </Button>
           {isThinkingOpen && turn.thinking_text && (
-            <div className="mt-1 bg-indigo-50 border border-indigo-200/80 rounded-xl px-4 py-3 dark:bg-indigo-950/20 dark:border-indigo-800/25">
-              <pre data-search-part="thinking" className="text-xs text-indigo-950/90 whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed dark:text-indigo-200/50">
+            <div className="mt-1 bg-tap-series-2/10 border border-tap-series-2/25 rounded-xl px-4 py-3">
+              <pre data-search-part="thinking" className="text-xs text-muted-foreground whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed">
                 {inThinking ? turn.thinking_text : turn.thinking_text.slice(0, 3000)}
                 {!inThinking && turn.thinking_text.length > 3000 && (
-                  <span className="text-indigo-400/40"> …[{(turn.thinking_text.length - 3000).toLocaleString()} more chars]</span>
+                  <span className="text-tap-series-2/40"> …[{(turn.thinking_text.length - 3000).toLocaleString()} more chars]</span>
                 )}
               </pre>
             </div>
@@ -175,7 +175,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
 
       {textToShow && (
         <div className="ml-8">
-          <div className="rounded-2xl rounded-tl-sm border border-border/60 bg-card px-4 py-3">
+          <div className="rounded-xl rounded-tl-sm border border-border/60 bg-card px-4 py-3">
             <div
               className={cn(
                 'relative',

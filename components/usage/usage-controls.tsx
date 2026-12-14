@@ -126,13 +126,13 @@ export function UsageControls({
         )}
       </div>
 
-      <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-3">
+      <div className="rounded-md border border-border bg-muted/30 p-4 space-y-3">
         <div className="flex items-center gap-2 font-medium">
-          <Sparkles className="w-4 h-4 text-[#d97706]" />
+          <Sparkles className="w-4 h-4 text-primary" />
           Calibrate to Claude Code&apos;s real numbers
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Run <code className="bg-muted px-1 rounded">/usage</code> in Claude Code and type the percentages it shows. Its &ldquo;Current session&rdquo; figure is the 5-hour %.
+          Run <code className="bg-muted px-1 rounded-sm">/usage</code> in Claude Code and type the percentages it shows. Its &ldquo;Current session&rdquo; figure is the 5-hour %.
           We back out your personal cap from the matching consumption we already measured, so the gauge tracks the official figure.
         </p>
         <div className="flex flex-wrap items-end gap-3">
@@ -171,7 +171,7 @@ export function UsageControls({
           </Button>
         )}
         <p className="w-full text-xs text-muted-foreground">
-          Copy the &ldquo;Resets …&rdquo; time from <code className="bg-muted px-1 rounded">/usage</code> &rarr; Current week. It&apos;s assigned to your account and isn&apos;t stored locally, so we can&apos;t read it automatically.
+          Copy the &ldquo;Resets …&rdquo; time from <code className="bg-muted px-1 rounded-sm">/usage</code> &rarr; Current week. It&apos;s assigned to your account and isn&apos;t stored locally, so we can&apos;t read it automatically.
         </p>
       </div>
     </div>

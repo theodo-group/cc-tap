@@ -22,13 +22,13 @@ interface Theme {
 }
 
 export const THEMES = {
-  dark:   { bg: '#1c1917', fg: CREAM, accent: '#fbbf24', shadow: '#f97316', art: { ink: CREAM, a: '#f97316', b: '#fbbf24', c: '#7c3aed' } },
-  orange: { bg: '#f97316', fg: INK,   accent: INK,       shadow: '#c4b5fd', art: { ink: INK, a: CREAM, b: '#c4b5fd', c: '#fde68a' } },
-  violet: { bg: '#6d28d9', fg: CREAM, accent: '#bef264', shadow: '#f472b6', art: { ink: INK, a: CREAM, b: '#bef264', c: '#f472b6' } },
-  lime:   { bg: '#bef264', fg: INK,   accent: INK,       shadow: '#f97316', art: { ink: INK, a: CREAM, b: '#f97316', c: '#38bdf8' } },
-  pink:   { bg: '#f472b6', fg: INK,   accent: INK,       shadow: '#fde68a', art: { ink: INK, a: CREAM, b: '#fde68a', c: '#a78bfa' } },
-  sky:    { bg: '#38bdf8', fg: INK,   accent: INK,       shadow: CREAM,     art: { ink: INK, a: CREAM, b: '#fbbf24', c: '#f472b6' } },
-  plum:   { bg: '#3b0764', fg: CREAM, accent: '#f9a8d4', shadow: '#7c3aed', art: { ink: CREAM, a: '#7c3aed', b: '#f9a8d4', c: '#fbbf24' } },
+  dark:   { bg: 'var(--wrapped-coal)', fg: CREAM, accent: 'var(--wrapped-amber)', shadow: 'var(--wrapped-orange)', art: { ink: CREAM, a: 'var(--wrapped-orange)', b: 'var(--wrapped-amber)', c: 'var(--wrapped-violet)' } },
+  orange: { bg: 'var(--wrapped-orange)', fg: INK,   accent: INK,       shadow: 'var(--wrapped-lavender)', art: { ink: INK, a: CREAM, b: 'var(--wrapped-lavender)', c: 'var(--wrapped-butter)' } },
+  violet: { bg: 'var(--wrapped-grape)', fg: CREAM, accent: 'var(--wrapped-lime)', shadow: 'var(--wrapped-pink)', art: { ink: INK, a: CREAM, b: 'var(--wrapped-lime)', c: 'var(--wrapped-pink)' } },
+  lime:   { bg: 'var(--wrapped-lime)', fg: INK,   accent: INK,       shadow: 'var(--wrapped-orange)', art: { ink: INK, a: CREAM, b: 'var(--wrapped-orange)', c: 'var(--wrapped-sky)' } },
+  pink:   { bg: 'var(--wrapped-pink)', fg: INK,   accent: INK,       shadow: 'var(--wrapped-butter)', art: { ink: INK, a: CREAM, b: 'var(--wrapped-butter)', c: 'var(--wrapped-lilac)' } },
+  sky:    { bg: 'var(--wrapped-sky)', fg: INK,   accent: INK,       shadow: CREAM,     art: { ink: INK, a: CREAM, b: 'var(--wrapped-amber)', c: 'var(--wrapped-pink)' } },
+  plum:   { bg: 'var(--wrapped-plum)', fg: CREAM, accent: 'var(--wrapped-blush)', shadow: 'var(--wrapped-violet)', art: { ink: CREAM, a: 'var(--wrapped-violet)', b: 'var(--wrapped-blush)', c: 'var(--wrapped-amber)' } },
 } satisfies Record<string, Theme>
 
 type ThemeName = keyof typeof THEMES
@@ -545,10 +545,10 @@ function StoryProgress({ slides, index, isHeld, onElapsed, onSelect }: {
           type="button"
           aria-label={`Go to screen ${i + 1}`}
           onClick={() => onSelect(i)}
-          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"
+          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-wrapped-white/15"
         >
           <span
-            className="absolute inset-0 origin-left rounded-full bg-[#fbbf24]"
+            className="absolute inset-0 origin-left rounded-full bg-wrapped-amber"
             style={{ transform: `scaleX(${i < index ? 1 : i === index ? current : 0})` }}
           />
         </button>
@@ -687,7 +687,7 @@ export function WrappedStory({
         <button type="button" className="wr-ctl" aria-label="Previous screen" disabled={index === 0} onClick={() => go(index - 1)}>
           <ChevronLeft className="size-5" />
         </button>
-        <div className="flex items-center gap-3 text-sm text-white/60">
+        <div className="flex items-center gap-3 text-sm text-wrapped-white/60">
           {!isRecap && (
             <button type="button" className="wr-ctl" aria-label={paused ? 'Play' : 'Pause'} onClick={() => setPaused(p => !p)}>
               {paused ? <Play className="size-4" /> : <Pause className="size-4" />}

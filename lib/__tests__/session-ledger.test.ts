@@ -118,6 +118,19 @@ describe('sliceSession', () => {
 })
 
 describe('ledgerMetrics', () => {
+  it('counts active time from prompts and responses, leaving out long idle gaps and time outside the window', () => {
+    const b = new LedgerBuilder()
+    b.addUser(T0)
+    b.addTurn({ ts: T0 + 2 * MIN, model: MODEL, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, toolCalls: 0 })
+    b.addUser(T0 + 5 * MIN)
+    b.addTurn({ ts: T0 + 6 * MIN, model: MODEL, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, toolCalls: 0 })
+    b.addUser(T0 + 12 * 60 * MIN)
+    b.addTurn({ ts: T0 + 12 * 60 * MIN + 4 * MIN, model: MODEL, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, toolCalls: 0 })
+    const l = b.build()
+    expect(ledgerMetrics(l, null, 12 * 60 + 4).active_minutes).toBe(10)
+    expect(ledgerMetrics(l, { from: T0, to: T0 + 60 * MIN }, 60).active_minutes).toBe(6)
+  })
+
   it('keeps the 1-hour part of a cache write, orchestrator and agents alike', () => {
     const b = new LedgerBuilder()
     const i = b.addTurn({ ts: T0, model: MODEL, input: 0, output: 0, cacheRead: 0, cacheWrite: 100, cacheWrite1h: 60, toolCalls: 0 })
@@ -149,6 +162,7 @@ describe('ledgerMetrics', () => {
       input_tokens: m.input_tokens, output_tokens: m.output_tokens,
       cache_read_input_tokens: m.cache_read_input_tokens, cache_creation_input_tokens: m.cache_creation_input_tokens,
       user_message_count: m.user_message_count, assistant_message_count: m.orchestrator_assistant_message_count,
+      active_minutes: m.active_minutes,
       tool_counts: { Bash: m.orchestrator_tool_calls },
       model_usage: m.model_usage, agent_model_usage: m.agent_model_usage,
       estimated_cost: m.estimated_cost,
@@ -182,7 +196,7 @@ function slice(extra: Partial<SessionSlice>): SessionSlice {
   return {
     from: T0, to: T0 + 60 * MIN, partial: false,
     input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0,
-    user_message_count: 0, orchestrator_assistant_message_count: 0, orchestrator_tool_calls: 0, duration_minutes: 0,
+    user_message_count: 0, orchestrator_assistant_message_count: 0, orchestrator_tool_calls: 0, duration_minutes: 0, active_minutes: 0,
     agents_tokens: 0, agents_cost: 0, model_usage: {}, estimated_cost: 0,
     ...extra,
   }

@@ -139,10 +139,10 @@ function Rows<TScrollElement extends Element | Window>({
             >
               <div data-turn={turn.uuid} className={wrapClass}>
                 {startsDiscarded && (
-                  <div className="my-3 flex items-center gap-2 rounded-lg border border-purple-400/40 bg-purple-500/10 px-4 py-2 text-sm text-purple-300">
+                  <div className="my-3 flex items-center gap-2 rounded-md border border-tap-series-4/40 bg-tap-series-4/10 px-4 py-2 text-sm text-tap-series-4">
                     <Undo2 className="h-4 w-4" />
                     <span className="font-semibold">REWIND</span>
-                    <span className="text-purple-300/80">the turns below were discarded. Their tokens still count.</span>
+                    <span className="text-tap-series-4/80">the turns below were discarded. Their tokens still count.</span>
                   </div>
                 )}
                 {turn.type === 'user' ? (

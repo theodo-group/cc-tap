@@ -63,7 +63,7 @@ export function ToolFilterBar({ filters, states, countsInWindow, hasWindow, onCh
               <span
                 key={key}
                 className="flex items-center gap-1.5 rounded-full border py-0.5 pl-2.5 pr-1 text-xs"
-                style={{ borderColor: color, background: `${color}1a` }}
+                style={{ borderColor: color, background: `color-mix(in srgb, ${color} 10%, transparent)` }}
               >
                 <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: color }} />
                 <span className="font-mono">{f.query}</span>
@@ -81,13 +81,13 @@ export function ToolFilterBar({ filters, states, countsInWindow, hasWindow, onCh
                   type="button"
                   title={f.scope === 'all' ? 'Searching name, input and results. Click to search name and input only.' : 'Searching name and input. Click to also search tool results.'}
                   onClick={() => toggleScope(i)}
-                  className={cn('rounded p-0.5 hover:bg-foreground/10', f.scope === 'all' ? 'text-foreground' : 'text-muted-foreground/50')}
+                  className={cn('rounded-sm p-0.5 hover:bg-foreground/10', f.scope === 'all' ? 'text-foreground' : 'text-muted-foreground/50')}
                   aria-pressed={f.scope === 'all'}
                   aria-label="Also search tool results"
                 >
                   <FileText className="h-3 w-3" />
                 </button>
-                <button type="button" onClick={() => remove(i)} className="rounded p-0.5 hover:bg-foreground/10" aria-label={`Remove filter ${f.query}`}>
+                <button type="button" onClick={() => remove(i)} className="rounded-sm p-0.5 hover:bg-foreground/10" aria-label={`Remove filter ${f.query}`}>
                   <X className="h-3 w-3" />
                 </button>
               </span>

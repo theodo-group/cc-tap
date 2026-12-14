@@ -106,34 +106,34 @@ export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: (
   const text = encodeURIComponent(caption)
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-5 text-[#fff7e6] sm:p-8 lg:flex-row lg:items-center lg:justify-center lg:gap-12 lg:overflow-hidden">
+    <div className="flex h-full min-h-0 flex-col gap-5 overflow-y-auto p-5 text-wrapped-cream sm:p-8 lg:flex-row lg:items-center lg:justify-center lg:gap-12 lg:overflow-hidden">
       <div className="flex min-h-0 shrink-0 items-center justify-center lg:h-full lg:shrink">
         <RecapCard
           data={data}
           name={name.trim()}
           logoDataUrl={logo}
           svgRef={svgRef}
-          className="wr-pop block h-auto w-full max-w-[420px] rounded-[20px] shadow-2xl ring-1 ring-white/15 lg:h-full lg:max-h-[760px] lg:w-auto lg:max-w-none"
+          className="wr-pop block h-auto w-full max-w-[420px] rounded-xl shadow-2xl ring-1 ring-wrapped-white/15 lg:h-full lg:max-h-[760px] lg:w-auto lg:max-w-none"
         />
       </div>
 
       <div className="flex w-full max-w-sm shrink-0 flex-col gap-4">
         <div className="wr-in" style={{ '--d': '300ms' } as React.CSSProperties}>
           <h2 className="text-3xl font-black tracking-tight">That’s your {data.year}.</h2>
-          <p className="mt-1 text-sm text-white/65">
-            Post the card. Whoever sees it is one <code className="font-mono text-[#fbbf24]">npx cc-tap wrapped</code> away from their own.
+          <p className="mt-1 text-sm text-wrapped-white/65">
+            Post the card. Whoever sees it is one <code className="font-mono text-wrapped-amber">npx cc-tap wrapped</code> away from their own.
           </p>
         </div>
 
         <div className="wr-in flex flex-col gap-2" style={{ '--d': '500ms' } as React.CSSProperties}>
-          <label htmlFor="wr-name" className="text-xs font-semibold uppercase tracking-wider text-white/55">Name on the card</label>
+          <label htmlFor="wr-name" className="text-xs font-semibold uppercase tracking-wider text-wrapped-white/55">Name on the card</label>
           <input
             id="wr-name"
             value={name}
             onChange={e => rename(e.target.value)}
             placeholder="Optional"
             maxLength={22}
-            className="rounded-xl border-2 border-white/20 bg-white/5 px-3 py-2 text-sm text-[#fff7e6] outline-none placeholder:text-white/35 focus:border-[#fbbf24]"
+            className="rounded-xl border-2 border-wrapped-white/20 bg-wrapped-white/5 px-3 py-2 text-sm text-wrapped-cream outline-none placeholder:text-wrapped-white/35 focus:border-wrapped-amber"
           />
         </div>
 
@@ -160,11 +160,11 @@ export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: (
           </a>
         </div>
 
-        <p className="min-h-5 text-sm text-[#fbbf24]" role="status">
+        <p className="min-h-5 text-sm text-wrapped-amber" role="status">
           {note && <span className="inline-flex items-center gap-1.5"><Check className="size-4" /> {note}</span>}
         </p>
 
-        <p className="text-xs leading-relaxed text-white/45">
+        <p className="text-xs leading-relaxed text-wrapped-white/45">
           X and LinkedIn open with the caption filled in: copy the image first, then paste it into the post.
           The card holds only the totals you see. No prompts, no file paths.
         </p>

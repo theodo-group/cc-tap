@@ -15,9 +15,9 @@ export interface GaugeWindow {
 }
 
 function thresholdColor(fraction: number) {
-  if (fraction >= 0.9) return { stroke: '#ef4444', text: 'text-red-500', glow: 'rgba(239,68,68,0.35)' }
-  if (fraction >= 0.7) return { stroke: '#f59e0b', text: 'text-amber-500', glow: 'rgba(245,158,11,0.35)' }
-  return { stroke: '#34d399', text: 'text-emerald-500', glow: 'rgba(52,211,153,0.30)' }
+  if (fraction >= 0.9) return { stroke: 'var(--tap-bad)', text: 'text-tap-bad', glow: 'color-mix(in srgb, var(--tap-bad) 35%, transparent)' }
+  if (fraction >= 0.7) return { stroke: 'var(--tap-warn)', text: 'text-tap-warn', glow: 'color-mix(in srgb, var(--tap-warn) 35%, transparent)' }
+  return { stroke: 'var(--tap-good)', text: 'text-tap-good', glow: 'color-mix(in srgb, var(--tap-good) 30%, transparent)' }
 }
 
 function useCountdown(resetMs: number | null): string | null {
@@ -87,7 +87,7 @@ export function UsageGauge({
             </>
           ) : (
             <>
-              <span className="text-2xl font-semibold text-emerald-500">Ready</span>
+              <span className="text-2xl font-semibold text-tap-good">Ready</span>
               <span className="text-[11px] uppercase tracking-wide text-muted-foreground">window idle</span>
             </>
           )}

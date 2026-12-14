@@ -32,7 +32,7 @@ export function BottomNav() {
             href={href}
             className={cn(
               'flex-1 flex flex-col items-center justify-center py-2.5 gap-1 transition-colors',
-              active ? 'text-sidebar-primary' : 'text-sidebar-foreground/40 hover:text-sidebar-foreground',
+              active ? 'text-primary' : 'text-sidebar-foreground/40 hover:text-sidebar-foreground',
             )}
           >
             <Icon className="w-4 h-4" />

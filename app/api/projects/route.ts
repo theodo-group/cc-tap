@@ -52,6 +52,7 @@ export async function GET() {
       (s, m) => s + (m.user_message_count ?? 0) + (m.assistant_message_count ?? 0), 0
     )
     const totalDuration = sessionList.reduce((s, m) => s + (m.duration_minutes ?? 0), 0)
+    const totalActive = sessionList.reduce((s, m) => s + (m.active_minutes ?? m.duration_minutes ?? 0), 0)
     const totalLinesAdded = sessionList.reduce((s, m) => s + (m.lines_added ?? 0), 0)
     const totalLinesRemoved = sessionList.reduce((s, m) => s + (m.lines_removed ?? 0), 0)
     const totalFilesModified = sessionList.reduce((s, m) => s + (m.files_modified ?? 0), 0)
@@ -85,6 +86,7 @@ export async function GET() {
       session_count: sessionList.length,
       total_messages: totalMessages,
       total_duration_minutes: totalDuration,
+      total_active_minutes: totalActive,
       total_lines_added: totalLinesAdded,
       total_lines_removed: totalLinesRemoved,
       total_files_modified: totalFilesModified,

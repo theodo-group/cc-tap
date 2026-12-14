@@ -101,28 +101,28 @@ export default function ActivityPage() {
                 value={data.streaks.current}
                 sub="consecutive days"
                 icon={Flame}
-                color="#f97316"
+                color="var(--tap-series-1)"
               />
               <StatTile
                 label="Longest Streak"
                 value={data.streaks.longest}
                 sub="personal best"
                 icon={Zap}
-                color="var(--viz-sky)"
+                color="var(--tap-series-2)"
               />
               <StatTile
                 label="Active Days"
                 value={data.total_active_days}
                 sub="total days with activity"
                 icon={TrendingUp}
-                color="#a78bfa"
+                color="var(--tap-series-4)"
               />
               <StatTile
                 label="Most Active Day"
                 value={data.most_active_day ? data.most_active_day.slice(5) : '—'}
                 sub={data.most_active_day_msgs ? `${data.most_active_day_msgs.toLocaleString()} ${pluralize(data.most_active_day_msgs, 'message')}` : 'no data'}
                 icon={Star}
-                color="#34d399"
+                color="var(--tap-good)"
               />
             </div>
 

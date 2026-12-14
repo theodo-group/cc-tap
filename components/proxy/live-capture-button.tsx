@@ -37,7 +37,7 @@ function CopyButton({ text }: { text: string }) {
       }}
       aria-label="Copy to clipboard"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? <Check className="h-3.5 w-3.5 text-tap-good" /> : <Copy className="h-3.5 w-3.5" />}
     </Button>
   )
 }
@@ -78,22 +78,27 @@ export function LiveCaptureButton() {
         <Button
           variant="outline"
           size="sm"
-          className="gap-2"
-          aria-label="Live capture"
+          className={cn(
+            'gap-2',
+            running && 'border-tap-good/50 bg-tap-good/10 hover:bg-tap-good/15 dark:border-tap-good/50 dark:bg-tap-good/10 dark:hover:bg-tap-good/15',
+          )}
+          aria-label={running ? 'Live capture is on' : 'Live capture is off'}
+          title={running ? 'Live capture is on' : 'Live capture is off'}
         >
           <span className="relative flex h-2 w-2">
             {running && (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tap-good opacity-60" />
             )}
             <span
               className={cn(
                 'relative inline-flex h-2 w-2 rounded-full',
-                running ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                running ? 'bg-tap-good' : 'bg-muted-foreground/40',
               )}
             />
           </span>
           <Radio className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Live Capture</span>
+          {running && <span className="hidden text-[11px] font-semibold text-tap-good sm:inline">On</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-0">
@@ -102,7 +107,7 @@ export function LiveCaptureButton() {
             <span
               className={cn(
                 'inline-flex h-2 w-2 rounded-full',
-                running ? 'bg-emerald-500' : 'bg-muted-foreground/40',
+                running ? 'bg-tap-good' : 'bg-muted-foreground/40',
               )}
             />
             <span className="text-sm font-medium">

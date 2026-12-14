@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
     return basePath ? [{ source: '/', destination: basePath, basePath: false, permanent: false }] : [];
   },
   compress: true,
+  devIndicators: false,
   output: 'standalone',
   outputFileTracingRoot: packageRoot,
   outputFileTracingExcludes: {

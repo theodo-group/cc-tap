@@ -17,14 +17,14 @@ export function DayOfWeekChart({ data }: Props) {
           <XAxis dataKey="day" tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} />
           <YAxis tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} width={28} />
           <Tooltip
-            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 4, fontSize: 12 }}
+            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
             formatter={(val: number | undefined) => [(val ?? 0).toLocaleString(), 'messages']}
           />
-          <Bar dataKey="count" radius={[3, 3, 0, 0]}>
+          <Bar dataKey="count" radius={[2, 2, 0, 0]}>
             {data.map((d, i) => (
               <Cell
                 key={i}
-                fill={d.count === max ? '#d97706' : d.count > max * 0.6 ? '#d97706aa' : '#d9770640'}
+                fill={d.count === max ? 'var(--primary)' : d.count > max * 0.6 ? 'color-mix(in srgb, var(--primary) 67%, transparent)' : 'color-mix(in srgb, var(--primary) 25%, transparent)'}
               />
             ))}
           </Bar>

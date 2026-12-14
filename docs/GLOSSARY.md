@@ -14,7 +14,7 @@ aliases (see [ARCHITECTURE.md](./ARCHITECTURE.md#boundaries)), which the entry n
 
 ## Product
 
-- **cc-tap**: the product, its npm package and its CLI. *Not*: "Claude Code Lens" (`app/layout.tsx`, `bin/cli.js`), "CC Tap" (`sidebar-logo.tsx`), "claude-code-lens", "cc-lens", "cc-board", "Claude Code Analytics" (page subtitles). The `~/.cc-lens/` folder, `CC_LENS_*` variables and `.cclens*.json` files keep the old name for compatibility; see [PRODUCT.md](./PRODUCT.md#principles).
+- **cc-tap**: the product, its npm package and its CLI. *Not*: "Claude Code Lens" (`app/layout.tsx`, `bin/cli.js`), "CC Tap" (`sidebar-logo.tsx`), "claude-code-lens", "cc-lens", "cc-board", "Claude Code Analytics". The `~/.cc-lens/` folder, `CC_LENS_*` variables and `.cclens*.json` files keep the old name for compatibility; see [PRODUCT.md](./PRODUCT.md#principles).
 
 ## Sessions and turns
 
@@ -26,6 +26,8 @@ aliases (see [ARCHITECTURE.md](./ARCHITECTURE.md#boundaries)), which the entry n
 - **Response**: one API response, which Claude Code splits over several assistant lines that repeat its usage; its usage counts once, at its largest. *Code*: `responseKey` (message id plus request id), `ResponseTracker`, `maxUsage`, `responseUsageByLastLine` in `lib/response-usage.ts`. *Not*: "assistant message" (`SessionMeta.assistant_message_count` counts lines, and the session page captions it "Assistant messages" under "Turns").
 - **Human prompt**: a user line a person typed, excluding tool results, meta lines, task notifications, `promptSource: 'system'` lines and text starting with `<`. *Code*: `humanPromptText` in `lib/transcript-scan.ts`; `PromptTick`.
 - **Time window**: a `{ from, to }` range that narrows the Sessions list or a session page to part of a run, kept in the `from`/`to` URL params. *Code*: `TimeWindow`, `windowFromSearch` in `lib/time-window.ts`; `sliceSession`, `summarizeWindow` in `lib/session-ledger.ts`; `TimeWindowFilter` in `components/sessions/time-window-filter.tsx`. *Not*: the Overview date range, a usage window, or "range"; the Sessions filter's "5 hours" mode is a time window, not the usage window.
+- **Active time**: the part of a session spent working: the gaps between its human prompts and responses, leaving out any gap over 15 minutes. Sessions and Projects show it instead of the time from first to last message, which counts a session left open overnight. *Code*: `activeMinutes`, `ACTIVE_GAP_LIMIT_MS` in `lib/active-time.ts`; `SessionMeta.active_minutes`, `SessionMetrics.active_minutes`, `ProjectSummary.total_active_minutes`. *Not*: `duration_minutes`, which is still first to last message.
+- **Continuation**: a session that starts at the same moment, in the same project, as another one, because it was resumed or forked from it and copied its first messages. *Code*: `findContinuations` in `lib/session-continuations.ts`.
 - **History entry**: one line of `~/.claude/history.jsonl`, a prompt or slash command typed in any session. *Code*: `HistoryEntry`; `readHistory` in `lib/claude-reader.ts`. *Not*: "command"; a human prompt, which is read from transcripts.
 
 ## Agents and workflows

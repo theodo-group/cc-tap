@@ -9,6 +9,7 @@ import {
   Legend,
   type TooltipContentProps,
 } from 'recharts'
+import { seriesColor } from '@/lib/series-color'
 import type { ModelUsage } from '@/types/claude'
 import { formatTokens } from '@/lib/decode'
 import { modelLabel } from '@/lib/model-label'
@@ -16,19 +17,6 @@ import { modelLabel } from '@/lib/model-label'
 interface Props {
   modelUsage: Record<string, ModelUsage>
 }
-
-const MODEL_COLORS = [
-  '#d97706',
-  '#34d399',
-  '#2563eb',
-  '#a78bfa',
-  '#fbbf24',
-  '#ef4444',
-  '#06b6d4',
-  '#84cc16',
-  '#f97316',
-  '#ec4899',
-]
 
 function shortModelName(model: string): string {
   const label = modelLabel(model)
@@ -41,7 +29,7 @@ function CustomTooltip({ active, payload }: Partial<TooltipContentProps<number, 
   if (!active || !payload?.length) return null
   const { name, value } = payload[0]
   return (
-    <div className="bg-card border border-border rounded px-3 py-2 text-[13px]">
+    <div className="bg-card border border-border rounded-sm px-3 py-2 text-[13px]">
       <p className="text-muted-foreground">{name}</p>
       <p className="text-foreground font-bold">{formatTokens(value)} tokens</p>
     </div>
@@ -79,7 +67,7 @@ export function ModelBreakdownDonut({ modelUsage }: Props) {
           strokeWidth={0}
         >
           {data.map((_, i) => (
-            <Cell key={i} fill={MODEL_COLORS[i % MODEL_COLORS.length]} />
+            <Cell key={i} fill={seriesColor(i)} />
           ))}
         </Pie>
         <Tooltip content={<CustomTooltip />} />

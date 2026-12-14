@@ -1,10 +1,7 @@
 import type { ArchetypeId, MasteryAxis } from '@/lib/wrapped'
 
-// Colors come in as plain values (never CSS variables) so the same drawings
-// survive the share card's SVG-to-PNG export.
-
-export const INK = '#15110f'
-export const CREAM = '#fff7e6'
+export const INK = 'var(--wrapped-ink)'
+export const CREAM = 'var(--wrapped-cream)'
 
 export interface ArtColors {
   ink: string
@@ -285,7 +282,7 @@ const ring = (n: number, r: number, cx: number, cy: number) =>
   Array.from({ length: n }, (_, i) => polar(i, n, r, cx, cy).map(v => v.toFixed(1)).join(',')).join(' ')
 
 export const RANK_COLORS = {
-  F: '#a8a29e', E: '#86efac', D: '#7dd3fc', C: '#c4b5fd', B: '#f9a8d4', A: '#fb923c', S: '#fbbf24', SS: '#fb7185', SSS: '#e879f9', G: '#bef264',
+  F: 'var(--wrapped-pebble)', E: 'var(--wrapped-mint)', D: 'var(--wrapped-ice)', C: 'var(--wrapped-lavender)', B: 'var(--wrapped-blush)', A: 'var(--wrapped-apricot)', S: 'var(--wrapped-amber)', SS: 'var(--wrapped-rose)', SSS: 'var(--wrapped-orchid)', G: 'var(--wrapped-lime)',
 } as const
 
 export function Radar({ axes, ink, fill, line, x, y, size, className, labelSize = 15, fontFamily }: {

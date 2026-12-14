@@ -30,7 +30,7 @@ export default function SettingsPage() {
       <TopBar title="Settings" subtitle="Claude Code's settings and cc-tap's own" />
       <div className="p-4 md:p-6 space-y-6 t-stagger-group">
         <SectionHeading title="Claude Code" description="Read-only: cc-tap never changes these files." />
-        {error && <p className="text-[#f87171] text-sm font-mono">Error: {String(error)}</p>}
+        {error && <p className="text-tap-bad text-sm font-mono">Error: {String(error)}</p>}
         {data ? <RetentionCard retention={data.retention} /> : !error && <Skeleton className="h-56 rounded-xl" />}
         <EffectiveSettingsCard />
         {data ? <StorageCard storage={data.storage} claudeDir={data.app.claude_dir} /> : !error && <Skeleton className="h-48 rounded-xl" />}

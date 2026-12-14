@@ -158,7 +158,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
               {jumps.down.delta < 0 && <> · biggest drop −{formatTokens(-jumps.down.delta)} at turn {jumps.down.assistantOrdinal}</>}
             </span>
           )}
-          {visibleMarks.length > 0 && <span className="text-amber-500"> · {visibleMarks.length} compaction{visibleMarks.length === 1 ? '' : 's'}</span>}
+          {visibleMarks.length > 0 && <span className="text-tap-warn"> · {visibleMarks.length} compaction{visibleMarks.length === 1 ? '' : 's'}</span>}
           {win && <span className="text-muted-foreground"> · in the selected window</span>}
         </div>
 
@@ -186,7 +186,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
                 {active.length > 0 && (
                   <button
                     type="button"
-                    className="mb-1 w-full rounded px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted"
+                    className="mb-1 w-full rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted"
                     onClick={() => setPicked([])}
                   >
                     Clear all
@@ -195,10 +195,10 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
                 {agents.map(a => {
                   const on = active.includes(a.id)
                   return (
-                    <div key={a.id} className="flex items-center gap-1 rounded hover:bg-muted">
+                    <div key={a.id} className="flex items-center gap-1 rounded-sm hover:bg-muted">
                       <button
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1.5 text-left text-sm"
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm"
                         style={{ paddingLeft: 8 + a.depth * 12 }}
                         onClick={() => togglePick(a.id)}
                       >
@@ -208,7 +208,7 @@ export function ContextTab({ sessionId, replay, timeline, window: win, onWindowC
                       </button>
                       <button
                         type="button"
-                        className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                        className="mr-1 shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-background hover:text-foreground"
                         title="Open the conversation at this agent"
                         aria-label={`Open the conversation at ${a.description}`}
                         onClick={() => {

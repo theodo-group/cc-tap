@@ -3,21 +3,24 @@
 import { Fragment, useMemo } from 'react'
 import { format, startOfWeek, addDays, eachWeekOfInterval } from 'date-fns'
 import type { DailyActivity } from '@/types/claude'
-import { useTheme } from '@/components/theme-provider'
 import { pluralize } from '@/lib/decode'
 
 interface Props {
   data: DailyActivity[]
 }
 
-const DARK_SHADES  = ['#1e2128', '#1e3a2f', '#16a34a', '#22c55e', '#86efac']
-const LIGHT_SHADES = ['#d4d4d8', '#86efac', '#4ade80', '#16a34a', '#14532d']
+const SHADES = [
+  'var(--muted)',
+  'color-mix(in srgb, var(--tap-good) 25%, transparent)',
+  'color-mix(in srgb, var(--tap-good) 50%, transparent)',
+  'color-mix(in srgb, var(--tap-good) 75%, transparent)',
+  'var(--tap-good)',
+]
 
 const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', '']
 
 export function ActivityHeatmap({ data }: Props) {
-  const { theme } = useTheme()
-  const shades = theme === 'dark' ? DARK_SHADES : LIGHT_SHADES
+  const shades = SHADES
 
   function getShade(count: number, max: number): string {
     if (count === 0) return shades[0]
@@ -81,7 +84,7 @@ export function ActivityHeatmap({ data }: Props) {
               return (
                 <div
                   key={`c-${wi}-${di}`}
-                  className="aspect-square min-h-[6px] w-full min-w-0 rounded-[3px] cursor-default transition-colors"
+                  className="aspect-square min-h-[6px] w-full min-w-0 rounded-xs cursor-default transition-colors"
                   style={{ backgroundColor: getShade(day.count, maxCount || 1) }}
                   title={`${day.dateStr}: ${day.count} ${pluralize(day.count, 'message')}`}
                 />
@@ -94,7 +97,7 @@ export function ActivityHeatmap({ data }: Props) {
       <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-2">
         <span className="text-xs text-muted-foreground">Less</span>
         {shades.map((s, i) => (
-          <div key={i} className="h-3 w-3 shrink-0 rounded-[3px]" style={{ backgroundColor: s }} />
+          <div key={i} className="h-3 w-3 shrink-0 rounded-xs" style={{ backgroundColor: s }} />
         ))}
         <span className="text-xs text-muted-foreground">More</span>
       </div>

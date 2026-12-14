@@ -11,7 +11,6 @@ import {
   ResponsiveContainer,
   type TooltipContentProps,
 } from 'recharts'
-import { useTheme } from '@/components/theme-provider'
 import { pluralize } from '@/lib/decode'
 
 interface Props {
@@ -24,7 +23,7 @@ function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<n
   const period = hour < 12 ? 'AM' : 'PM'
   const h12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour
   return (
-    <div className="bg-card border border-border rounded-lg px-3 py-2 text-[13px]">
+    <div className="bg-card border border-border rounded-md px-3 py-2 text-[13px]">
       <p className="text-muted-foreground">{h12}:00 {period}</p>
       <p className="text-primary font-bold">{payload[0].value} {pluralize(payload[0].value, 'session')}</p>
     </div>
@@ -32,9 +31,6 @@ function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<n
 }
 
 export function PeakHoursChart({ hourCounts }: Props) {
-  const { theme } = useTheme()
-  const isDark = theme === 'dark'
-
   const data = Array.from({ length: 24 }, (_, i) => ({
     hour: String(i),
     count: hourCounts[String(i)] ?? 0,
@@ -43,9 +39,9 @@ export function PeakHoursChart({ hourCounts }: Props) {
   const sorted = [...data].sort((a, b) => b.count - a.count)
   const top3Hours = new Set(sorted.slice(0, 3).map(d => d.hour))
 
-  const topFill    = isDark ? '#d97706' : '#f59e0b'
-  const normalFill = isDark ? '#78350f' : '#fde68a'
-  const strokeColor = isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.4)'
+  const topFill    = 'var(--primary)'
+  const normalFill = 'color-mix(in srgb, var(--primary) 30%, transparent)'
+  const strokeColor = 'var(--border)'
 
   return (
     <div>
@@ -66,7 +62,7 @@ export function PeakHoursChart({ hourCounts }: Props) {
             }}
           />
           <YAxis hide />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(180,83,9,0.08)' }} />
+          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'color-mix(in srgb, var(--primary) 8%, transparent)' }} />
           <Bar dataKey="count" radius={[2, 2, 0, 0]} maxBarSize={14}
                stroke={strokeColor} strokeWidth={0.75}>
             {data.map(d => (

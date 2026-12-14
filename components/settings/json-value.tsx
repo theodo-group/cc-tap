@@ -1,11 +1,11 @@
 export function JsonValue({ value }: { value: unknown }) {
   if (value === null) return <span className="text-muted-foreground">null</span>
   if (typeof value === 'boolean')
-    return <span className="text-amber-700 dark:text-[#fbbf24]">{String(value)}</span>
+    return <span className="text-tap-warn">{String(value)}</span>
   if (typeof value === 'number')
-    return <span className="text-emerald-700 dark:text-[#6ee7b7]">{value}</span>
+    return <span className="text-tap-good">{value}</span>
   if (typeof value === 'string')
-    return <span className="text-orange-400 dark:text-[#f9a875]">&quot;{value}&quot;</span>
+    return <span className="text-primary">&quot;{value}&quot;</span>
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-muted-foreground">[]</span>
     return (
@@ -33,7 +33,7 @@ export function JsonValue({ value }: { value: unknown }) {
           {entries.map(([k, v], i) => (
             <div key={k}>
               <span className="text-muted-foreground">&quot;</span>
-              <span className="text-blue-700 dark:text-[#93c5fd]">{k}</span>
+              <span className="text-tap-series-2">{k}</span>
               <span className="text-muted-foreground">&quot;</span>
               <span className="text-muted-foreground/60">: </span>
               <JsonValue value={v} />

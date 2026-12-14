@@ -19,10 +19,10 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DateRangePicker, type DateRange } from '@/components/ui/date-range-picker'
+import { TopBar } from '@/components/layout/top-bar'
 import type { StatsCache, DailyActivity } from '@/types/claude'
 import type { SessionWithFacet, ProjectSummary } from '@/types/claude'
 import { format, subDays } from 'date-fns'
-import { useTheme } from '@/components/theme-provider'
 
 interface ApiResponse {
   stats: StatsCache
@@ -88,7 +88,6 @@ function estimatedCostOf(session: SessionWithFacet): number {
 }
 
 export function OverviewClient() {
-  const { theme } = useTheme()
   const [datePreset, setDatePreset] = useState<DatePreset>('30d')
   const [customRange, setCustomRange] = useState<CustomRange>({})
 
@@ -117,24 +116,44 @@ export function OverviewClient() {
     ? format(customRange.to!, 'MM/dd/yyyy')
     : format(new Date(), 'MM/dd/yyyy')
 
+  const rangeControls = (
+    <>
+      <Tabs
+        value={usingCustom ? '' : datePreset}
+        onValueChange={v => {
+          setDatePreset(v as DatePreset)
+          setCustomRange({})
+        }}
+      >
+        <TabsList className="group-data-[orientation=horizontal]/tabs:h-8">
+          <TabsTrigger value="7d">7d</TabsTrigger>
+          <TabsTrigger value="30d">30d</TabsTrigger>
+          <TabsTrigger value="90d">90d</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <DateRangePicker value={customRange} onChange={setCustomRange} />
+    </>
+  )
+  const stored = data?.computed ? `${formatBytes(data.computed.storageBytes)} stored` : null
+  const subtitle = !stored ? 'Loading…' : projectsData ? `${projectCount} ${pluralize(projectCount, 'project')} · ${stored}` : stored
+  const header = <TopBar title="Overview" subtitle={subtitle} actions={rangeControls} />
+
   if (error) {
     return (
-      <div className="px-6 py-6 text-destructive text-sm font-mono">
-        ✗ error loading data: {String(error)}
-      </div>
+      <>
+        {header}
+        <div className="px-6 py-6 text-destructive text-sm font-mono">
+          ✗ error loading data: {String(error)}
+        </div>
+      </>
     )
   }
 
   if (isLoading || !data || !data.computed) {
     return (
+      <>
+      {header}
       <div className="px-6 py-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-7 w-32" />
-            <Skeleton className="h-4 w-56" />
-          </div>
-          <Skeleton className="h-9 w-48" />
-        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}
         </div>
@@ -143,6 +162,7 @@ export function OverviewClient() {
           <Skeleton className="h-72 rounded-xl" />
         </div>
       </div>
+      </>
     )
   }
 
@@ -222,6 +242,7 @@ export function OverviewClient() {
           session_count: 0,
           total_messages: 0,
           total_duration_minutes: 0,
+          total_active_minutes: 0,
           total_lines_added: 0,
           total_lines_removed: 0,
           total_files_modified: 0,
@@ -241,6 +262,7 @@ export function OverviewClient() {
         existing.session_count += 1
         existing.total_messages += (session.user_message_count ?? 0) + (session.assistant_message_count ?? 0)
         existing.total_duration_minutes += session.duration_minutes ?? 0
+        existing.total_active_minutes += session.active_minutes ?? session.duration_minutes ?? 0
         existing.estimated_cost += estimatedCostOf(session)
         existing.input_tokens += session.input_tokens ?? 0
         existing.output_tokens += session.output_tokens ?? 0
@@ -307,12 +329,12 @@ export function OverviewClient() {
     }
   })()
 
-  const inputBlue = theme === 'light' ? '#1d4ed8' : '#60a5fa'
+  const inputBlue = 'var(--tap-series-2)'
   const tokenSegs = [
     { label: 'input',       value: rangeMetrics.totalInputTokens,      color: inputBlue },
-    { label: 'output',      value: rangeMetrics.totalOutputTokens,     color: '#d97706' },
-    { label: 'cache read',  value: rangeMetrics.totalCacheReadTokens,  color: '#34d399' },
-    { label: 'cache write', value: rangeMetrics.totalCacheWriteTokens, color: '#a78bfa' },
+    { label: 'output',      value: rangeMetrics.totalOutputTokens,     color: 'var(--primary)' },
+    { label: 'cache read',  value: rangeMetrics.totalCacheReadTokens,  color: 'var(--tap-good)' },
+    { label: 'cache write', value: rangeMetrics.totalCacheWriteTokens, color: 'var(--tap-series-4)' },
   ]
   const totalTokens =
     rangeMetrics.totalInputTokens +
@@ -323,34 +345,10 @@ export function OverviewClient() {
     rangeMetrics.messageTrend !== undefined && !isNaN(rangeMetrics.messageTrend)
 
   return (
+    <>
+    {header}
     <div className="t-stagger-group space-y-4 bg-background px-4 py-6 md:px-6">
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">Overview</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {projectCount} {pluralize(projectCount, 'project')} · {formatBytes(computed.storageBytes)} stored
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Tabs
-            value={usingCustom ? '' : datePreset}
-            onValueChange={v => {
-              setDatePreset(v as DatePreset)
-              setCustomRange({})
-            }}
-          >
-            <TabsList>
-              <TabsTrigger value="7d">7d</TabsTrigger>
-              <TabsTrigger value="30d">30d</TabsTrigger>
-              <TabsTrigger value="90d">90d</TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <DateRangePicker value={customRange} onChange={setCustomRange} />
-
-        </div>
-      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -369,7 +367,7 @@ export function OverviewClient() {
           description={`${rangeMetrics.activeDays} active days`}
           trend={rangeMetrics.messageTrend}
           sparkData={rangeMetrics.messageSpark}
-          accentColor="#d97706"
+          accentColor="var(--primary)"
         />
         <StatCard
           title="Tokens Used"
@@ -389,7 +387,8 @@ export function OverviewClient() {
           description={`$${rangeMetrics.totalCacheSavings.toFixed(2)} saved via cache`}
           trend={rangeMetrics.costTrend}
           sparkData={rangeMetrics.costSpark}
-          accentColor="#34d399"
+          accentColor="var(--tap-good)"
+          goodWhen="down"
         />
 
         <Card className="sm:col-span-2 lg:col-span-3">
@@ -399,7 +398,7 @@ export function OverviewClient() {
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle>Usage Over Time</CardTitle>
                   {hasMessageTrend && (
-                    <Delta value={rangeMetrics.messageTrend!} variant="badge">
+                    <Delta value={rangeMetrics.messageTrend!} variant="badge" goodWhen="none">
                       <DeltaIcon variant="trend" />
                       <DeltaValue />
                     </Delta>
@@ -409,7 +408,7 @@ export function OverviewClient() {
                   Messages and sessions — last {chartDays} {pluralize(chartDays, 'day')}
                 </CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <BarChart3 />
               </span>
             </div>
@@ -431,7 +430,7 @@ export function OverviewClient() {
                 <CardTitle>Model Distribution</CardTitle>
                 <CardDescription>Tokens by model</CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <PieChart />
               </span>
             </div>
@@ -452,7 +451,7 @@ export function OverviewClient() {
                 <CardTitle>Peak Hours</CardTitle>
                 <CardDescription>Activity by hour of day in selected range</CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <Clock />
               </span>
             </div>
@@ -469,7 +468,7 @@ export function OverviewClient() {
                 <CardTitle>Project Activity</CardTitle>
                 <CardDescription>Distribution across projects in selected range</CardDescription>
               </div>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
                 <FolderGit2 />
               </span>
             </div>
@@ -495,7 +494,7 @@ export function OverviewClient() {
               <CardTitle>Token Breakdown</CardTitle>
               <CardDescription>Distribution across token types in selected range</CardDescription>
             </div>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
               <Coins />
             </span>
           </div>
@@ -547,7 +546,7 @@ export function OverviewClient() {
               <CardTitle>Recent Sessions</CardTitle>
               <CardDescription>Your latest Claude Code conversations in selected range</CardDescription>
             </div>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/50 text-muted-foreground [&_svg]:size-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted/50 text-muted-foreground [&_svg]:size-4">
               <MessagesSquare />
             </span>
           </div>
@@ -566,5 +565,6 @@ export function OverviewClient() {
       </Card>
 
     </div>
+    </>
   )
 }
