@@ -3,8 +3,8 @@
 // paths to disk from a file somebody else made: nothing outside this list is
 // ever packed or unpacked.
 //
-// Paths are relative to the session, `/`-separated, and mirror where Claude Code
-// keeps a session's files (lib/subagent-files.ts):
+// Session paths are `/`-separated and mirror where Claude Code keeps a session's
+// files (lib/subagent-files.ts):
 //
 //   transcript.jsonl                                      the orchestrator
 //   subagents/agent-<id>.jsonl|.meta.json                 Agent / Task sub-agents
@@ -14,8 +14,11 @@
 //   workflows/scripts/<name>.js                           script of an inline workflow
 
 const BUNDLE_FORMAT = 'cc-tap-session-bundle'
-const BUNDLE_VERSION = 1
-const BUNDLE_EXTENSION = '.cctap'
+const BUNDLE_VERSION = 2
+const BUNDLE_EXTENSION = '.zip'
+const README_PATH = 'README.txt'
+const MANIFEST_PATH = 'manifest.json'
+const SESSION_DIR = 'session'
 const TRANSCRIPT_PATH = 'transcript.jsonl'
 
 const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/
@@ -38,4 +41,7 @@ function isSessionId(value) {
   return typeof value === 'string' && SESSION_ID_RE.test(value)
 }
 
-module.exports = { BUNDLE_FORMAT, BUNDLE_VERSION, BUNDLE_EXTENSION, TRANSCRIPT_PATH, isBundlePath, isSessionId }
+module.exports = {
+  BUNDLE_FORMAT, BUNDLE_VERSION, BUNDLE_EXTENSION, README_PATH, MANIFEST_PATH, SESSION_DIR, TRANSCRIPT_PATH,
+  isBundlePath, isSessionId,
+}

@@ -1,28 +1,28 @@
-// A session bundle: one session's transcripts, redacted (lib/bundle-redact.ts)
-// and packed into a single file a colleague opens with `cc-tap --open <file>`
-// (bin/session-bundle.js). It carries what the session page reads from disk:
-// the orchestrator's transcript, the sub-agent and Workflow transcripts, and
-// the Workflow records. Raw API captures stay out: they live in the capture
-// store, not with the session, and repeat the whole context on every request.
-
 import os from 'os'
 import path from 'path'
 import { readdir, readFile } from 'fs/promises'
-import { gzipSync } from 'zlib'
 import { findSessionJSONL } from '@/lib/claude-reader'
 import { sessionDir } from '@/lib/subagent-files'
 import { projectDisplayName } from '@/lib/decode'
-import { createRedactor, type RedactionCounts, type Redactor, type RedactorIdentity } from '@/lib/bundle-redact'
+import {
+  createRedactor, maskedSummary, type RedactionCounts, type Redactor, type RedactorIdentity,
+} from '@/lib/bundle-redact'
 
-// The allowlist is plain CommonJS shared with the CLI, which unpacks the bundle
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const paths = require('../bin/bundle-paths.js') as {
   BUNDLE_FORMAT: string
   BUNDLE_VERSION: number
   BUNDLE_EXTENSION: string
+  README_PATH: string
+  MANIFEST_PATH: string
+  SESSION_DIR: string
   TRANSCRIPT_PATH: string
   isBundlePath: (value: unknown) => boolean
   isSessionId: (value: unknown) => boolean
+}
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { zipSync } = require('../bin/zip.js') as {
+  zipSync: (files: { name: string; data: string }[], modified?: Date) => Buffer
 }
 
 export interface BundleFile {
@@ -31,13 +31,16 @@ export interface BundleFile {
   text: string
 }
 
-export interface SessionBundle {
+export interface BundleManifest {
   format: string
   version: number
   exported_at: string
   session: { id: string; project: string; title?: string }
   /** what the redaction masked, so the exporter can see it did something */
   redaction: RedactionCounts
+}
+
+export interface SessionBundle extends BundleManifest {
   files: BundleFile[]
 }
 
@@ -143,13 +146,86 @@ export async function buildSessionBundle(
   }
 }
 
-/** The bytes of the bundle file */
-export function encodeBundle(bundle: SessionBundle): Buffer {
-  return gzipSync(JSON.stringify(bundle), { level: 6 })
+const PACKAGE_PAGE = 'https://www.npmjs.com/package/cc-tap'
+
+function bundleName(bundle: BundleManifest): string {
+  const project = bundle.session.project.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 40)
+  return ['cc-tap-session', project, bundle.session.id.slice(0, 8)].filter(Boolean).join('-')
 }
 
-/** `<project>-<first 8 of the id>.cctap`, safe as a file name and in a header */
-export function bundleFilename(bundle: SessionBundle): string {
-  const project = bundle.session.project.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 40)
-  return `${project || 'session'}-${bundle.session.id.slice(0, 8)}${paths.BUNDLE_EXTENSION}`
+export function bundleFilename(bundle: BundleManifest): string {
+  return `${bundleName(bundle)}${paths.BUNDLE_EXTENSION}`
+}
+
+const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim()
+
+export function bundleReadme(bundle: BundleManifest): string {
+  const { session } = bundle
+  const facts = [
+    session.title && `Session    ${oneLine(session.title).slice(0, 64)}`,
+    session.project && `Project    ${oneLine(session.project)}`,
+    `Exported   ${bundle.exported_at.slice(0, 16).replace('T', ' ')} UTC`,
+    `Id         ${session.id}`,
+  ].filter(Boolean)
+
+  return `A Claude Code session, shared with cc-tap
+=========================================
+
+${facts.join('\n')}
+
+
+HOW TO OPEN IT
+
+You need Node.js 24 or newer (https://nodejs.org). In a terminal, run:
+
+    npx cc-tap@latest --open <path>
+
+<path> is this folder, or the zip it came in:
+
+    ${bundleFilename(bundle)}
+
+To fill it in, type the command up to "--open ", then drag the folder or
+the zip into the terminal window.
+
+cc-tap opens in your browser on this session, with its replay, agents,
+context and costs. It runs on your machine: nothing is uploaded, your own
+Claude Code history is not read, and the copy cc-tap unpacks is deleted
+when you stop it.
+
+
+WHAT IS IN THIS FOLDER
+
+${paths.README_PATH.padEnd(15)}this file
+${paths.MANIFEST_PATH.padEnd(15)}which session this is, and what was masked
+${`${paths.SESSION_DIR}/`.padEnd(15)}the transcripts of the session, of its sub-agents and of its
+               workflow runs, as Claude Code wrote them: one JSON object
+               per line. Raw API captures are not included.
+
+
+WHAT WAS MASKED
+
+${maskedSummary(bundle.redaction)}
+
+Before the export, cc-tap masked API keys, tokens and passwords that
+match a known pattern, e-mail addresses, and the home directory and user
+name of the person who exported it. Images and other attachments were
+removed.
+
+Prompts, code, file contents and command output are readable, and a
+secret with no recognisable shape is not caught. Pass this on only to
+someone who may see the project.
+
+
+cc-tap: ${PACKAGE_PAGE}
+`
+}
+
+export function encodeBundle(bundle: SessionBundle): Buffer {
+  const { files, ...manifest } = bundle
+  const root = bundleName(bundle)
+  return zipSync([
+    { name: `${root}/${paths.README_PATH}`, data: bundleReadme(bundle) },
+    { name: `${root}/${paths.MANIFEST_PATH}`, data: JSON.stringify(manifest, null, 2) + '\n' },
+    ...files.map(f => ({ name: `${root}/${paths.SESSION_DIR}/${f.path}`, data: f.text })),
+  ], new Date(bundle.exported_at))
 }

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Check, Copy, Download, Loader2, Share2 } from 'lucide-react'
 import { apiFetch } from '@/lib/base-path'
 import { formatBytes } from '@/lib/decode'
-import type { RedactionCounts } from '@/lib/bundle-redact'
+import { maskedSummary, type RedactionCounts } from '@/lib/bundle-redact'
 import { Button } from '@/components/ui/button'
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
@@ -19,16 +19,6 @@ interface Exported {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
-function maskedSummary(r: RedactionCounts): string {
-  const parts = [
-    r.secrets > 0 && plural(r.secrets, 'secret'),
-    r.emails > 0 && plural(r.emails, 'e-mail address', 'e-mail addresses'),
-    r.home_paths > 0 && plural(r.home_paths, 'home path'),
-    r.attachments > 0 && plural(r.attachments, 'attachment'),
-  ].filter(Boolean)
-  return parts.length > 0 ? `Masked ${parts.join(', ')}.` : 'Nothing matched the redaction patterns.'
-}
-
 /** Export the session as a redacted bundle a colleague opens with `cc-tap --open` */
 export function ShareSessionButton({ sessionId }: { sessionId: string }) {
   const [busy, setBusy] = useState(false)
@@ -36,7 +26,7 @@ export function ShareSessionButton({ sessionId }: { sessionId: string }) {
   const [exported, setExported] = useState<Exported | null>(null)
   const [copied, setCopied] = useState(false)
 
-  const command = `npx cc-tap --open ${exported?.name ?? '<file>.cctap'}`
+  const command = `npx cc-tap@latest --open ${exported?.name ?? '<bundle>.zip'}`
 
   async function download() {
     setBusy(true)
@@ -48,7 +38,7 @@ export function ShareSessionButton({ sessionId }: { sessionId: string }) {
         throw new Error(err?.error ?? `Export failed (${res.status})`)
       }
       const blob = await res.blob()
-      const name = res.headers.get('X-CC-Tap-Bundle-Name') ?? `session-${sessionId.slice(0, 8)}.cctap`
+      const name = res.headers.get('X-CC-Tap-Bundle-Name') ?? `cc-tap-session-${sessionId.slice(0, 8)}.zip`
       let redaction: RedactionCounts | null = null
       try { redaction = JSON.parse(res.headers.get('X-CC-Tap-Redaction') ?? 'null') } catch { /* shown without counts */ }
 
@@ -85,16 +75,17 @@ export function ShareSessionButton({ sessionId }: { sessionId: string }) {
         <DialogHeader>
           <DialogTitle>Share this session</DialogTitle>
           <DialogDescription>
-            Download the session as one redacted file. A colleague opens it in their own cc-tap, with the
+            Download the session as one redacted zip. A colleague opens it in their own cc-tap, with the
             replay, the agents and the costs, and nothing is uploaded.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 text-sm">
+        <div className="min-w-0 space-y-3 text-sm">
           <div>
             <p className="font-medium">In the file</p>
             <p className="text-muted-foreground">
-              The transcript of this session, of its sub-agents and of its workflow runs. Raw API captures are left out.
+              The transcript of this session, of its sub-agents and of its workflow runs, as readable files, and
+              a README that tells your colleague how to open it. Raw API captures are left out.
             </p>
           </div>
           <div>
@@ -120,9 +111,11 @@ export function ShareSessionButton({ sessionId }: { sessionId: string }) {
           {error && <p className="text-xs text-destructive">{error}</p>}
 
           <div>
-            <p className="mb-1 text-xs text-muted-foreground">Your colleague runs this next to the file:</p>
+            <p className="mb-1 text-xs text-muted-foreground">
+              Your colleague runs this next to the zip, or next to the folder it unpacks to. The README inside says so too.
+            </p>
             <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 py-1 pl-3 pr-1">
-              <code className="flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs">{command}</code>
+              <code className="min-w-0 flex-1 break-all py-1 font-mono text-xs">{command}</code>
               <Button variant="ghost" size="icon-xs" onClick={copy} aria-label="Copy the command">
                 {copied ? <Check /> : <Copy />}
               </Button>

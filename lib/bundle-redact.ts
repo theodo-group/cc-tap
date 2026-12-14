@@ -23,6 +23,18 @@ export interface RedactionCounts {
   attachments: number
 }
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
+
+export function maskedSummary(counts: RedactionCounts): string {
+  const parts = [
+    counts.secrets > 0 && plural(counts.secrets, 'secret'),
+    counts.emails > 0 && plural(counts.emails, 'e-mail address', 'e-mail addresses'),
+    counts.home_paths > 0 && plural(counts.home_paths, 'home path'),
+    counts.attachments > 0 && plural(counts.attachments, 'attachment'),
+  ].filter(Boolean)
+  return parts.length > 0 ? `Masked ${parts.join(', ')}.` : 'Nothing matched the redaction patterns.'
+}
+
 export interface RedactorIdentity {
   /** the exporter's home directory, e.g. os.homedir() */
   homeDir?: string

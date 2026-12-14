@@ -86,7 +86,7 @@ what each version contains. To try changes newer than your version, [run from so
 - A **Diagnosis** list above the tabs names what explains the session: failed agents, runs of failed tool calls, turns where the prompt cache broke and what that cost, the most expensive turns, and the tool results that filled the context. Each finding opens its turn, agent run or workflow run, and after a jump to a turn a **Back to Diagnosis** button returns to the list. It follows the selected time window.
 - Search across the whole conversation, including thinking and tool inputs/results, in the Replay and agent drawers.
 - Virtualised turn lists and a parsed replay cache for long sessions.
-- **Share** downloads the session as one redacted `.cctap` file that a colleague opens with `npx cc-tap --open <file>`. See [Share a session](#share-a-session).
+- **Share** downloads the session as one redacted zip that a colleague opens with `npx cc-tap --open <bundle>`. A README inside tells them how. See [Share a session](#share-a-session).
 
 ### Agents, Workflows & Context
 
@@ -217,7 +217,7 @@ npx cc-tap [options]
 | --- | --- | --- |
 | `--demo` | Off | Generate fictional session history and use it instead of your real Claude Code history. |
 | `--open <path>` | `/` | Open a particular app page, for example `/sessions/<session-id>`. |
-| `--open <file>` | | Open a session bundle (`.cctap`) a colleague shared. Only that session is shown. |
+| `--open <bundle>` | | Open a session bundle a colleague shared: the `.zip`, the folder it unpacks to, or an older `.cctap` file. Only that session is shown. |
 | `--host <host>` | `127.0.0.1` | Address to bind. Loopback only by default. Set `0.0.0.0` to expose the dashboard on your LAN. Also settable with the `CC_LENS_HOST` env var. |
 | `--port <port>` | `3000` | Port to listen on. Auto-increments if the port is taken. Also settable with the `PORT` env var. |
 | `--help`, `-h` | | Print usage and exit. |
@@ -256,11 +256,22 @@ Only a plain app path is accepted (a leading `/`, letters, digits, `/ _ - . ~`, 
 
 ![Share a session](./public/share-session.png)
 
-To show a colleague one session without sharing your screen, open the session and click **Share**. cc-tap downloads a single `.cctap` file. Your colleague runs:
+To show a colleague one session without sharing your screen, open the session and click **Share**. cc-tap downloads a single zip, a session bundle. Your colleague runs:
 
 ```bash
-npx cc-tap --open ./my-project-5f1c7e2a.cctap
+npx cc-tap --open ./cc-tap-session-my-project-5f1c7e2a.zip
 ```
+
+The zip explains itself to whoever receives it. It holds one folder:
+
+```text
+cc-tap-session-my-project-5f1c7e2a/
+  README.txt      what this is and how to open it
+  manifest.json   which session, when it was exported, what was masked
+  session/        the redacted transcripts, as plain JSON Lines files
+```
+
+`--open` takes the zip or the folder it unpacks to, so it does not matter whether the browser or a double-click has already unpacked it. You can read `session/` yourself before sending it, to see exactly what leaves your machine. A `.cctap` file from an earlier cc-tap still opens.
 
 Their cc-tap opens on that session with its replay, agents, context and costs. It shows only the bundle: their own `~/.claude/` is not read, and the unpacked copy is deleted when cc-tap stops. Nothing is uploaded; you send the file yourself.
 
