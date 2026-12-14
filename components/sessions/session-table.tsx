@@ -8,6 +8,7 @@ import { SESSION_FLAGS, SessionFlagIcons, type SessionFlag } from './session-bad
 import { CopyResume } from '@/components/tap/copy-resume'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Pagination } from '@/components/ui/pagination'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatCost, formatDuration, formatSpend, formatSpendToCent, formatTokens, projectDisplayName, pluralize } from '@/lib/decode'
@@ -175,6 +176,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
   const [collapsedDays, setCollapsedDays] = useState<ReadonlySet<string>>(new Set())
   const [highlightedSession, setHighlightedSession] = useState<string | null>(null)
   const tableRef = useRef<HTMLTableElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
   const dayToReveal = useRef<string | null>(null)
   const rowRefs = useRef<(HTMLTableRowElement | null)[]>([])
   const router = useRouter()
@@ -229,7 +231,6 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
   const groupOf = (s: SessionWithFacet) => (grouping === 'project' ? s.project_path ?? '' : localDay(s.start_time))
   const showsCostBars = view.costBars && shows.cost
 
-  const totalPages = Math.ceil(ordered.length / PAGE_SIZE)
   const paginated = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   useEffect(() => {
@@ -337,7 +338,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
     <div className="space-y-3">
       <TooltipProvider delayDuration={100}>
       {view.activityStrip && groupByDay && <ActivityStrip dayTotals={dayTotals} onJump={jumpToDay} />}
-      <div className="overflow-clip rounded-xl border border-border bg-card">
+      <div ref={cardRef} className="scroll-mt-20 overflow-clip rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 dark:bg-muted">
           <div className="relative w-64 max-w-full">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -363,7 +364,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
                   aria-pressed={filters[f]}
                   title={description}
                   onClick={() => { setFilters(prev => ({ ...prev, [f]: !prev[f] })); setPage(1); setFocusedIdx(null) }}
-                  className={cn('h-7 rounded-full px-2.5 text-[12px] text-muted-foreground shadow-none aria-pressed:font-semibold aria-pressed:text-foreground dark:bg-card dark:hover:bg-accent', FILTER_PRESSED[f])}
+                  className={cn('h-8 rounded-full px-3 text-[12px] text-muted-foreground shadow-none aria-pressed:font-semibold aria-pressed:text-foreground dark:bg-card dark:hover:bg-accent', FILTER_PRESSED[f])}
                 >
                   <Icon className={cn('size-3.5', ink)} aria-hidden />
                   {label}
@@ -691,44 +692,17 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
         Costs marked ~ are estimated from token counts and the rate table; the others are what Claude Code reported.
         Active time leaves out pauses longer than {ACTIVE_GAP_LIMIT_MS / 60_000} minutes.
       </p>
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between text-[13px]">
-          <span className="text-muted-foreground">
-            Page {page} of {totalPages} · {ordered.length.toLocaleString()} {pluralize(ordered.length, 'session')}
-          </span>
-          <div className="flex gap-1">
-            <button
-              onClick={() => { setPage(p => Math.max(1, p - 1)); setFocusedIdx(null) }}
-              disabled={page === 1}
-              className="px-2 py-1 rounded-sm border border-border text-muted-foreground enabled:hover:text-foreground enabled:hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              ←
-            </button>
-            {(() => {
-              const maxVisible = Math.min(5, totalPages)
-              const startPage = Math.max(1, Math.min(page - 2, totalPages - maxVisible + 1))
-              const numPages = Math.min(maxVisible, totalPages - startPage + 1)
-              const pages = Array.from({ length: numPages }, (_, i) => startPage + i)
-              return pages.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => { setPage(p); setFocusedIdx(null) }}
-                  className={`px-2 py-1 rounded-sm border transition-colors ${p === page ? 'border-primary text-primary' : 'border-border text-muted-foreground hover:text-foreground hover:border-primary/40'}`}
-                >
-                  {p}
-                </button>
-              ))
-            })()}
-            <button
-              onClick={() => { setPage(p => Math.min(totalPages, p + 1)); setFocusedIdx(null) }}
-              disabled={page === totalPages}
-              className="px-2 py-1 rounded-sm border border-border text-muted-foreground enabled:hover:text-foreground enabled:hover:border-primary/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-            >
-              →
-            </button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        page={page}
+        pageSize={PAGE_SIZE}
+        itemCount={ordered.length}
+        noun="session"
+        onPageChange={next => {
+          setPage(next)
+          setFocusedIdx(null)
+          cardRef.current?.scrollIntoView({ block: 'start' })
+        }}
+      />
     </div>
   )
 }

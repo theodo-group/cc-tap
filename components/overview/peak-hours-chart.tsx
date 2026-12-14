@@ -11,6 +11,7 @@ import {
   ResponsiveContainer,
   type TooltipContentProps,
 } from 'recharts'
+import { barChartTooltip } from '@/components/ui/chart-tooltip'
 import { pluralize } from '@/lib/decode'
 
 interface Props {
@@ -23,7 +24,7 @@ function CustomTooltip({ active, payload, label }: Partial<TooltipContentProps<n
   const period = hour < 12 ? 'AM' : 'PM'
   const h12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour
   return (
-    <div className="bg-card border border-border rounded-md px-3 py-2 text-[13px]">
+    <div className="bg-popover text-popover-foreground border border-border rounded-md px-3 py-2 text-[13px]">
       <p className="text-muted-foreground">{h12}:00 {period}</p>
       <p className="text-primary font-bold">{payload[0].value} {pluralize(payload[0].value, 'session')}</p>
     </div>
@@ -40,8 +41,7 @@ export function PeakHoursChart({ hourCounts }: Props) {
   const top3Hours = new Set(sorted.slice(0, 3).map(d => d.hour))
 
   const topFill    = 'var(--primary)'
-  const normalFill = 'color-mix(in srgb, var(--primary) 30%, transparent)'
-  const strokeColor = 'var(--border)'
+  const normalFill = 'color-mix(in srgb, var(--muted-foreground) 45%, transparent)'
 
   return (
     <div>
@@ -62,9 +62,8 @@ export function PeakHoursChart({ hourCounts }: Props) {
             }}
           />
           <YAxis hide />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: 'color-mix(in srgb, var(--primary) 8%, transparent)' }} />
-          <Bar dataKey="count" radius={[2, 2, 0, 0]} maxBarSize={14}
-               stroke={strokeColor} strokeWidth={0.75}>
+          <Tooltip content={<CustomTooltip />} cursor={barChartTooltip.cursor} />
+          <Bar dataKey="count" radius={[2, 2, 0, 0]} maxBarSize={14}>
             {data.map(d => (
               <Cell
                 key={d.hour}

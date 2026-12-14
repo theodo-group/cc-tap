@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import useSWR from 'swr'
 import Link from 'next/link'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
+import { lineChartTooltip } from '@/components/ui/chart-tooltip'
 import { apiFetch } from '@/lib/base-path'
 import { seriesColor } from '@/lib/series-color'
 import { TopBar } from '@/components/layout/top-bar'
@@ -168,7 +169,7 @@ export default function TeamPage() {
                       <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                       <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => formatCost(v)} width={70} />
                       <Tooltip
-                        contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
+                        {...lineChartTooltip}
                         formatter={(val: number | undefined, name?: string) => [formatCost(val ?? 0), name ?? '']}
                       />
                       {memberNames.map(name => (

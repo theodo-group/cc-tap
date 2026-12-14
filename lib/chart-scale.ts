@@ -61,3 +61,17 @@ export function formatAxisValue(value: number, step: number, { prefix = '' }: { 
   const text = scaled.toFixed(decimals).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')
   return `${sign}${prefix}${text}${unit.suffix}`
 }
+
+const OUTLIER_MIN_SAMPLES = 8
+const OUTLIER_PERCENTILE = 0.95
+const OUTLIER_RATIO = 2
+
+/** The value an axis can stop at so a few extreme values do not flatten the rest, or null when nothing stands that far out. */
+export function outlierCeiling(values: number[]): number | null {
+  const positive = values.filter(v => v > 0).sort((a, b) => a - b)
+  if (positive.length < OUTLIER_MIN_SAMPLES) return null
+  const typical = positive[Math.floor((positive.length - 1) * OUTLIER_PERCENTILE)]
+  const limit = typical * OUTLIER_RATIO
+  if (positive[positive.length - 1] <= limit) return null
+  return positive.findLast(v => v <= limit) ?? typical
+}

@@ -6,11 +6,11 @@ import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
 import type { HistoryEntry } from '@/types/claude'
 import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
+import { Pagination } from '@/components/ui/pagination'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Search, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, AlertTriangle } from 'lucide-react'
 import { pluralize } from '@/lib/decode'
 
 const fetcher = (url: string) =>
@@ -47,7 +47,6 @@ export default function HistoryPage() {
     )
   }, [data, search])
 
-  const totalPages = Math.ceil(entries.length / PAGE_SIZE)
   const pageEntries = entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   function handleSearch(v: string) {
@@ -123,31 +122,15 @@ export default function HistoryPage() {
                   ))}
                 </div>
 
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-center gap-2 pt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage(p => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      Prev
-                    </Button>
-                    <span className="text-sm text-muted-foreground tabular-nums">
-                      {page} / {totalPages}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                      disabled={page === totalPages}
-                    >
-                      Next
-                      <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
-                )}
+                <Pagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  itemCount={entries.length}
+                  noun="entry"
+                  nounPlural="entries"
+                  onPageChange={setPage}
+                  className="pt-2"
+                />
               </>
             )}
           </>

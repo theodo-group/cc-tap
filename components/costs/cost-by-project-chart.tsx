@@ -1,6 +1,7 @@
 'use client'
 
-import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
+import { barChartTooltip } from '@/components/ui/chart-tooltip'
 import { formatCost } from '@/lib/decode'
 import { formatAxisValue, niceScale } from '@/lib/chart-scale'
 import type { ProjectCost } from '@/types/claude'
@@ -36,14 +37,10 @@ export function CostByProjectChart({ projects }: Props) {
             width={90}
           />
           <Tooltip
-            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
+            {...barChartTooltip}
             formatter={(val: number | undefined) => [formatCost(val ?? 0), 'Estimated cost']}
           />
-          <Bar dataKey="estimated_cost" radius={[0, 2, 2, 0]}>
-            {top.map((_, i) => (
-              <Cell key={i} fill={`color-mix(in srgb, var(--primary) ${Math.max(30, 100 - i * 7)}%, transparent)`} />
-            ))}
-          </Bar>
+          <Bar dataKey="estimated_cost" radius={[0, 2, 2, 0]} fill="var(--primary)" />
         </BarChart>
       </ResponsiveContainer>
     </div>

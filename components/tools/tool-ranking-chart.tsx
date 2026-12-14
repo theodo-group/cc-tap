@@ -1,6 +1,7 @@
 'use client'
 
 import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, ResponsiveContainer } from 'recharts'
+import { barChartTooltip } from '@/components/ui/chart-tooltip'
 import { toolBarColor } from '@/lib/tool-categories'
 import type { ToolSummary } from '@/types/claude'
 
@@ -35,7 +36,7 @@ export function ToolRankingChart({ tools }: Props) {
             width={110}
           />
           <Tooltip
-            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
+            {...barChartTooltip}
             formatter={(val: number | undefined, _name?: string, props?: { payload?: { name?: string } }) => [
               (val ?? 0).toLocaleString() + ' calls',
               props?.payload?.name ?? '',
