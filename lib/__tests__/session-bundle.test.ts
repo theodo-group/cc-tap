@@ -14,7 +14,6 @@ const SECRET_KEY = 'sk-ant-api03-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789'
 const ROOT = 'cc-tap-session-shop-a0000000'
 const FIXTURES = path.join(__dirname, 'fixtures')
 
-/** Write every entry of a zip under `dir`, as an unzip tool would */
 async function extract(zip: Buffer, dir: string) {
   for (const entry of listZipEntries(zip, 1000)) {
     const target = path.join(dir, ...entry.name.split('/'))
@@ -283,7 +282,6 @@ describe('opening a bundle from someone else', () => {
     const zipOf = (files: Record<string, string>) => zipSync(Object.entries(files).map(([name, data]) => ({ name, data })))
     const good = { 'b/manifest.json': MANIFEST, 'b/session/transcript.jsonl': '{}\n' }
 
-    /** Overwrite one field of the central directory entry of `name`, as a forged archive would */
     function forge(zip: Buffer, name: string, fieldOffset: number, value: number, bytes: 2 | 4) {
       const forged = Buffer.from(zip)
       const entry = forged.lastIndexOf(Buffer.from(name)) - 46

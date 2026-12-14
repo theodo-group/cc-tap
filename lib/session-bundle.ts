@@ -1,11 +1,3 @@
-// A session bundle: one session's transcripts, redacted (lib/bundle-redact.ts)
-// and packed into a zip a colleague opens with `cc-tap --open <bundle>`
-// (bin/session-bundle.js). It carries what the session page reads from disk:
-// the orchestrator's transcript, the sub-agent and Workflow transcripts, and
-// the Workflow records, next to a README that says how to open it. Raw API
-// captures stay out: they live in the capture store, not with the session, and
-// repeat the whole context on every request.
-
 import os from 'os'
 import path from 'path'
 import { readdir, readFile } from 'fs/promises'
@@ -16,7 +8,6 @@ import {
   createRedactor, maskedSummary, type RedactionCounts, type Redactor, type RedactorIdentity,
 } from '@/lib/bundle-redact'
 
-// The allowlist and the zip format are plain CommonJS shared with the CLI, which unpacks the bundle
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const paths = require('../bin/bundle-paths.js') as {
   BUNDLE_FORMAT: string
@@ -40,7 +31,6 @@ export interface BundleFile {
   text: string
 }
 
-/** `manifest.json` in the bundle */
 export interface BundleManifest {
   format: string
   version: number
@@ -158,7 +148,6 @@ export async function buildSessionBundle(
 
 const PACKAGE_PAGE = 'https://www.npmjs.com/package/cc-tap'
 
-/** `cc-tap-session-<project>-<first 8 of the id>`: the bundle's root folder, safe as a file name and in a header */
 function bundleName(bundle: BundleManifest): string {
   const project = bundle.session.project.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').slice(0, 40)
   return ['cc-tap-session', project, bundle.session.id.slice(0, 8)].filter(Boolean).join('-')
@@ -170,7 +159,6 @@ export function bundleFilename(bundle: BundleManifest): string {
 
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim()
 
-/** What the recipient reads first: what the bundle is and how to open it */
 export function bundleReadme(bundle: BundleManifest): string {
   const { session } = bundle
   const facts = [
@@ -232,7 +220,6 @@ cc-tap: ${PACKAGE_PAGE}
 `
 }
 
-/** The bytes of the bundle: a zip of one folder holding the README, the manifest and the session's files */
 export function encodeBundle(bundle: SessionBundle): Buffer {
   const { files, ...manifest } = bundle
   const root = bundleName(bundle)

@@ -3,7 +3,6 @@ import { buildSessionBundle, bundleFilename, encodeBundle } from '@/lib/session-
 
 export const dynamic = 'force-dynamic'
 
-/** The session as a redacted bundle, a zip: see lib/session-bundle.ts */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }

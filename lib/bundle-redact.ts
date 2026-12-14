@@ -25,7 +25,6 @@ export interface RedactionCounts {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
-/** One sentence on what a redaction masked, for the exporter and for the bundle's README */
 export function maskedSummary(counts: RedactionCounts): string {
   const parts = [
     counts.secrets > 0 && plural(counts.secrets, 'secret'),

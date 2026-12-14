@@ -3,12 +3,6 @@
 // paths to disk from a file somebody else made: nothing outside this list is
 // ever packed or unpacked.
 //
-// A bundle is a zip with one root folder:
-//
-//   README.txt                                            how to open it
-//   manifest.json                                         format, version, session, what was masked
-//   session/…                                             the session's files, listed below
-//
 // Session paths are `/`-separated and mirror where Claude Code keeps a session's
 // files (lib/subagent-files.ts):
 //
@@ -18,9 +12,6 @@
 //   subagents/workflows/wf_<run>/journal.jsonl
 //   workflows/wf_<run>.json                               run record
 //   workflows/scripts/<name>.js                           script of an inline workflow
-//
-// Version 1 was a single gzipped JSON file, `.cctap`, with the files inline. It
-// is still read, never written.
 
 const BUNDLE_FORMAT = 'cc-tap-session-bundle'
 const BUNDLE_VERSION = 2

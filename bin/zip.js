@@ -1,9 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
-
-// A zip writer and reader on Node built-ins, for session bundles: the published
-// package has no runtime dependency, and bin/ cannot have one. The reader takes
-// archives made by somebody else, so it trusts the central directory only,
-// checks every offset and CRC, and never inflates past the size it is given.
 // Format: https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT
 
 const zlib = require('zlib')

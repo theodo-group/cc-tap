@@ -1,16 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 
-// `cc-tap --open <bundle>`: open a session bundle a colleague exported from their
-// session page. It is given as the zip, as the folder the zip unpacks to, or as
-// a version 1 `.cctap` file. The bundle is unpacked into a throwaway config dir
-// laid out like `~/.claude/projects/<project>/`, and the dashboard reads that
-// instead of the real one.
-//
-// The bundle comes from someone else, so it is treated as untrusted: sizes are
-// capped, the session id and every path are checked against the allowlist in
-// bundle-paths.js, links in a folder are not followed, and nothing is written
-// outside the directory given.
-
 const fs   = require('fs')
 const path = require('path')
 const zlib = require('zlib')
@@ -109,7 +98,6 @@ function readVersion1(buffer) {
   return parseJSON(text)
 }
 
-/** The manifest at the top of the zip, or one folder down: where our export and a re-zipped folder put it */
 function manifestEntry(entries) {
   const depth = e => e.name.split('/').length
   return entries
@@ -144,7 +132,6 @@ function readFileCapped(file, maxBytes) {
   return fs.readFileSync(file)
 }
 
-/** The allowlisted files under `dir`, as `/`-separated paths. A link is neither a file nor a folder here. */
 function listSessionFiles(dir, prefix = '', depth = 0, counter = { entries: 0 }) {
   if (depth > DEEPEST_SESSION_FOLDER) return []
   let entries
@@ -176,7 +163,6 @@ function readFolder(dir) {
   return { ...manifest, files }
 }
 
-/** Read and check a bundle given as its zip, its unpacked folder or a version 1 file */
 function readBundle(target) {
   const stat = fs.statSync(target)
   if (stat.isDirectory()) return parseBundle(readFolder(target))
