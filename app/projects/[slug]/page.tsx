@@ -11,6 +11,7 @@ import { formatCost, formatDuration, formatDate, formatTokens, pluralize } from 
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { categoryColorMix, toolBarColor } from '@/lib/tool-categories'
 import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { lineChartTooltip } from '@/components/ui/chart-tooltip'
 import type { SessionWithFacet } from '@/types/claude'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -301,7 +302,7 @@ export default function ProjectDetailPage() {
                     width={52}
                   />
                   <Tooltip
-                    contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
+                    {...lineChartTooltip}
                     formatter={(v: unknown) => [formatCost(v as number), 'Cost']}
                   />
                   <Line type="monotone" dataKey="cost" stroke="var(--primary)" strokeWidth={2} dot={{ r: 3, fill: 'var(--primary)' }} activeDot={{ r: 5 }} />

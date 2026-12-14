@@ -154,7 +154,7 @@ export function TimeWindowFilter({ window: w, mode, onChange }: Props) {
       {w && (
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           className="text-muted-foreground hover:text-foreground"
           aria-label="Clear the time window and show all sessions"
           title="Show all sessions"

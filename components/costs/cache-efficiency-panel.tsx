@@ -1,6 +1,7 @@
 import { formatCost, formatTokens } from '@/lib/decode'
 import type { ModelCostBreakdown } from '@/types/claude'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import { pieChartTooltip } from '@/components/ui/chart-tooltip'
 
 interface Props {
   models: ModelCostBreakdown[]
@@ -66,7 +67,7 @@ export function CacheEfficiencyPanel({ models, totalSavings }: Props) {
             ))}
           </Pie>
           <Tooltip
-            contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', fontSize: 12 }}
+            {...pieChartTooltip}
             formatter={(val: number | undefined, name?: string) => [formatTokens(val ?? 0), name ?? '']}
           />
         </PieChart>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatAxisValue, niceScale, niceStep, scaleWithIntervals } from '@/lib/chart-scale'
+import { formatAxisValue, niceScale, niceStep, scaleWithIntervals, outlierCeiling, spacedPeaks } from '@/lib/chart-scale'
 
 function labels(dataMax: number, opts?: { prefix?: string }) {
   const { ticks, step } = niceScale(dataMax)
@@ -89,5 +89,40 @@ describe('scaleWithIntervals', () => {
     expect(scaleWithIntervals(2, 3, { wholeSteps: true }).ticks).toEqual([0, 1, 2, 3])
     expect(scaleWithIntervals(0, 3, { wholeSteps: true }).ticks).toEqual([0, 1, 2, 3])
     expect(scaleWithIntervals(2, 4).ticks).toEqual([0, 0.5, 1, 1.5, 2])
+  })
+})
+
+describe('outlierCeiling', () => {
+  it('stops the axis at a typical high day when a few days dwarf the rest', () => {
+    const days = [...Array.from({ length: 38 }, (_, i) => 10 + i), 300, 1400]
+    expect(outlierCeiling(days)).toBe(47)
+  })
+
+  it('keeps a day that is only a little above the typical high on the axis', () => {
+    const days = [...Array.from({ length: 38 }, (_, i) => 10 + i), 60, 1400]
+    expect(outlierCeiling(days)).toBe(60)
+  })
+
+  it('leaves the axis alone when the highest day is not far above the rest', () => {
+    expect(outlierCeiling(Array.from({ length: 40 }, (_, i) => 10 + i))).toBeNull()
+  })
+
+  it('ignores empty days and does not judge a handful of values', () => {
+    expect(outlierCeiling([0, 0, 0, 5, 900])).toBeNull()
+    expect(outlierCeiling([])).toBeNull()
+  })
+})
+
+describe('spacedPeaks', () => {
+  it('keeps the highest of neighbouring peaks and every peak that stands apart', () => {
+    expect(spacedPeaks([5, 90, 120, 80, 5, 5, 5, 70, 5], 50, 3)).toEqual([2, 7])
+  })
+
+  it('keeps peaks that are exactly the gap apart', () => {
+    expect(spacedPeaks([90, 5, 5, 80], 50, 3)).toEqual([0, 3])
+  })
+
+  it('returns nothing when no value is above the ceiling', () => {
+    expect(spacedPeaks([1, 2, 3], 50, 3)).toEqual([])
   })
 })
