@@ -43,7 +43,7 @@ export function AssistantMarkdown({ content, className }: Props) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+              className="font-medium text-primary underline decoration-primary/40 underline-offset-2 transition-colors hover:text-foreground hover:decoration-foreground"
             >
               {children}
             </a>

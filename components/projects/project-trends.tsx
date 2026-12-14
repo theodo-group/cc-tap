@@ -384,12 +384,12 @@ export function ProjectTrends({ trends, rangeDays }: { trends: ProjectTrend[]; r
               .filter(t => t.current.sessions === 0 && t.previous.sessions > 0)
               .slice(0, 12)
               .map(project => (
-                <Link key={project.project_path} href={`/projects/${project.slug}`}>
-                  <Badge variant="outline" className="h-7 gap-1.5 px-2">
+                <Badge key={project.project_path} asChild variant="outline" className="h-7 gap-1.5 px-2">
+                  <Link href={`/projects/${project.slug}`}>
                     {project.display_name}
                     <span className="text-muted-foreground/60">{project.previous.sessions} prev</span>
-                  </Badge>
-                </Link>
+                  </Link>
+                </Badge>
               ))}
           </CardContent>
         </Card>

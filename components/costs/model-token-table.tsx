@@ -33,7 +33,7 @@ export function ModelTokenTable({ models }: Props) {
         </thead>
         <tbody>
           {models.map(m => (
-            <tr key={m.model} className="border-b border-border/30 hover:bg-muted/50 transition-colors">
+            <tr key={m.model} className="border-b border-border/30">
               <td className="py-2 text-foreground/80">
                 {shortModel(m.model)}
                 {m.priced_as && (

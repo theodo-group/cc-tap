@@ -97,7 +97,7 @@ export default function TeamPage() {
             <CardContent className="space-y-3 text-sm">
               <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
                 <li>
-                  Each member opens <Link href="/export" className="text-primary underline underline-offset-2">Export</Link>{' '}
+                  Each member opens <Link href="/export" className="text-primary underline underline-offset-2 transition-colors hover:text-foreground">Export</Link>{' '}
                   and downloads a <code className="rounded-sm bg-muted px-1 py-0.5 text-xs">.cclens-team.json</code> (redacted: metrics only, no prompts or paths).
                 </li>
                 <li>

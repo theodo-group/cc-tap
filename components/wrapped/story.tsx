@@ -545,7 +545,7 @@ function StoryProgress({ slides, index, isHeld, onElapsed, onSelect }: {
           type="button"
           aria-label={`Go to screen ${i + 1}`}
           onClick={() => onSelect(i)}
-          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-wrapped-white/15"
+          className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-wrapped-white/15 transition-colors hover:bg-wrapped-white/30"
         >
           <span
             className="absolute inset-0 origin-left rounded-full bg-wrapped-amber"
@@ -674,7 +674,7 @@ export function WrappedStory({
       <StoryProgress slides={slides} index={index} isHeld={isHeld} onElapsed={next} onSelect={go} />
 
       <div className="flex min-h-0 flex-1 p-3 sm:p-5">
-        <div className="wr-stage" onClick={onStageClick}>
+        <div className={isRecap ? 'wr-stage' : 'wr-stage cursor-pointer'} onClick={onStageClick}>
           <HoldContext.Provider value={hold}>
             {layers.map(i => (
               <Layer key={slides[i].id} slide={slides[i]} position={i + 1} total={slides.length} year={data.year} />

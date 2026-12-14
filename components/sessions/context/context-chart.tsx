@@ -357,7 +357,7 @@ export function ContextChart({ series, marks = [], band, mode, xAxis, height = 2
     <div
       ref={wrapperRef}
       className="relative w-full select-none [&_.recharts-wrapper]:pointer-events-none [&_.recharts-wrapper]:outline-none [&_.recharts-wrapper_*]:outline-none"
-      style={{ height, cursor: onPointClick ? 'pointer' : 'default' }}
+      style={{ height, cursor: onPointClick && cursor?.dot ? 'pointer' : 'default' }}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onMouseLeave={() => setHover(null)}

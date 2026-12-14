@@ -167,7 +167,7 @@ export function CostsLab() {
 
       {view && view.rates.length > 0 && (
         <details className="border-t border-tap-line pt-6">
-          <summary className="cursor-pointer text-sm font-semibold text-tap-ink">Rates used for the {view.rates.length} models in this period</summary>
+          <summary className="text-sm font-semibold text-tap-ink transition-colors hover:text-tap-accent">Rates used for the {view.rates.length} models in this period</summary>
           <table className="mt-3 w-full text-sm">
             <caption className="sr-only">Dollars per million tokens</caption>
             <thead>

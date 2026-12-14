@@ -24,7 +24,7 @@ export function ClientLayout({ children, demo = false, bundle = false }: { child
             href="https://github.com/theodo-group/cc-tap"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-primary underline underline-offset-2 hover:opacity-80"
+            className="font-medium text-primary underline underline-offset-2 transition-colors hover:text-foreground"
           >
             Get it on GitHub
           </a>

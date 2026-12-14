@@ -271,7 +271,8 @@ function makeRowShape(cb: ShapeCallbacks) {
     return (
       <g opacity={opacity} style={{ cursor: clickable ? 'pointer' : 'default' }}>
         <rect
-          x={band.x} y={band.y} width={band.width} height={band.height} fill="transparent"
+          x={band.x} y={band.y} width={band.width} height={band.height}
+          className={clickable ? 'fill-transparent hover:fill-muted/50' : 'fill-transparent'}
           onMouseEnter={enter} onMouseLeave={() => cb.onHover(null)}
           onClick={e => {
             const rect = (e.currentTarget as Element).closest('[data-flame-chart]')?.getBoundingClientRect()
@@ -368,8 +369,9 @@ function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) =>
     }
     const toggleLabel = `${row.expanded ? 'Collapse' : 'Expand'} ${isRun ? 'workflow agents' : 'sub-agents'} of ${row.label}`
     const cx = slot + INDENT / 2
+    const opens = row.kind === 'agent' || Boolean(isRun && onSelectWorkflow)
     return (
-      <g onClick={open} style={{ cursor: row.kind === 'agent' || (isRun && onSelectWorkflow) ? 'pointer' : 'default' }} opacity={row.dim ? 0.4 : 1}>
+      <g onClick={open} className={opens ? 'group/label' : undefined} style={{ cursor: opens ? 'pointer' : 'default' }} opacity={row.dim ? 0.4 : 1}>
         <title>{stopped ? `${label} · ${outcome}` : label}</title>
         {Array.from({ length: level }, (_, k) => (
           <line
@@ -394,6 +396,7 @@ function makeRowTick(rowsByKey: Map<string, ChartRow>, onToggle: (id: string) =>
           x={textX}
           y={y}
           dy={4}
+          className="group-hover/label:underline group-has-[[data-toggle]:hover]/label:no-underline"
           fontSize={isOrch ? 13 : 12}
           fontWeight={isOrch || isRun || (stopped && !nested) ? 600 : 400}
           fill={stopped ? OUTCOME_COLORS[outcome] : nested ? 'var(--muted-foreground)' : 'var(--foreground)'}

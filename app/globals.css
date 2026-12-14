@@ -386,6 +386,24 @@ svg.text-tap-warn {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  :is(
+      button,
+      a[href],
+      summary,
+      select,
+      label[for],
+      input[type="checkbox"],
+      input[type="radio"],
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="option"],
+      [role="switch"],
+      [role="checkbox"],
+      [role="radio"]
+    ):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
   .font-mono,
   .tabular-nums {
     font-family: var(--font-geist-mono), "JetBrains Mono", ui-monospace, monospace;

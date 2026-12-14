@@ -50,7 +50,7 @@ export function UsagePill() {
       href="/usage"
       title="Estimated use of the 5-hour usage window, and the time until it resets"
       aria-label={open ? `5-hour usage window ${pct} used${countdown ? `, resets in ${countdown}` : ''}` : '5-hour usage window ready'}
-      className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-xs transition-colors hover:bg-foreground/5"
+      className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-xs transition-colors hover:bg-foreground/10"
     >
       <Gauge className={cn('w-3.5 h-3.5', open ? color(block.fraction) : 'text-tap-good')} />
       {open ? (

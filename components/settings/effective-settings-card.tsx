@@ -37,7 +37,7 @@ function FactTile({ fact }: { fact: SettingFact }) {
   const className = 'block rounded-md border border-border p-3'
   if (!fact.href) return <div className={className}>{body}</div>
   return (
-    <Link href={fact.href} className={`${className} transition-colors hover:border-primary/50`}>
+    <Link href={fact.href} className={`${className} transition-colors hover:border-primary/50 hover:bg-muted/50`}>
       {body}
     </Link>
   )
@@ -133,7 +133,7 @@ export function EffectiveSettingsCard() {
             </div>
 
             <details className="group">
-              <summary className="cursor-pointer text-sm font-medium select-none">
+              <summary className="text-sm font-medium underline-offset-4 select-none hover:underline">
                 Every setting ({shown.effective.length}){conflicts > 0 && `, ${conflicts} overridden`}
               </summary>
               <div className="overflow-x-auto mt-3">
@@ -154,7 +154,7 @@ export function EffectiveSettingsCard() {
             </details>
 
             <details>
-              <summary className="cursor-pointer text-sm font-medium select-none">Raw files</summary>
+              <summary className="text-sm font-medium underline-offset-4 select-none hover:underline">Raw files</summary>
               <div className="space-y-3 mt-3">
                 {shown.layers.filter(l => l.exists).map(l => (
                   <div key={l.path} className="rounded-md border border-border p-3">

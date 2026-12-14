@@ -129,7 +129,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
 
             {a.prompt && (
               <details className="px-4">
-                <summary className="cursor-pointer text-sm font-medium">Prompt{a.has_transcript === false ? ' (preview)' : ''}</summary>
+                <summary className="text-sm font-medium underline-offset-4 hover:underline">Prompt{a.has_transcript === false ? ' (preview)' : ''}</summary>
                 <pre className="mt-2 max-h-[40vh] overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 text-xs">
                   {a.prompt}
                 </pre>
@@ -138,7 +138,7 @@ export function AgentDetailsSheet({ sessionId, agent, parent, workflow, onClose,
 
             {a.workflow?.result_preview && (
               <details className="px-4">
-                <summary className="cursor-pointer text-sm font-medium">Result preview</summary>
+                <summary className="text-sm font-medium underline-offset-4 hover:underline">Result preview</summary>
                 <pre className="mt-2 max-h-[40vh] overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 text-xs">
                   {a.workflow?.result_preview}
                 </pre>

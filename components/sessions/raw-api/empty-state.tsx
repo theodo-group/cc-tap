@@ -13,7 +13,7 @@ export function CapturesEmptyState({ proxyPort }: { proxyPort: number | null }) 
           <h3 className="text-base font-semibold">Inspector proxy not running</h3>
           <p className="text-sm text-muted-foreground">
             Start it from the{' '}
-            <Link href="/live" className="font-medium text-foreground underline underline-offset-4">
+            <Link href="/live" className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary">
               Live
             </Link>{' '}
             page to capture API traffic. Requests Claude Code sends through it for this session will

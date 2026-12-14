@@ -1,8 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ArrowDown } from 'lucide-react'
 import { formatDuration, formatRelativeDate, formatSpend } from '@/lib/decode'
+import { opensRow } from '@/lib/row-click'
 import { cn } from '@/lib/utils'
 import type { ProjectSummary } from '@/types/claude'
 import { ProjectPath } from './project-path'
@@ -21,6 +23,7 @@ export function ProjectTable({ projects, sort, onSort }: {
   sort: ProjectSortKey
   onSort: (key: ProjectSortKey) => void
 }) {
+  const router = useRouter()
   return (
     <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-[13px]">
@@ -46,9 +49,15 @@ export function ProjectTable({ projects, sort, onSort }: {
         </thead>
         <tbody>
           {projects.map(p => (
-            <tr key={p.slug} className="border-b border-border/50 last:border-0 hover:bg-muted transition-colors">
+            <tr
+              key={p.slug}
+              onClick={e => {
+                if (opensRow(e)) router.push(`/projects/${p.slug}`)
+              }}
+              className="cursor-pointer border-b border-border/50 transition-colors last:border-0 hover:bg-muted/50 has-[a:focus-visible]:bg-muted/50"
+            >
               <td className="max-w-0 px-3 py-2">
-                <Link href={`/projects/${p.slug}`} className="block truncate font-medium text-foreground hover:text-primary transition-colors">
+                <Link href={`/projects/${p.slug}`} className="block truncate font-medium text-foreground">
                   {p.display_name}
                 </Link>
                 <ProjectPath path={p.project_path} className="text-[11px]" />

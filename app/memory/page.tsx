@@ -111,8 +111,8 @@ function MemoryCard({ entry, now, onClick, expanded }: { entry: MemoryEntry; now
     <Card
       className={[
         'gap-0 py-0 transition-colors',
-        editing ? 'cursor-default' : 'cursor-pointer',
-        expanded ? 'lg:col-span-2 xl:col-span-3' : 'hover:border-primary/30',
+        editing ? 'cursor-default' : 'cursor-pointer hover:bg-muted/50',
+        expanded ? 'lg:col-span-2 xl:col-span-3' : '',
       ].join(' ')}
       onClick={editing ? undefined : onClick}
       {...(!editing && {
@@ -160,7 +160,9 @@ function MemoryCard({ entry, now, onClick, expanded }: { entry: MemoryEntry; now
           )}
 
           {expanded && !editing && (
-            <pre className="mt-2 text-xs font-mono text-foreground/80 whitespace-pre-wrap bg-muted/40 rounded-md p-3 overflow-x-auto max-h-96 overflow-y-auto">
+            <pre
+              onClick={e => e.stopPropagation()}
+              className="mt-2 cursor-text text-xs font-mono text-foreground/80 whitespace-pre-wrap bg-muted/40 rounded-md p-3 overflow-x-auto max-h-96 overflow-y-auto">
               {entry.body}
             </pre>
           )}

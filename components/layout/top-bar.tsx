@@ -52,7 +52,7 @@ export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('open-search'))}
-          className="-mx-2 ml-auto flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+          className="-mx-2 ml-auto flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"
         >
           <Search className="size-3.5" aria-hidden />
           <span className="hidden sm:inline">Search</span>

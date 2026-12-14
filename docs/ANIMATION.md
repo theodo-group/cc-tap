@@ -20,8 +20,32 @@ Consequences that are already in the code and must stay:
 - The ⌘K palette opens and closes instantly.
 - A route change plays one entrance, the section stagger, and nothing at page level.
 - Only the first tooltip in a group animates; the next ones appear instantly.
-- Hover moves nothing. A card reacts to hover only when the whole card is a link, and then with border and shadow, not position.
+- Hover moves nothing. A card reacts to hover only when the whole card is a link, and then with border and shadow, not position. Which elements get a hover effect at all is in [Clickable elements](#clickable-elements).
 - An entrance plays when an element mounts, never again when polled data changes its value. Do not key an animated element on its value.
+
+## Clickable elements
+
+Everything that reacts to a click shows a pointer cursor and a hover effect, and nothing else does. The two together are how the user tells what can be acted on, so a missing one hides a feature and a stray one promises an action that is not there.
+
+- **Cursor.** The base layer of `app/globals.css` gives the pointer to enabled buttons, links, `summary`, `select`, `label[for]`, checkboxes, radios and the ARIA roles Radix and cmdk render (`button`, `tab`, `menuitem`, `option`, `switch`, `checkbox`, `radio`). Make a clickable one of those. When it cannot be one (a table row, an SVG mark, a chart with a click handler, a `label` wrapping its input), it carries `cursor-pointer` itself.
+- **Hover.** Colour only, with `transition-colors`: a background (`hover:bg-accent` on a control, `hover:bg-muted/50` on a row), a text colour (`hover:text-foreground` on muted text), an underline on a link inside a sentence, or border and shadow on a card that is a link. The change must be visible on the surface the element sits on: `hover:bg-muted` on a `bg-muted` panel is no effect. A chart mark that cannot take a class shows the vertical cursor or the highlighted mark instead.
+- **Not clickable.** No pointer, no hover effect. A table row that opens nothing does not highlight; a disabled control has neither (`disabled:pointer-events-none`, or no `hover:` class while disabled).
+- **Focus.** Whatever hover shows, `focus-visible` shows too, so the keyboard gets the same signal.
+
+### A clickable row with controls inside
+
+When a row, card or list item is clickable and also contains controls, each pointer position must say which action a click there runs.
+
+| Part | Runs | Hover |
+| --- | --- | --- |
+| The row itself | The row action | The whole row changes background, with the pointer everywhere on it |
+| Text, icons, badges and chevrons inside it | The row action | None of their own. They may follow the row with `group-hover:`, never with a separate `hover:` |
+| A control inside it with another action (button, link, checkbox, copy icon) | Its own action only | Its own effect, different from the row's: a stronger background (`hover:bg-accent` over the row's `hover:bg-muted/50`), a text colour or an underline |
+
+- The inner control stops propagation, or sits outside the element that owns the row action, so its click never runs both.
+- While the pointer is on the inner control the row keeps its hover: the control's effect is read on top of it, which is why it cannot be the same background.
+- The row action is reachable from the keyboard: the row holds a real `Link` or `button` for it, not only an `onClick`. A `tr` keeps the `Link` in its main cell and adds an `onClick` that navigates when `opensRow` in `lib/row-click.ts` says so (not on an inner control, with a modifier key, or at the end of a text selection), as in `components/sessions/session-table.tsx`; the row shows the hover background while that `Link` has keyboard focus (`has-[a:focus-visible]:`); a cell or list item can stretch its `Link` over itself with `after:absolute after:inset-0`, as `StatStrip` in `components/tap/primitives.tsx` does.
+- If only one cell is clickable, only that cell has the hover and the pointer, not the row.
 
 ## Easing
 
@@ -117,6 +141,7 @@ Reuse these before writing new motion.
 
 ## Before opening a pull request
 
+- [ ] Every clickable has a pointer cursor and a visible hover effect, nothing else has either, and a control inside a clickable row has its own.
 - [ ] The animation has a purpose from the first section, and its frequency allows it.
 - [ ] Easing comes from a token, and the duration fits the table.
 - [ ] Only `transform` and `opacity` animate, or the exception is one this document names.

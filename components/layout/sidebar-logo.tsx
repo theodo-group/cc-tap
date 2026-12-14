@@ -43,7 +43,7 @@ export function SidebarLogo() {
         'whitespace-nowrap select-none cursor-pointer',
         'text-logo-ink',
         'bg-linear-to-b from-logo-glow/14 to-logo-glow/6',
-        'ring-1 ring-inset ring-logo-glow/28',
+        'ring-1 ring-inset ring-logo-glow/28 hover:ring-logo-glow/60',
         'shadow-[inset_0_1px_0_color-mix(in_srgb,var(--logo-highlight)_70%,transparent),0_1px_3px_color-mix(in_srgb,var(--logo-shade)_8%,transparent)]',
         'dark:from-logo-glow/18 dark:to-logo-glow/8 dark:ring-logo-glow/40',
         'dark:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--logo-highlight)_6%,transparent),0_0_22px_-8px_color-mix(in_srgb,var(--logo-glow)_45%,transparent)]',

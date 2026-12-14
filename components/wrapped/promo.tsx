@@ -49,7 +49,7 @@ export function WrappedPromoBanner({ pathname }: { pathname: string }) {
       </span>
       <Link
         href="/wrapped"
-        className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97]"
+        className="rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground transition-[background-color,scale] duration-150 hover:bg-primary/85 active:scale-[0.97]"
       >
         Play it
       </Link>
