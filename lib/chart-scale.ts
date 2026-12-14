@@ -75,3 +75,16 @@ export function outlierCeiling(values: number[]): number | null {
   if (positive[positive.length - 1] <= limit) return null
   return positive.findLast(v => v <= limit) ?? typical
 }
+
+/** Indexes of the values above `ceiling`, keeping the highest of any that sit fewer than `minGap` positions apart. */
+export function spacedPeaks(values: number[], ceiling: number, minGap: number): number[] {
+  const kept: number[] = []
+  const highestFirst = values
+    .map((value, index) => ({ value, index }))
+    .filter(({ value }) => value > ceiling)
+    .sort((a, b) => b.value - a.value)
+  for (const { index } of highestFirst) {
+    if (kept.every(k => Math.abs(k - index) >= minGap)) kept.push(index)
+  }
+  return kept.sort((a, b) => a - b)
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatAxisValue, niceScale, niceStep, scaleWithIntervals, outlierCeiling } from '@/lib/chart-scale'
+import { formatAxisValue, niceScale, niceStep, scaleWithIntervals, outlierCeiling, spacedPeaks } from '@/lib/chart-scale'
 
 function labels(dataMax: number, opts?: { prefix?: string }) {
   const { ticks, step } = niceScale(dataMax)
@@ -110,5 +110,19 @@ describe('outlierCeiling', () => {
   it('ignores empty days and does not judge a handful of values', () => {
     expect(outlierCeiling([0, 0, 0, 5, 900])).toBeNull()
     expect(outlierCeiling([])).toBeNull()
+  })
+})
+
+describe('spacedPeaks', () => {
+  it('keeps the highest of neighbouring peaks and every peak that stands apart', () => {
+    expect(spacedPeaks([5, 90, 120, 80, 5, 5, 5, 70, 5], 50, 3)).toEqual([2, 7])
+  })
+
+  it('keeps peaks that are exactly the gap apart', () => {
+    expect(spacedPeaks([90, 5, 5, 80], 50, 3)).toEqual([0, 3])
+  })
+
+  it('returns nothing when no value is above the ceiling', () => {
+    expect(spacedPeaks([1, 2, 3], 50, 3)).toEqual([])
   })
 })

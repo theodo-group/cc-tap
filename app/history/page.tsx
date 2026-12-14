@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import useSWR from 'swr'
 import { apiFetch } from '@/lib/base-path'
 import { TopBar } from '@/components/layout/top-bar'
@@ -36,6 +36,7 @@ export default function HistoryPage() {
   )
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const entries = useMemo(() => {
     const all = [...(data?.history ?? [])].reverse()
@@ -97,7 +98,7 @@ export default function HistoryPage() {
               </div>
             ) : (
               <>
-                <div className="space-y-1">
+                <div ref={listRef} role="region" aria-label="History entries" tabIndex={-1} className="scroll-mt-20 space-y-1">
                   {pageEntries.map((entry, i) => (
                     <div
                       key={i}
@@ -128,7 +129,11 @@ export default function HistoryPage() {
                   itemCount={entries.length}
                   noun="entry"
                   nounPlural="entries"
-                  onPageChange={setPage}
+                  onPageChange={next => {
+                    setPage(next)
+                    listRef.current?.scrollIntoView({ block: 'start' })
+                    listRef.current?.focus({ preventScroll: true })
+                  }}
                   className="pt-2"
                 />
               </>

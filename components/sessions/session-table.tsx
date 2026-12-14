@@ -338,7 +338,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
     <div className="space-y-3">
       <TooltipProvider delayDuration={100}>
       {view.activityStrip && groupByDay && <ActivityStrip dayTotals={dayTotals} onJump={jumpToDay} />}
-      <div ref={cardRef} className="scroll-mt-20 overflow-clip rounded-xl border border-border bg-card">
+      <div ref={cardRef} role="region" aria-label="Sessions" tabIndex={-1} className="scroll-mt-20 overflow-clip rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2 dark:bg-muted">
           <div className="relative w-64 max-w-full">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -701,6 +701,7 @@ export function SessionTable({ sessions, windowSummary, timeWindowFilter }: Prop
           setPage(next)
           setFocusedIdx(null)
           cardRef.current?.scrollIntoView({ block: 'start' })
+          cardRef.current?.focus({ preventScroll: true })
         }}
       />
     </div>

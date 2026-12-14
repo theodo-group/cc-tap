@@ -26,7 +26,7 @@ export function Pagination({ page, pageSize, itemCount, noun, nounPlural, onPage
       aria-label="Pagination"
       className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] [font-variant-numeric:tabular-nums]', className)}
     >
-      <p className="text-muted-foreground" aria-live="polite">
+      <p className="text-muted-foreground">
         <span className="font-medium text-foreground">{first.toLocaleString()}–{last.toLocaleString()}</span>
         {' '}of {itemCount.toLocaleString()} {pluralize(itemCount, noun, nounPlural)}
       </p>

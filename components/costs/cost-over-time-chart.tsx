@@ -14,12 +14,13 @@ import {
 } from 'recharts'
 import { barChartTooltip } from '@/components/ui/chart-tooltip'
 import { formatCost, formatSpend, pluralize } from '@/lib/decode'
-import { formatAxisValue, niceScale, outlierCeiling } from '@/lib/chart-scale'
+import { formatAxisValue, niceScale, outlierCeiling, spacedPeaks } from '@/lib/chart-scale'
 import { fillDailyGaps, formatDayLabel } from '@/lib/daily-series'
 import { modelLabel, parseModel } from '@/lib/model-label'
 import type { DailyCost } from '@/types/claude'
 
 const OTHER_FAMILY = 'other'
+const MAX_OFF_SCALE_LABELS = 6
 
 const FAMILY_COLORS: Record<string, string> = {
   opus: 'var(--tap-series-1)',
@@ -80,10 +81,10 @@ interface Props {
 }
 
 export function CostOverTimeChart({ daily }: Props) {
-  const { data, families, scale, offScale } = useMemo(() => {
+  const { data, families, scale, offScale, labelled, unlabelled } = useMemo(() => {
     const filled = fillDailyGaps<DailyCost>(daily, date => ({ date, costs: {}, total: 0 }))
     const familyTotals = new Map<string, number>()
-    const data: DayRow[] = filled.map(d => {
+    const days: DayRow[] = filled.map(d => {
       const byFamily: Record<string, number> = {}
       for (const [model, cost] of Object.entries(d.costs ?? {})) {
         const family = familyOf(model)
@@ -100,9 +101,14 @@ export function CostOverTimeChart({ daily }: Props) {
       .filter(([, total]) => total > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([family, total]) => ({ family, total }))
+    const noSpend = Object.fromEntries(families.map(({ family }) => [family, 0]))
+    const data: DayRow[] = days.map(day => ({ ...noSpend, ...day }))
     const totals = data.map(d => d.total)
     const scale = niceScale(outlierCeiling(totals) ?? Math.max(0, ...totals))
-    return { data, families, scale, offScale: data.filter(d => d.total > scale.max) }
+    const offScale = data.filter(d => d.total > scale.max)
+    const labelled = spacedPeaks(totals, scale.max, Math.ceil(data.length / MAX_OFF_SCALE_LABELS)).map(i => data[i])
+    const unlabelled = offScale.filter(d => !labelled.includes(d))
+    return { data, families, scale, offScale, labelled, unlabelled }
   }, [daily])
 
   return (
@@ -132,7 +138,7 @@ export function CostOverTimeChart({ daily }: Props) {
           {families.map(({ family }) => (
             <Bar key={family} dataKey={family} stackId="cost" fill={FAMILY_COLORS[family]} isAnimationActive={false} />
           ))}
-          {offScale.map(d => (
+          {labelled.map(d => (
             <ReferenceDot
               key={d.date}
               x={d.date}
@@ -154,6 +160,7 @@ export function CostOverTimeChart({ daily }: Props) {
         {offScale.length > 0 && (
           <span className="ml-auto">
             ↑ {offScale.length} {pluralize(offScale.length, 'day')} above {formatAxisValue(scale.max, scale.step, { prefix: '$' })}, cut off so the other days stay readable
+            {unlabelled.length > 0 && `. Not labelled: ${unlabelled.map(d => `${formatDayLabel(d.date)} ${formatSpend(d.total)}`).join(', ')}`}
           </span>
         )}
       </div>
