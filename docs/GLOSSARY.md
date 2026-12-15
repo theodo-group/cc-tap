@@ -15,6 +15,7 @@ aliases (see [ARCHITECTURE.md](./ARCHITECTURE.md#boundaries)), which the entry n
 ## Product
 
 - **cc-tap**: the product, its npm package and its CLI. *Not*: "Claude Code Lens", "CC Tap", "claude-code-lens", "cc-lens", "cc-board", "Claude Code Analytics". The `~/.cc-lens/` folder, `CC_LENS_*` variables and `.cclens*.json` files keep the old name for compatibility; see [PRODUCT.md](./PRODUCT.md#principles).
+- **Dev server marker**: the hazard stripe along the top of every page, the `DEV` tag with the checked-out branch in the bottom-right corner, and the tab title that leads with `🚧` and ends with the branch in place of the product name, shown only when the app runs under `next dev` (`npm run dev`). *Code*: `readDevServer`, `devServerTitle` in `lib/dev-server.ts`; `DevServerMarker` in `components/layout/dev-server-marker.tsx`. *Not*: the demo or shared-session banner, which describe the data, not the build.
 
 ## Sessions and turns
 

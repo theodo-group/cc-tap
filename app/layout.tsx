@@ -8,6 +8,8 @@ import { KeyboardNavProvider } from '@/components/keyboard-nav-provider'
 import { SidebarProvider } from '@/components/layout/sidebar-context'
 import { ClientLayout } from '@/components/layout/client-layout'
 import { ToastProvider } from '@/components/ui/toast'
+import { DevServerMarker } from '@/components/layout/dev-server-marker'
+import { devServerTitle, readDevServer } from '@/lib/dev-server'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -25,6 +27,7 @@ const pressStart2P = Press_Start_2P({
   subsets: ['latin'],
 })
 
+const SITE_TITLE = { default: 'cc-tap', template: '%s · cc-tap' }
 const FALLBACK_SITE_URL = 'https://github.com/theodo-group/cc-tap'
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? FALLBACK_SITE_URL
 const OG_DESCRIPTION =
@@ -52,9 +55,8 @@ function resolveMetadataBase(): URL {
   }
 }
 
-export const metadata: Metadata = {
+const SITE_METADATA: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: { default: 'cc-tap', template: '%s · cc-tap' },
   description: OG_DESCRIPTION,
   keywords: ['claude code', 'anthropic', 'analytics', 'dashboard', 'developer tools', 'local-first'],
   openGraph: {
@@ -73,9 +75,14 @@ export const metadata: Metadata = {
   },
 }
 
+export function generateMetadata(): Metadata {
+  return { ...SITE_METADATA, title: devServerTitle(SITE_TITLE, readDevServer()) }
+}
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const devServer = readDevServer()
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -83,6 +90,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t!=='light');if(localStorage.getItem('cc-sidebar-collapsed')==='true')document.documentElement.dataset.sidebar='collapsed'}catch(e){}})()` }} />
       </head>
       <body suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} antialiased`}>
+        {devServer && <DevServerMarker devServer={devServer} />}
         <ThemeProvider>
           <ToastProvider>
             <SidebarProvider>
