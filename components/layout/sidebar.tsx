@@ -129,8 +129,8 @@ function MoreToggle({
         aria-controls={controls}
         aria-label={collapsed ? `More pages (${count})` : undefined}
         className={cn(
-          'flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 pb-1 text-[11px] font-medium uppercase tracking-wider',
-          'transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground rail:w-8 rail:justify-center rail:p-2',
+          '-mt-1 flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium uppercase tracking-wider',
+          'transition-colors hover:bg-sidebar-accent/50 hover:text-sidebar-foreground rail:mt-0 rail:w-8 rail:justify-center rail:p-2',
           holdsCurrentPage && !open ? 'text-primary' : 'text-muted-foreground',
         )}
       >
@@ -205,7 +205,7 @@ function SidebarContents({
         </span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-3">
+      <nav className="flex-1 overflow-y-auto py-3 pl-3 pr-1.5 [scrollbar-gutter:stable] supports-[-moz-appearance:none]:[scrollbar-width:thin]">
         <TooltipProvider delayDuration={100}>
           <div className="mb-2 hidden w-8 border-b border-sidebar-border pb-2 rail:block">
             <NavItem {...OVERVIEW_PAGE} icon={PAGE_ICONS[OVERVIEW_PAGE.href]} active={pathname === OVERVIEW_PAGE.href} collapsed={collapsed} />
