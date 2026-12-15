@@ -1,0 +1,11 @@
+/* Served as written: Lightning CSS, which Tailwind and Turbopack run on app/globals.css, does not parse ::highlight(). */
+::highlight(replay-hit),
+::highlight(drawer-hit) {
+  background-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  color: var(--foreground);
+}
+::highlight(replay-hit-current),
+::highlight(drawer-hit-current) {
+  background-color: color-mix(in oklch, var(--primary) 70%, transparent);
+  color: var(--primary-foreground);
+}

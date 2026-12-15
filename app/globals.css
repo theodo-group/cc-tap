@@ -728,14 +728,3 @@ html.theme-transition * {
 }
 .cctap-splash-l { animation-name: cctap-splash-l; }
 .cctap-splash-r { animation-name: cctap-splash-r; }
-
-::highlight(replay-hit),
-::highlight(drawer-hit) {
-  background-color: color-mix(in oklch, var(--primary) 30%, transparent);
-  color: var(--foreground);
-}
-::highlight(replay-hit-current),
-::highlight(drawer-hit-current) {
-  background-color: color-mix(in oklch, var(--primary) 70%, transparent);
-  color: var(--primary-foreground);
-}

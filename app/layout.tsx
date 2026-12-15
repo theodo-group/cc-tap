@@ -65,6 +65,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <link rel="stylesheet" href={`${process.env.CC_TAP_BASE_PATH ?? ''}/search-highlight.css`} />
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t!=='light');if(localStorage.getItem('cc-sidebar-collapsed')==='true')document.documentElement.dataset.sidebar='collapsed'}catch(e){}})()` }} />
       </head>
       <body suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} antialiased`}>
