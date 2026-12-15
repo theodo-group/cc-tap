@@ -8,6 +8,8 @@ import { KeyboardNavProvider } from '@/components/keyboard-nav-provider'
 import { SidebarProvider } from '@/components/layout/sidebar-context'
 import { ClientLayout } from '@/components/layout/client-layout'
 import { ToastProvider } from '@/components/ui/toast'
+import { DevServerMarker } from '@/components/layout/dev-server-marker'
+import { devServerTitle, readDevServer } from '@/lib/dev-server'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -25,10 +27,25 @@ const pressStart2P = Press_Start_2P({
   subsets: ['latin'],
 })
 
+const SITE_TITLE = 'Claude Code Lens'
 const FALLBACK_SITE_URL = 'https://github.com/theodo-group/cc-tap'
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? FALLBACK_SITE_URL
 const OG_DESCRIPTION =
   'See what you actually did with Claude Code — usage, costs, sessions, and tools, straight from your ~/.claude/. No cloud, no telemetry. npx cc-tap'
+
+// Lightning CSS, which Tailwind and Turbopack run on globals.css, does not parse ::highlight().
+const SEARCH_HIGHLIGHT_CSS = `
+::highlight(replay-hit),
+::highlight(drawer-hit) {
+  background-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  color: var(--foreground);
+}
+::highlight(replay-hit-current),
+::highlight(drawer-hit-current) {
+  background-color: color-mix(in oklch, var(--primary) 70%, transparent);
+  color: var(--primary-foreground);
+}
+`
 
 function resolveMetadataBase(): URL {
   try {
@@ -38,37 +55,41 @@ function resolveMetadataBase(): URL {
   }
 }
 
-export const metadata: Metadata = {
-  metadataBase: resolveMetadataBase(),
-  title: 'Claude Code Lens',
-  description: OG_DESCRIPTION,
-  keywords: ['claude code', 'anthropic', 'analytics', 'dashboard', 'developer tools', 'local-first'],
-  openGraph: {
-    title: 'Claude Code Lens — local analytics for Claude Code',
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: resolveMetadataBase(),
+    title: devServerTitle(SITE_TITLE, readDevServer()),
     description: OG_DESCRIPTION,
-    url: SITE_URL,
-    siteName: 'Claude Code Lens',
-    type: 'website',
-    images: [{ url: '/dashboard-dark.png', width: 1200, height: 630, alt: 'Claude Code Lens dashboard' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Claude Code Lens — local analytics for Claude Code',
-    description: OG_DESCRIPTION,
-    images: ['/dashboard-dark.png'],
-  },
+    keywords: ['claude code', 'anthropic', 'analytics', 'dashboard', 'developer tools', 'local-first'],
+    openGraph: {
+      title: 'Claude Code Lens — local analytics for Claude Code',
+      description: OG_DESCRIPTION,
+      url: SITE_URL,
+      siteName: 'Claude Code Lens',
+      type: 'website',
+      images: [{ url: '/dashboard-dark.png', width: 1200, height: 630, alt: 'Claude Code Lens dashboard' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: 'Claude Code Lens — local analytics for Claude Code',
+      description: OG_DESCRIPTION,
+      images: ['/dashboard-dark.png'],
+    },
+  }
 }
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const devServer = readDevServer()
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="stylesheet" href={`${process.env.CC_TAP_BASE_PATH ?? ''}/search-highlight.css`} />
+        <style>{SEARCH_HIGHLIGHT_CSS}</style>
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t!=='light');if(localStorage.getItem('cc-sidebar-collapsed')==='true')document.documentElement.dataset.sidebar='collapsed'}catch(e){}})()` }} />
       </head>
       <body suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} antialiased`}>
+        {devServer && <DevServerMarker devServer={devServer} />}
         <ThemeProvider>
           <ToastProvider>
             <SidebarProvider>

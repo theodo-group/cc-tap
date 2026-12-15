@@ -150,7 +150,6 @@ aggregates them for `app/api/team` and `app/api/digest?scope=team`.
 | `lib/__tests__/` | All Vitest tests, including ones for `bin/` helpers and `app/api/team/push` (`npm test` runs `lib/**/*.test.ts`) |
 | `types/` | Shared types: `claude.ts` (domain and API JSON), `inspector.ts` (captures) |
 | `proxy/`, `bin/` | Capture proxy; CLI, sample generator, packaging. Plain Node |
-| `public/` | Files served as written: README and Open Graph images, and `search-highlight.css`, the `::highlight()` rules of the replay and drawer search, which Lightning CSS cannot parse in `app/globals.css` |
 | `scripts/` | `smoke-test.mjs`: installs a packed tarball and checks it serves |
 | `instrumentation.ts`, `next.config.ts`, `vercel.json` | Demo-data hook; basePath and standalone output; the hosted demo's env |
 
