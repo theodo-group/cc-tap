@@ -205,7 +205,7 @@ function SidebarContents({
         </span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto py-3 pl-3 pr-1.5 [scrollbar-gutter:stable]">
+      <nav className="flex-1 overflow-y-auto py-3 pl-3 pr-1.5 [scrollbar-gutter:stable] supports-[-moz-appearance:none]:[scrollbar-width:thin]">
         <TooltipProvider delayDuration={100}>
           <div className="mb-2 hidden w-8 border-b border-sidebar-border pb-2 rail:block">
             <NavItem {...OVERVIEW_PAGE} icon={PAGE_ICONS[OVERVIEW_PAGE.href]} active={pathname === OVERVIEW_PAGE.href} collapsed={collapsed} />
