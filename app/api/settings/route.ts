@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getSessions } from '@/lib/claude-reader'
+import { getAllParsedSessions } from '@/lib/claude-reader'
 import { getClaudeStorage, readAppSettings, readSettingsLayers } from '@/lib/settings-reader'
 import { mergeSettingsLayers, settingAt } from '@/lib/effective-settings'
 import { forecastRetention } from '@/lib/transcript-retention'
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 export async function GET() {
   const [sessions, layers, storage] = await Promise.all([
-    getSessions(),
+    getAllParsedSessions(),
     readSettingsLayers(),
     getClaudeStorage(),
   ])
