@@ -490,7 +490,7 @@ function Layer({ slide, position, total, year }: { slide: Slide; position: numbe
         <>
           {slide.pattern && <div className={`wr-pattern wr-p-${slide.pattern}`} />}
           {slide.art && <div className="wr-disc" />}
-          <div className="wr-brand">CC TAP</div>
+          <div className="wr-brand">cc-tap</div>
           <div className="wr-count">WRAPPED {year} · <b>{String(position).padStart(2, '0')}</b>/{String(total).padStart(2, '0')}</div>
           {slide.art && (
             <div className={`wr-art ${slide.artClass ?? ''}`} style={delay(AFTER_TEASER + 500)}><Art name={slide.art} colors={theme.art} /></div>

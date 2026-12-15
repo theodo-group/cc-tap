@@ -8,7 +8,7 @@ Domain terms are defined in [GLOSSARY.md](./GLOSSARY.md); code layout in
 
 ## What it is
 
-cc-tap (Claude Code Lens) is a local dashboard over the files Claude Code writes in
+cc-tap is a local dashboard over the files Claude Code writes in
 `~/.claude/` (or `CLAUDE_CONFIG_DIR`) and `~/.claude.json`, shipped as the `npx cc-tap` CLI. It is a
 debugger for agentic Claude Code sessions. For one session it answers: what did the
 agents do, where did the context go, and what did it cost. The README's

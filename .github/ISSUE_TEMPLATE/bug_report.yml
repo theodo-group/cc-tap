@@ -1,5 +1,5 @@
 name: Bug report
-description: Report something broken in Claude Code Lens
+description: Report something broken in cc-tap
 title: "[Bug]: "
 labels:
   - bug

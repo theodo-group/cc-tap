@@ -1,6 +1,6 @@
 # Security Policy
 
-Claude Code Lens reads local Claude Code files that may contain sensitive prompts, file paths, command output, tool results, and project history. Security and privacy regressions are treated as high priority.
+cc-tap reads local Claude Code files that may contain sensitive prompts, file paths, command output, tool results, and project history. Security and privacy regressions are treated as high priority.
 
 ## Supported Versions
 

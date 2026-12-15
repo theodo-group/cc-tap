@@ -51,7 +51,7 @@ function printBanner(env) {
   art.forEach((line) => console.log('  ' + line))
   console.log()
   const configDir = env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude')
-  console.log(`  ${B}${O}Claude Code Lens${R} ${DIM}(cc-tap)${R}   ${DIM}—  your ~/.claude/ at a glance${R}`)
+  console.log(`  ${B}${O}cc-tap${R}   ${DIM}—  your ~/.claude/ at a glance${R}`)
   console.log(`  ${DIM}Theodo fork of ${R}${upstream}${DIM} · originally made with ♥ by ${R}${author}`)
   console.log()
   if (env.CC_TAP_BUNDLE) {

@@ -14,7 +14,7 @@ aliases (see [ARCHITECTURE.md](./ARCHITECTURE.md#boundaries)), which the entry n
 
 ## Product
 
-- **cc-tap**: the product, its npm package and its CLI. *Not*: "Claude Code Lens" (`app/layout.tsx`, `bin/cli.js`), "CC Tap" (`sidebar-logo.tsx`), "claude-code-lens", "cc-lens", "cc-board", "Claude Code Analytics". The `~/.cc-lens/` folder, `CC_LENS_*` variables and `.cclens*.json` files keep the old name for compatibility; see [PRODUCT.md](./PRODUCT.md#principles).
+- **cc-tap**: the product, its npm package and its CLI. *Not*: "Claude Code Lens", "CC Tap", "claude-code-lens", "cc-lens", "cc-board", "Claude Code Analytics". The `~/.cc-lens/` folder, `CC_LENS_*` variables and `.cclens*.json` files keep the old name for compatibility; see [PRODUCT.md](./PRODUCT.md#principles).
 
 ## Sessions and turns
 
@@ -121,7 +121,6 @@ Code or UI that disagrees with a term above, kept for a follow-up rename PR.
 
 | Term | Competing name | Where |
 | --- | --- | --- |
-| cc-tap | "Claude Code Lens" / "CC Tap" / "claude-code-lens" / "cc-lens" / "cc-board" / "Claude Code Analytics" | `app/layout.tsx:43`, `bin/cli.js:51`; `components/layout/sidebar-logo.tsx:72`; `app/tasks/page.tsx:141`, `app/plans/page.tsx:241`; `app/insights/page.tsx:112`, `app/team/page.tsx:107-108`; `app/usage/page.tsx:223`; `app/page.tsx:8`, `app/sessions/page.tsx:46` |
 | Sub-agent | `uses_task_agent` also set by `TodoWrite` and the task-list tools (`Task*`) | `lib/claude-reader.ts:206` |
 | Turn | context chart "Turn N" = `assistantOrdinal` | `components/sessions/context/context-chart.tsx:102, 328` |
 | Turn | "Turn {turn_index}", 0-based over all lines | `components/sessions/replay/session-sidebar.tsx:141` |

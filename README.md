@@ -1,6 +1,6 @@
 ![cc-tap CLI](./public/cc-tap.png)
 
-# Claude Code Lens (cc-tap)
+# cc-tap
 
 > **This is a Theodo Group fork of [Arindam200/cc-lens](https://github.com/Arindam200/cc-lens).**
 > The fork adds **Live Capture**, agent/workflow timelines, context analysis, and

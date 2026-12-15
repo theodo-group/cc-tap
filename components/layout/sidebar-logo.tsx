@@ -65,10 +65,10 @@ export function SidebarLogo() {
       >
         {open ? (
           <span className="inline-flex items-center gap-2">
-            <span>CC</span>
+            <span>cc</span>
             <PixelTap />
           </span>
-        ) : 'CC Tap'}
+        ) : 'cc-tap'}
       </span>
     </span>
   )

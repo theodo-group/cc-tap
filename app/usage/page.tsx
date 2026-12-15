@@ -220,7 +220,7 @@ export default function UsagePage() {
               <SectionHeader
                 icon={<Gauge />}
                 title="Plan & calibration"
-                subtitle="cc-board can't read your real limit — pick a plan for a rough cap, or calibrate against the exact percentage Claude Code shows for numbers that track the official figure."
+                subtitle="cc-tap can't read your real limit — pick a plan for a rough cap, or calibrate against the exact percentage Claude Code shows for numbers that track the official figure."
               />
               <CardContent className="pt-5 pb-6">
                 <UsageControls data={data} onChange={() => mutate()} />

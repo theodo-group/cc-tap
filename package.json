@@ -1,7 +1,7 @@
 {
   "name": "cc-tap",
   "version": "0.12.0",
-  "description": "Claude Code Lens (cc-tap) — visualize your usage, costs, sessions, and tap the raw Anthropic API payloads Claude Code sends",
+  "description": "cc-tap — visualize your usage, costs, sessions, and tap the raw Anthropic API payloads Claude Code sends",
   "author": "Arindam Majumder <arindam@studio1hq.com> (https://github.com/Arindam200)",
   "contributors": [
     "Theodo Group (https://github.com/theodo-group)"

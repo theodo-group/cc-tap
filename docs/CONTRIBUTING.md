@@ -1,4 +1,4 @@
-# Contributing to Claude Code Lens
+# Contributing to cc-tap
 
 Thanks for helping improve `cc-tap`. This project reads private local Claude Code data, so contributions should preserve the local-first, no-telemetry model.
 
