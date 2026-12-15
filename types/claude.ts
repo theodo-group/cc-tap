@@ -664,6 +664,10 @@ export interface RetentionSession {
   session_id: string
   project_path: string
   first_prompt: string
+  ai_title?: string
+  git_branch?: string
+  last_activity: string
+  user_message_count: number
   expires_at: string
   expires_in_hours: number
 }

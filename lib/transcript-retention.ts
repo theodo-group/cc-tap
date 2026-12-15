@@ -12,6 +12,9 @@ export interface RetentionInput {
   first_prompt: string
   start_time: string
   last_activity?: string
+  ai_title?: string
+  git_branch?: string
+  user_message_count?: number
 }
 
 function deletionTimeline(expiries: number[], periodDays: number, nowMs: number): RetentionBucket[] {
@@ -64,6 +67,10 @@ export function forecastRetention(
       session_id: d.s.session_id,
       project_path: d.s.project_path,
       first_prompt: d.s.first_prompt,
+      ...(d.s.ai_title ? { ai_title: d.s.ai_title } : {}),
+      ...(d.s.git_branch ? { git_branch: d.s.git_branch } : {}),
+      last_activity: new Date(d.last).toISOString(),
+      user_message_count: d.s.user_message_count ?? 0,
       expires_at: new Date(d.expires).toISOString(),
       expires_in_hours: Math.round((d.expires - nowMs) / 3_600_000),
     }))

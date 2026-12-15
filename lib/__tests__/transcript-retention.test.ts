@@ -30,6 +30,17 @@ describe('forecastRetention', () => {
     expect(f.soonest.map(s => s.expires_in_hours)).toEqual([-24, 5 * 24, 29 * 24])
   })
 
+  it('carries what identifies a session: its title, branch, last use and prompt count', () => {
+    const f = forecastRetention(
+      [session('a', 25, { ai_title: 'Fix the login redirect', git_branch: 'fix/login', user_message_count: 12 }), session('b', 26)],
+      undefined,
+      NOW,
+    )
+    expect(f.soonest[0]).toMatchObject({ session_id: 'b', user_message_count: 0, last_activity: new Date(NOW - 26 * DAY).toISOString() })
+    expect(f.soonest[0]).not.toHaveProperty('ai_title')
+    expect(f.soonest[1]).toMatchObject({ ai_title: 'Fix the login redirect', git_branch: 'fix/login', user_message_count: 12 })
+  })
+
   it('spreads the sessions still inside the period over one bucket a day', () => {
     const f = forecastRetention([session('a', 25), session('b', 31), session('c', 1), session('d', 25.5)], undefined, NOW)
     expect(f.timeline).toHaveLength(30)
