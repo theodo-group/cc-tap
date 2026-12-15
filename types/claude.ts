@@ -668,6 +668,12 @@ export interface RetentionSession {
   expires_in_hours: number
 }
 
+export interface RetentionBucket {
+  from_day: number
+  to_day: number
+  count: number
+}
+
 export interface RetentionForecast {
   period_days: number
   is_default: boolean
@@ -677,6 +683,7 @@ export interface RetentionForecast {
   overdue: number
   expiring_this_week: number
   soonest: RetentionSession[]
+  timeline: RetentionBucket[]
 }
 
 export interface StorageEntry {

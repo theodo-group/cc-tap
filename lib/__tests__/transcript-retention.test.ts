@@ -26,8 +26,24 @@ describe('forecastRetention', () => {
       expiring_this_week: 1,
       oldest_activity: new Date(NOW - 31 * DAY).toISOString(),
     })
-    expect(f.soonest.map(s => s.session_id)).toEqual(['a', 'c'])
-    expect(f.soonest[0].expires_in_hours).toBe(5 * 24)
+    expect(f.soonest.map(s => s.session_id)).toEqual(['b', 'a', 'c'])
+    expect(f.soonest.map(s => s.expires_in_hours)).toEqual([-24, 5 * 24, 29 * 24])
+  })
+
+  it('spreads the sessions still inside the period over one bucket a day', () => {
+    const f = forecastRetention([session('a', 25), session('b', 31), session('c', 1), session('d', 25.5)], undefined, NOW)
+    expect(f.timeline).toHaveLength(30)
+    expect(f.timeline[4]).toEqual({ from_day: 4, to_day: 5, count: 1 })
+    expect(f.timeline[5]).toEqual({ from_day: 5, to_day: 6, count: 1 })
+    expect(f.timeline[29].count).toBe(1)
+    expect(f.timeline.reduce((n, b) => n + b.count, 0)).toBe(f.session_count - f.overdue)
+  })
+
+  it('widens the buckets when the period is longer than the timeline', () => {
+    const f = forecastRetention([session('a', 0), session('b', 364)], 365, NOW)
+    expect(f.timeline).toHaveLength(29)
+    expect(f.timeline[0]).toEqual({ from_day: 0, to_day: 13, count: 1 })
+    expect(f.timeline[28]).toEqual({ from_day: 364, to_day: 377, count: 1 })
   })
 
   it('counts from last activity, falling back to the start time', () => {

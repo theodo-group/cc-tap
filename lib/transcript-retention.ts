@@ -1,8 +1,10 @@
-import type { RetentionForecast, RetentionSession } from '@/types/claude'
+import type { RetentionBucket, RetentionForecast, RetentionSession } from '@/types/claude'
 
 export const DEFAULT_CLEANUP_PERIOD_DAYS = 30
 const DAY_MS = 86_400_000
 const SOONEST_LIMIT = 5
+const WEEK_DAYS = 7
+const MAX_TIMELINE_BUCKETS = 30
 
 export interface RetentionInput {
   session_id: string
@@ -10,6 +12,22 @@ export interface RetentionInput {
   first_prompt: string
   start_time: string
   last_activity?: string
+}
+
+function deletionTimeline(expiries: number[], periodDays: number, nowMs: number): RetentionBucket[] {
+  const bucketDays = Math.ceil(periodDays / MAX_TIMELINE_BUCKETS)
+  const bucketCount = Math.ceil(periodDays / bucketDays)
+  const buckets: RetentionBucket[] = Array.from({ length: bucketCount }, (_, i) => ({
+    from_day: i * bucketDays,
+    to_day: (i + 1) * bucketDays,
+    count: 0,
+  }))
+  for (const expires of expiries) {
+    if (expires <= nowMs) continue
+    const index = Math.floor((expires - nowMs) / DAY_MS / bucketDays)
+    buckets[Math.min(index, bucketCount - 1)].count++
+  }
+  return buckets
 }
 
 function lastActivityMs(s: RetentionInput): number {
@@ -20,6 +38,8 @@ function lastActivityMs(s: RetentionInput): number {
 /**
  * When Claude Code will delete each session's files: `cleanupPeriodDays` (default 30,
  * minimum 1) after the session was last used, in a sweep after the next session starts.
+ * `soonest` leads with the sessions already past the period (`expires_in_hours` <= 0);
+ * `timeline` covers the whole period from now, so it holds every session that is not.
  * https://code.claude.com/docs/en/settings-reference.md
  */
 export function forecastRetention(
@@ -30,7 +50,7 @@ export function forecastRetention(
   const valid = typeof cleanupPeriodDays === 'number' && Number.isFinite(cleanupPeriodDays) && cleanupPeriodDays >= 1
   const periodDays = valid ? cleanupPeriodDays : DEFAULT_CLEANUP_PERIOD_DAYS
   const periodMs = periodDays * DAY_MS
-  const weekFromNow = nowMs + 7 * DAY_MS
+  const weekFromNow = nowMs + WEEK_DAYS * DAY_MS
 
   const dated = sessions
     .map(s => ({ s, last: lastActivityMs(s) }))
@@ -39,7 +59,6 @@ export function forecastRetention(
     .sort((a, b) => a.expires - b.expires)
 
   const soonest: RetentionSession[] = dated
-    .filter(d => d.expires > nowMs)
     .slice(0, SOONEST_LIMIT)
     .map(d => ({
       session_id: d.s.session_id,
@@ -58,5 +77,6 @@ export function forecastRetention(
     overdue: dated.filter(d => d.expires <= nowMs).length,
     expiring_this_week: dated.filter(d => d.expires > nowMs && d.expires <= weekFromNow).length,
     soonest,
+    timeline: deletionTimeline(dated.map(d => d.expires), periodDays, nowMs),
   }
 }
