@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { cache } from 'react'
 
 export interface DevServer {
   branch: string | null
@@ -17,10 +18,10 @@ function checkedOutBranch(): string | null {
   }
 }
 
-export function readDevServer(): DevServer | null {
+export const readDevServer = cache((): DevServer | null => {
   if (process.env.NODE_ENV !== 'development') return null
   return { branch: checkedOutBranch() }
-}
+})
 
 export function devServerLabel({ branch }: DevServer): string {
   return branch ?? 'dev'
