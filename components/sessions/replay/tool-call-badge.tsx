@@ -5,7 +5,6 @@ import { categoryColorMix, isMcpTool, toolBarColor, toolDisplayName } from '@/li
 import { toolCallArg, toolInputJson } from '@/lib/tool-display'
 import { callPart, inputPart } from '@/lib/replay-search'
 import type { ToolCall } from '@/types/claude'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
   Wrench,
@@ -80,16 +79,11 @@ export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool:
         backgroundColor: categoryColorMix(color, 9),
       }}
     >
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
         onClick={toggle}
-        className={cn(
-          'h-auto min-h-8 w-full justify-between gap-2 rounded-none border-0 bg-transparent px-2.5 py-2 text-left shadow-none hover:bg-muted/50',
-          'font-mono text-sm'
-        )}
-        style={{ color: 'var(--foreground)' }}
+        aria-expanded={isExpanded}
+        className="flex min-h-8 w-full items-center justify-between gap-2 px-2.5 py-2 text-left font-mono text-sm text-foreground outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <ToolIcon name={tool.name} color={color} />
@@ -108,7 +102,7 @@ export function ToolCallBadge({ tool, failed = false, inInput = false }: { tool:
         <ChevronDown
           className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', isExpanded && 'rotate-180')}
         />
-      </Button>
+      </button>
       {isExpanded && (
         <div className="space-y-2 border-t px-2.5 py-2.5" style={{ borderColor: categoryColorMix(color, 24) }}>
           <ExpandableBlock

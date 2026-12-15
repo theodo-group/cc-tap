@@ -7,6 +7,13 @@ export function normalizeWindow(a: number, b: number): TimeWindow {
   return { from: Math.min(a, b), to: Math.max(a, b) }
 }
 
+const MINUTE_MS = 60_000
+
+export function snapToBoundInSameMinute(pickedMinute: number, bound: number | undefined): number {
+  if (bound === undefined) return pickedMinute
+  return Math.floor(pickedMinute / MINUTE_MS) === Math.floor(bound / MINUTE_MS) ? bound : pickedMinute
+}
+
 export function inWindow(timestamp: string | number, w: TimeWindow | null): boolean {
   if (!w) return true
   const t = typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime()
@@ -58,10 +65,4 @@ export function timelineIntervals(timeline: AgentTimeline): Interval[] {
 
 export function activityBlocks(timeline: AgentTimeline, gapThresholdMs: number): Interval[] {
   return buildCompressedScale(timelineIntervals(timeline), gapThresholdMs, 0).blocks.map(b => ({ start: b.start, end: b.end }))
-}
-
-export function toLocalInputValue(t: number): string {
-  const d = new Date(t)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }

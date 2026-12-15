@@ -3,11 +3,12 @@
 import { useMemo } from 'react'
 import type { AgentTimeline } from '@/types/claude'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { DateTimePicker } from '@/components/ui/date-time-picker'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { activityBlocks, normalizeWindow, toLocalInputValue, type TimeWindow } from '@/lib/time-window'
+import { activityBlocks, normalizeWindow, snapToBoundInSameMinute, type TimeWindow } from '@/lib/time-window'
 import { formatClock, formatDayClock } from '@/lib/time-scale'
 import { formatDuration } from '@/lib/decode'
+import { cn } from '@/lib/utils'
 import { Crop, X } from 'lucide-react'
 
 interface Props {
@@ -50,12 +51,13 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
     }
   }
 
-  const setEdge = (edge: 'from' | 'to', value: string) => {
-    const t = new Date(value).getTime()
-    if (Number.isNaN(t)) return
+  const setEdge = (edge: 'from' | 'to', pickedMinute: number) => {
+    const t = snapToBoundInSameMinute(pickedMinute, edge === 'from' ? sessionStart : sessionEnd)
     const base = win ?? { from: sessionStart ?? t, to: sessionEnd ?? t }
     onChange(normalizeWindow(edge === 'from' ? t : base.from, edge === 'to' ? t : base.to))
   }
+
+  const triggerClass = cn('text-xs', !win && 'text-muted-foreground')
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -94,20 +96,22 @@ export function TimeWindowBar({ window: win, onChange, timeline, sessionStart, s
         </SelectContent>
       </Select>
 
-      <Input
-        type="datetime-local"
-        aria-label="Window start"
-        className="h-8 w-auto text-xs"
-        value={win ? toLocalInputValue(win.from) : ''}
-        onChange={e => setEdge('from', e.target.value)}
+      <DateTimePicker
+        value={win?.from ?? sessionStart ?? null}
+        onChange={t => setEdge('from', t)}
+        label="Window start"
+        minuteStep={1}
+        triggerVariant="outline"
+        className={triggerClass}
       />
       <span className="text-muted-foreground">→</span>
-      <Input
-        type="datetime-local"
-        aria-label="Window end"
-        className="h-8 w-auto text-xs"
-        value={win ? toLocalInputValue(win.to) : ''}
-        onChange={e => setEdge('to', e.target.value)}
+      <DateTimePicker
+        value={win?.to ?? sessionEnd ?? null}
+        onChange={t => setEdge('to', t)}
+        label="Window end"
+        minuteStep={1}
+        triggerVariant="outline"
+        className={triggerClass}
       />
 
       {win && (

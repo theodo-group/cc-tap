@@ -132,7 +132,15 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
         )}
       </div>
 
-      {turn.has_thinking && (
+      {turn.has_thinking && !turn.thinking_text && (
+        <p className="ml-8 flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground">
+          <Brain className="h-3.5 w-3.5 shrink-0 text-tap-series-2" />
+          <span className="font-medium text-tap-series-2">Extended thinking</span>
+          <span>· Claude Code kept no text for it in the transcript</span>
+        </p>
+      )}
+
+      {turn.thinking_text && (
         <div className="ml-8">
           <Button
             type="button"
@@ -140,6 +148,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
             size="sm"
             className="h-auto gap-1.5 px-2 py-1.5 text-xs font-medium text-tap-series-2 hover:bg-tap-series-2/10 hover:text-tap-series-2"
             onClick={toggleThinking}
+            aria-expanded={isThinkingOpen}
           >
             <Brain className="h-3.5 w-3.5 shrink-0" />
             Extended thinking
@@ -147,7 +156,7 @@ function AssistantTurnCardView({ turn, turnNumber, toolResults, match }: TurnCar
               className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-200', isThinkingOpen && 'rotate-180')}
             />
           </Button>
-          {isThinkingOpen && turn.thinking_text && (
+          {isThinkingOpen && (
             <div className="mt-1 bg-tap-series-2/10 border border-tap-series-2/25 rounded-xl px-4 py-3">
               <pre data-search-part="thinking" className="text-xs text-muted-foreground whitespace-pre-wrap max-h-56 overflow-auto leading-relaxed">
                 {inThinking ? turn.thinking_text : turn.thinking_text.slice(0, 3000)}
