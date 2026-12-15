@@ -7,10 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { pluralize, projectDisplayName } from '@/lib/decode'
 import { cn } from '@/lib/utils'
-import type { RetentionBucket, RetentionForecast } from '@/types/claude'
+import type { RetentionBucket, RetentionForecast, RetentionSession } from '@/types/claude'
 
 const WEEK_DAYS = 7
-const WEEK_HOURS = WEEK_DAYS * 24
 const YEAR_DAYS = 365
 const COPIED_RESET_MS = 1500
 const TIMELINE_HEIGHT = 72
@@ -24,16 +23,27 @@ function days(count: number): string {
   return `${count} ${pluralize(count, 'day')}`
 }
 
-function timeUntil(hours: number): string {
-  if (hours <= 0) return 'next start'
-  if (hours < 24) return `in ${hours}h`
-  return `in ${days(Math.round(hours / 24))}`
+function timeUntil(session: RetentionSession): string {
+  if (session.due === 'overdue') return 'next start'
+  if (session.expires_in_hours < 24) return `in ${session.expires_in_hours}h`
+  return `in ${days(Math.round(session.expires_in_hours / 24))}`
 }
 
 function bucketLabel(bucket: RetentionBucket): string {
-  if (bucket.to_day - bucket.from_day > 1) return `In ${bucket.from_day} to ${days(bucket.to_day)}`
-  if (bucket.from_day === 0) return 'In the next 24 hours'
-  return `In ${days(bucket.from_day)}`
+  const from = Math.round(bucket.from_day)
+  const to = Math.round(bucket.to_day)
+  if (to - from > 1) return `In ${from} to ${days(to)}`
+  if (from === 0) return 'In the next 24 hours'
+  return `In ${days(from)}`
+}
+
+function moreToGo(retention: RetentionForecast, listed: RetentionSession[]): string {
+  const moreOverdue = retention.overdue - listed.filter(s => s.due === 'overdue').length
+  const moreThisWeek = retention.expiring_this_week - listed.filter(s => s.due === 'this_week').length
+  return [
+    moreOverdue > 0 && `${moreOverdue} more when Claude Code next starts`,
+    moreThisWeek > 0 && `${moreThisWeek} more within ${days(WEEK_DAYS)}`,
+  ].filter(Boolean).join(' and ')
 }
 
 function barHeight(count: number, max: number): string {
@@ -56,7 +66,7 @@ function Headline({ retention }: { retention: RetentionForecast }) {
         </p>
         {next && (
           <p className="text-sm text-muted-foreground">
-            The first of your {sessions(retention.session_count)} goes {timeUntil(next.expires_in_hours)}.
+            The first of your {sessions(retention.session_count)} goes {timeUntil(next)}.
           </p>
         )}
       </div>
@@ -111,15 +121,13 @@ function Breakdown({ retention }: { retention: RetentionForecast }) {
 function Timeline({ retention }: { retention: RetentionForecast }) {
   const { timeline, overdue } = retention
   const max = Math.max(1, ...timeline.map(b => b.count))
-  const spanDays = timeline.at(-1)?.to_day ?? retention.period_days
-  const lastDay = Math.ceil(retention.period_days)
-  const weekPct = (WEEK_DAYS / spanDays) * 100
+  const weekPct = (WEEK_DAYS / retention.period_days) * 100
+  const later = timeline.filter(b => b.count > 0).map(b => `${b.count} ${bucketLabel(b).toLowerCase()}`)
   const weekMark = weekPct >= MIN_WEEK_MARK_PCT && weekPct <= 50 ? weekPct : undefined
   return (
     <figure>
       <figcaption className="sr-only">
-        When each session is deleted: {overdue} at the next Claude Code start, then{' '}
-        {timeline.filter(b => b.count > 0).map(b => `${b.count} ${bucketLabel(b).toLowerCase()}`).join(', ')}.
+        When each session is deleted: {[`${overdue} at the next Claude Code start`, ...later].join(', ')}.
       </figcaption>
       <div aria-hidden className="flex gap-3">
         {overdue > 0 && (
@@ -140,10 +148,10 @@ function Timeline({ retention }: { retention: RetentionForecast }) {
             <div className="absolute inset-0 flex items-end gap-[2px]">
               {timeline.map(b => (
                 <div key={b.from_day} className="flex h-full min-w-0 flex-1 items-end" title={`${bucketLabel(b)}: ${sessions(b.count)}`}>
-                  <div
-                    className={cn('w-full rounded-t-xs', b.from_day < WEEK_DAYS ? 'bg-tap-warn' : 'bg-tap-ink-3')}
-                    style={{ height: barHeight(b.count, max) }}
-                  />
+                  <div className="flex w-full flex-col-reverse overflow-hidden rounded-t-xs" style={{ height: barHeight(b.count, max) }}>
+                    <div className="shrink-0 bg-tap-warn" style={{ height: `${(b.this_week / Math.max(b.count, 1)) * 100}%` }} />
+                    <div className="min-h-0 flex-1 bg-tap-ink-3" />
+                  </div>
                 </div>
               ))}
             </div>
@@ -153,7 +161,7 @@ function Timeline({ retention }: { retention: RetentionForecast }) {
             {weekMark !== undefined && (
               <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${weekMark}%` }}>{days(WEEK_DAYS)}</span>
             )}
-            <span className="absolute right-0 whitespace-nowrap">{days(lastDay)}</span>
+            <span className="absolute right-0 whitespace-nowrap">{days(Math.round(retention.period_days))}</span>
           </div>
         </div>
       </div>
@@ -181,7 +189,8 @@ function CopyPrompt({ prompt }: { prompt: string }) {
   const [copied, setCopied] = useState(false)
 
   async function copy() {
-    await navigator.clipboard.writeText(prompt)
+    const written = await navigator.clipboard?.writeText(prompt).then(() => true, () => false)
+    if (!written) return
     setCopied(true)
     window.setTimeout(() => setCopied(false), COPIED_RESET_MS)
   }
@@ -235,12 +244,12 @@ function KeepOptions({ retention }: { retention: RetentionForecast }) {
 
 export function RetentionCard({ retention }: { retention: RetentionForecast }) {
   const atRisk = retention.overdue + retention.expiring_this_week
-  const firstToGo = retention.soonest.filter(s => s.expires_in_hours <= WEEK_HOURS)
-  const notListed = atRisk - firstToGo.length
+  const firstToGo = retention.soonest.filter(s => s.due !== 'later')
+  const more = moreToGo(retention, firstToGo)
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between sm:gap-4">
           <div>
             <CardTitle>Session history</CardTitle>
             <CardDescription>
@@ -278,18 +287,18 @@ export function RetentionCard({ retention }: { retention: RetentionForecast }) {
                 href={`/sessions/${s.session_id}`}
                 className="-mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
               >
-                <span aria-hidden className={cn('size-2 shrink-0 rounded-xs', s.expires_in_hours <= 0 ? 'bg-tap-bad' : 'bg-tap-warn')} />
-                <span className="w-20 shrink-0 text-xs tabular-nums text-muted-foreground">{timeUntil(s.expires_in_hours)}</span>
+                <span aria-hidden className={cn('size-2 shrink-0 rounded-xs', s.due === 'overdue' ? 'bg-tap-bad' : 'bg-tap-warn')} />
+                <span className="w-20 shrink-0 text-xs tabular-nums text-muted-foreground">{timeUntil(s)}</span>
                 <span className="shrink-0 font-medium">{projectDisplayName(s.project_path)}</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">{s.ai_title || s.first_prompt || 'Untitled session'}</span>
                 {s.git_branch && <span className="hidden max-w-48 shrink-0 truncate font-mono text-xs text-muted-foreground md:block">{s.git_branch}</span>}
-                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block">
                   last used {shortDay(s.last_activity)} · {s.user_message_count} {pluralize(s.user_message_count, 'prompt')}
                 </span>
               </Link>
             ))}
-            {notListed > 0 && (
-              <p className="pt-1 text-xs text-muted-foreground">and {notListed} more within {WEEK_DAYS} days.</p>
+            {more && (
+              <p className="pt-1 text-xs text-muted-foreground">and {more}.</p>
             )}
           </div>
         )}

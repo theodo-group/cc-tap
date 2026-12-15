@@ -660,6 +660,8 @@ export interface EffectiveSetting {
   overridden: { scope: SettingsScope; value: unknown }[]
 }
 
+export type RetentionDue = 'overdue' | 'this_week' | 'later'
+
 export interface RetentionSession {
   session_id: string
   project_path: string
@@ -670,12 +672,14 @@ export interface RetentionSession {
   user_message_count: number
   expires_at: string
   expires_in_hours: number
+  due: RetentionDue
 }
 
 export interface RetentionBucket {
   from_day: number
   to_day: number
   count: number
+  this_week: number
 }
 
 export interface RetentionForecast {
