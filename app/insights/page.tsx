@@ -109,7 +109,7 @@ function BudgetCard({ budget, onSaved }: {
         )}
         {saveError && <p className="text-xs text-tap-bad">{saveError}</p>}
         {!budget && !editing && (
-          <p className="text-xs text-muted-foreground">Soft limit on API-equivalent spend; cc-lens warns when the month is pacing over.</p>
+          <p className="text-xs text-muted-foreground">Soft limit on API-equivalent spend; cc-tap warns when the month is pacing over.</p>
         )}
       </CardContent>
     </Card>

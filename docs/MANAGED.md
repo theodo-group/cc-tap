@@ -1,6 +1,6 @@
 # Managed Version: Hosting, Costs, and Pricing
 
-Working plan for the hosted/managed cc-lens for Teams. Companion to
+Working plan for the hosted/managed cc-tap for Teams. Companion to
 `TEAM-WORKSPACE-PLAN.md` (product) and `TEAM.md` (shipped OSS team mode).
 
 ## What the managed version is
@@ -13,7 +13,7 @@ scoping, auth, and billing on top.
 ```text
 member machines / CI                      managed hub (single deployment)
 ┌──────────────────────┐  HTTPS push      ┌────────────────────────────────┐
-│ cc-lens push (cron)  │ ───────────────▶ │ Next.js app                    │
+│ cc-tap push (cron)   │ ───────────────▶ │ Next.js app                    │
 │ OTel (managed        │  OTLP http/json  │  /api/team/push  (org token)   │
 │  settings, enforced) │ ───────────────▶ │  /api/otel/v1/metrics          │
 └──────────────────────┘                  │ Postgres (org-scoped rows)     │
@@ -83,7 +83,7 @@ Rules that protect the OSS community:
 - Nothing currently free ever moves behind the paywall.
 - Paid features are things files can't do: real-time OTel, retention,
   multi-org auth, SSO, governance, hosted convenience.
-- The paid product is "cc-lens for Teams" — keep "Claude" out of the
+- The paid product is "cc-tap for Teams" — keep "Claude" out of the
   commercial name (trademark).
 
 ## What the managed build needs (engineering checklist)

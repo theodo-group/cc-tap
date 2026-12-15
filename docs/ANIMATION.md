@@ -1,6 +1,6 @@
 # Animation
 
-How motion works in Claude Code Lens, and the rules a change to it must follow. The app is a dashboard people read for minutes at a time and navigate many times a day, so the default is crisp and quiet: motion explains a change or confirms an action, and otherwise stays out of the way.
+How motion works in cc-tap, and the rules a change to it must follow. The app is a dashboard people read for minutes at a time and navigate many times a day, so the default is crisp and quiet: motion explains a change or confirms an action, and otherwise stays out of the way.
 
 The rules come from Emil Kowalski's animation guidance ([emilkowal.ski](https://emilkowal.ski/), [skills](https://github.com/emilkowalski/skills)), narrowed to what this codebase uses: CSS transitions and keyframes, Tailwind 4 utilities, `tw-animate-css` for Radix overlays, and a few `requestAnimationFrame` loops. There is no JavaScript animation library, and adding one needs a reason CSS cannot meet.
 

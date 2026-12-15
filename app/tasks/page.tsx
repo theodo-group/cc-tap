@@ -140,7 +140,7 @@ export default function TasksPage() {
 
   return (
     <div className="flex flex-col min-h-screen">
-      <TopBar title="claude-code-lens · tasks" subtitle="~/.claude/tasks/" />
+      <TopBar title="Tasks" subtitle="~/.claude/tasks/" />
       <div className="t-stagger-group p-4 md:p-6 space-y-5">
 
         {error && <p className="text-tap-bad text-sm font-mono">Error: {String(error)}</p>}

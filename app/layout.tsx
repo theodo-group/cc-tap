@@ -40,20 +40,20 @@ function resolveMetadataBase(): URL {
 
 export const metadata: Metadata = {
   metadataBase: resolveMetadataBase(),
-  title: 'Claude Code Lens',
+  title: { default: 'cc-tap', template: '%s · cc-tap' },
   description: OG_DESCRIPTION,
   keywords: ['claude code', 'anthropic', 'analytics', 'dashboard', 'developer tools', 'local-first'],
   openGraph: {
-    title: 'Claude Code Lens — local analytics for Claude Code',
+    title: 'cc-tap — local analytics for Claude Code',
     description: OG_DESCRIPTION,
     url: SITE_URL,
-    siteName: 'Claude Code Lens',
+    siteName: 'cc-tap',
     type: 'website',
-    images: [{ url: '/dashboard-dark.png', width: 1200, height: 630, alt: 'Claude Code Lens dashboard' }],
+    images: [{ url: '/dashboard-dark.png', width: 1200, height: 630, alt: 'cc-tap dashboard' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Claude Code Lens — local analytics for Claude Code',
+    title: 'cc-tap — local analytics for Claude Code',
     description: OG_DESCRIPTION,
     images: ['/dashboard-dark.png'],
   },

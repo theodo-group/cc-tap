@@ -105,8 +105,8 @@ export default function TeamPage() {
                   Drop all files into one shared folder — a git repo, Drive folder, or network share.
                 </li>
                 <li>
-                  Point cc-lens at it and reload this page:
-                  <pre className="mt-1.5 rounded-md bg-muted px-3 py-2 text-xs font-mono">CC_LENS_TEAM_DIR=/path/to/team-exports npx cc-lens</pre>
+                  Point cc-tap at it and reload this page:
+                  <pre className="mt-1.5 rounded-md bg-muted px-3 py-2 text-xs font-mono">CC_LENS_TEAM_DIR=/path/to/team-exports npx cc-tap</pre>
                 </li>
               </ol>
               <p className="text-xs text-muted-foreground pt-1">
