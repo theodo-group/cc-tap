@@ -30,6 +30,20 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? FALLBACK_SITE_URL
 const OG_DESCRIPTION =
   'See what you actually did with Claude Code — usage, costs, sessions, and tools, straight from your ~/.claude/. No cloud, no telemetry. npx cc-tap'
 
+// Lightning CSS, which Tailwind and Turbopack run on globals.css, does not parse ::highlight().
+const SEARCH_HIGHLIGHT_CSS = `
+::highlight(replay-hit),
+::highlight(drawer-hit) {
+  background-color: color-mix(in oklch, var(--primary) 30%, transparent);
+  color: var(--foreground);
+}
+::highlight(replay-hit-current),
+::highlight(drawer-hit-current) {
+  background-color: color-mix(in oklch, var(--primary) 70%, transparent);
+  color: var(--primary-foreground);
+}
+`
+
 function resolveMetadataBase(): URL {
   try {
     return new URL(SITE_URL)
@@ -65,6 +79,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <style>{SEARCH_HIGHLIGHT_CSS}</style>
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('theme');document.documentElement.classList.toggle('dark',t!=='light');if(localStorage.getItem('cc-sidebar-collapsed')==='true')document.documentElement.dataset.sidebar='collapsed'}catch(e){}})()` }} />
       </head>
       <body suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} antialiased`}>
