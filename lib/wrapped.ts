@@ -574,7 +574,7 @@ export function wrappedCopy(d: WrappedData): WrappedCopy {
     tokens: novels >= 2
       ? pick(seed, 3, [
           `Claude wrote you the equivalent of ${novels.toLocaleString('en-US')} novels. None were about dragons.`,
-          `${novels.toLocaleString('en-US')} novels’ worth of output. Mostly diffs. Some apologies.`,
+          `${novels.toLocaleString('en-US')} novels’ worth of output. Mostly diffs. Some “You’re absolutely right!”`,
           `That is ${novels.toLocaleString('en-US')} novels of output, and you skimmed most of it.`,
         ])
       : 'A light read. Call it a novella.',
