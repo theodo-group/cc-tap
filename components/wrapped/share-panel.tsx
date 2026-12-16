@@ -125,7 +125,7 @@ export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: (
           </p>
           {data.mastery.rank === 'G' && (
             <p className="mt-2 text-xs italic text-wrapped-amber">
-              Rank G? Nobody gets rank G. We will pretend we did not see you edit that JSONL.
+              Rank G? Nobody gets rank G. We are not saying a JSONL was edited. We are just not ruling it out.
             </p>
           )}
         </div>
