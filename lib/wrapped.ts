@@ -187,6 +187,7 @@ interface ArchetypeCandidate extends Omit<Archetype, 'name'> {
 }
 
 const ARCHETYPE_SCORE_CAP = 2
+const MIN_SESSIONS_FOR_A_HABIT = 10
 
 const candidateScore = (c: ArchetypeCandidate) => Math.min(c.value / c.bar, ARCHETYPE_SCORE_CAP)
 
@@ -198,7 +199,9 @@ function pickArchetype(s: Stats): Archetype {
   const topModel = s.models[0]
   const thirdModelShare = s.models[2]?.share ?? 0
   const userMessages = sum(s.weekdays)
-  const busiestDayShare = userMessages > 0 ? (s.busiest_day?.messages ?? 0) / userMessages : 0
+  const averageDayMessages = s.active_days > 0 ? userMessages / s.active_days : 0
+  const busiestDayMultiple = averageDayMessages > 0 ? (s.busiest_day?.messages ?? 0) / averageDayMessages : 0
+  const settled = (value: number) => (s.sessions >= MIN_SESSIONS_FOR_A_HABIT ? value : 0)
   const hourTotal = sum(s.hours)
   const officeShare = hourTotal > 0 ? sum(s.hours.slice(9, 18)) / hourTotal : 0
   const weekdayShare = userMessages > 0 ? 1 - s.weekend_share : 0
@@ -257,17 +260,17 @@ function pickArchetype(s: Stats): Archetype {
       proof: `${pct(topShare)} of your sessions went to ${s.top_projects[0]?.name ?? 'one project'}`,
     },
     {
-      id: 'spellcaster', value: perSession(s.skill_calls), bar: 0.4,
+      id: 'spellcaster', value: settled(perSession(s.skill_calls)), bar: 0.4,
       tagline: 'Why type a prompt when a slash will do?',
       proof: `${s.skill_calls.toLocaleString('en-US')} skill ${pluralize(s.skill_calls, 'call')} across ${s.skill_variety} ${pluralize(s.skill_variety, 'skill')}`,
     },
     {
-      id: 'plugger', value: perSession(s.mcp_sessions), bar: 0.4,
+      id: 'plugger', value: settled(perSession(s.mcp_sessions)), bar: 0.4,
       tagline: 'Everything is an MCP server if you try hard enough.',
       proof: `${pct(perSession(s.mcp_sessions))} of your sessions reached for an MCP server`,
     },
     {
-      id: 'deep-diver', value: perSession(s.compacted_sessions), bar: 0.15,
+      id: 'deep-diver', value: settled(perSession(s.compacted_sessions)), bar: 0.15,
       tagline: 'Hit the context wall. Kept digging.',
       proof: `${s.compacted_sessions.toLocaleString('en-US')} ${pluralize(s.compacted_sessions, 'session')} ran long enough to compact`,
     },
@@ -290,14 +293,14 @@ function pickArchetype(s: Stats): Archetype {
     },
     {
       id: 'binger',
-      value: s.active_days >= 10 ? busiestDayShare : 0, bar: 0.12,
+      value: s.active_days >= 10 ? busiestDayMultiple : 0, bar: 8,
       tagline: 'Nothing for weeks, then everything at once.',
-      proof: `${pct(busiestDayShare)} of your whole year happened in a single day`,
+      proof: `Your busiest day did the work of ${Math.round(busiestDayMultiple)} ordinary ones`,
     },
     {
       id: 'nine-to-fiver', value: officeShare * weekdayShare, bar: 0.85,
       tagline: 'Laptop closed at 6. Respect.',
-      proof: `${pct(officeShare)} of your messages landed between 9 AM and 6 PM, ${pct(weekdayShare)} of your activity on a weekday`,
+      proof: `${pct(officeShare)} of your messages landed between 9 AM and 6 PM, and ${pct(weekdayShare)} of your activity was on weekdays`,
     },
   ]
   const best = candidates.sort((a, b) => candidateScore(b) - candidateScore(a))[0]

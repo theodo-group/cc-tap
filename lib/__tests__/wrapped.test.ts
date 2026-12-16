@@ -136,18 +136,23 @@ describe('archetype', () => {
   })
 
   it('names a spellcaster from skill calls per session', () => {
-    const d = buildWrapped([session({ skill_counts: { 'plugin:review': 3 } })], 2026)
+    const d = buildWrapped(run(10, '2026-03-02', { skill_counts: { 'plugin:review': 3 } }), 2026)
     expect(d.archetype.id).toBe('spellcaster')
   })
 
   it('names a plugger from sessions that use MCP', () => {
-    const d = buildWrapped([session({ uses_mcp: true })], 2026)
+    const d = buildWrapped(run(10, '2026-03-02', { uses_mcp: true }), 2026)
     expect(d.archetype.id).toBe('plugger')
   })
 
   it('names a deep diver from compacted sessions', () => {
-    const d = buildWrapped([session({ has_compaction: true })], 2026)
+    const d = buildWrapped(run(10, '2026-03-02', { has_compaction: true }), 2026)
     expect(d.archetype.id).toBe('deep-diver')
+  })
+
+  it('waits for ten sessions before naming a per-session habit', () => {
+    const d = buildWrapped(run(9, '2026-03-02', { uses_mcp: true, has_compaction: true, skill_counts: { commit: 3 } }), 2026)
+    expect(d.archetype.id).toBe('pair-programmer')
   })
 
   it('names a collector from a wide range of tools', () => {
@@ -171,11 +176,18 @@ describe('archetype', () => {
     expect(buildWrapped(oneModelTwoProjects(19), 2026).archetype.id).toBe('pair-programmer')
   })
 
-  it('names a binger when one day holds most of the year', () => {
-    const sessions = run(10, '2026-03-02').map((s, i) => ({
-      ...s, user_message_timestamps: Array.from({ length: i === 0 ? 20 : 1 }, () => s.start_time),
-    }))
-    expect(buildWrapped(sessions, 2026).archetype.id).toBe('binger')
+  const daysOfMessages = (perDay: number[]) => run(perDay.length, '2026-03-02').map((s, i) => ({
+    ...s, user_message_timestamps: Array.from({ length: perDay[i] }, () => s.start_time),
+  }))
+
+  it('names a binger when one day dwarfs an ordinary one', () => {
+    const d = buildWrapped(daysOfMessages([40, ...Array.from({ length: 19 }, () => 1)]), 2026)
+    expect(d.archetype.id).toBe('binger')
+  })
+
+  it('does not name a binger from a nearly flat year', () => {
+    const d = buildWrapped(daysOfMessages([12, 10, 10, 10, 10, 10, 10, 10, 9, 9]), 2026)
+    expect(d.archetype.id).toBe('pair-programmer')
   })
 
   it('names a nine-to-fiver from weekday office hours', () => {
