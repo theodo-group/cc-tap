@@ -15,6 +15,7 @@ export type ArtName =
   | 'folders' | 'chip' | 'robot' | 'flag'
   | 'moon' | 'sunrise' | 'nodes' | 'hammer' | 'medal' | 'compass' | 'bricks'
   | 'juggle' | 'heart' | 'cursors' | 'wand'
+  | 'plug' | 'anchor' | 'toolbox' | 'glass' | 'gem' | 'bolt' | 'mug'
 
 export const ARCHETYPE_ART: Record<ArchetypeId, ArtName> = {
   'night-owl': 'moon',
@@ -27,6 +28,14 @@ export const ARCHETYPE_ART: Record<ArchetypeId, ArtName> = {
   'shell-whisperer': 'terminal',
   juggler: 'juggle',
   loyalist: 'heart',
+  spellcaster: 'wand',
+  plugger: 'plug',
+  'deep-diver': 'anchor',
+  collector: 'toolbox',
+  sommelier: 'glass',
+  purist: 'gem',
+  binger: 'bolt',
+  'nine-to-fiver': 'mug',
   'pair-programmer': 'cursors',
 }
 
@@ -238,6 +247,68 @@ function shapes(name: ArtName, { ink, a, b, c }: ArtColors): React.ReactNode {
         <>
           <path d="M28 22v104l28-24 20 46 22-10-20-44h36z" fill={a} />
           <path d="M96 62v104l28-24 20 46 22-10-20-44h36z" fill={b} />
+        </>
+      )
+    case 'plug':
+      return (
+        <>
+          <path d="M78 22v40M122 22v40" strokeWidth="11" />
+          <path d="M100 150c0 30-46 10-46 36" />
+          <rect x="52" y="60" width="96" height="52" rx="12" fill={a} />
+          <path d="M70 112h60v12a30 30 0 0 1-60 0z" fill={b} />
+        </>
+      )
+    case 'anchor':
+      return (
+        <>
+          <path d="M34 112c0 38 28 60 66 60s66-22 66-60" strokeWidth="11" />
+          <path d="M20 130l14-20 16 18M150 128l16-18 14 20" />
+          <rect x="90" y="48" width="20" height="124" rx="8" fill={a} />
+          <rect x="62" y="72" width="76" height="18" rx="9" fill={c} />
+          <circle cx="100" cy="34" r="16" fill={b} />
+        </>
+      )
+    case 'toolbox':
+      return (
+        <>
+          <path d="M74 72V52a12 12 0 0 1 12-12h28a12 12 0 0 1 12 12v20" />
+          <rect x="22" y="72" width="156" height="98" rx="14" fill={a} />
+          <path d="M22 110h156" />
+          <rect x="86" y="97" width="28" height="26" rx="6" fill={b} />
+        </>
+      )
+    case 'glass':
+      return (
+        <>
+          <path d="M100 100v62" />
+          <ellipse cx="100" cy="170" rx="38" ry="9" fill={a} />
+          <path d="M60 24h80c2 46-10 76-40 76S58 70 60 24z" fill={c} />
+          <path d="M62 60h76c-4 26-16 40-38 40S66 86 62 60z" fill={b} />
+        </>
+      )
+    case 'gem':
+      return (
+        <>
+          <path d="M60 36h80l40 44-80 96L20 80z" fill={a} />
+          <path d="M60 36l40 44 40-44z" fill={b} />
+          <path d="M20 80h160M100 80v96" />
+        </>
+      )
+    case 'bolt':
+      return (
+        <>
+          <path d="M116 14L40 112h50l-12 74 82-104h-52z" fill={a} />
+          <path d={star(160, 40, 18)} fill={b} />
+          <path d={star(36, 160, 14)} fill={c} />
+        </>
+      )
+    case 'mug':
+      return (
+        <>
+          <path d="M72 22c-10 12 10 16 0 30M106 22c-10 12 10 16 0 30" stroke={b} />
+          <path d="M138 86h12a22 22 0 0 1 0 44h-12" />
+          <path d="M38 68h100v78a26 26 0 0 1-26 26H64a26 26 0 0 1-26-26z" fill={a} />
+          <path d="M58 92v42" stroke={c} strokeWidth="9" />
         </>
       )
   }

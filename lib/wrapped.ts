@@ -15,7 +15,9 @@ export type WrappedSession = Pick<
 
 export type ArchetypeId =
   | 'night-owl' | 'early-bird' | 'orchestrator' | 'weekend-warrior' | 'marathoner'
-  | 'explorer' | 'builder' | 'shell-whisperer' | 'juggler' | 'loyalist' | 'pair-programmer'
+  | 'explorer' | 'builder' | 'shell-whisperer' | 'juggler' | 'loyalist'
+  | 'spellcaster' | 'plugger' | 'deep-diver' | 'collector' | 'sommelier' | 'purist'
+  | 'binger' | 'nine-to-fiver' | 'pair-programmer'
 
 export interface Archetype {
   id: ArchetypeId
@@ -168,6 +170,14 @@ export const ARCHETYPE_NAMES: Record<ArchetypeId, string> = {
   'shell-whisperer': 'The Shell Whisperer',
   'juggler': 'The Juggler',
   'loyalist': 'The Loyalist',
+  'spellcaster': 'The Spellcaster',
+  'plugger': 'The Plugger',
+  'deep-diver': 'The Deep Diver',
+  'collector': 'The Collector',
+  'sommelier': 'The Sommelier',
+  'purist': 'The Purist',
+  'binger': 'The Binger',
+  'nine-to-fiver': 'The Nine-to-Fiver',
   'pair-programmer': 'The Pair Programmer',
 }
 
@@ -176,10 +186,25 @@ interface ArchetypeCandidate extends Omit<Archetype, 'name'> {
   bar: number
 }
 
-const candidateScore = (c: ArchetypeCandidate) => c.value / c.bar
+const ARCHETYPE_SCORE_CAP = 2
+const MIN_SESSIONS_FOR_A_HABIT = 10
+
+const candidateScore = (c: ArchetypeCandidate) => Math.min(c.value / c.bar, ARCHETYPE_SCORE_CAP)
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
 function pickArchetype(s: Stats): Archetype {
   const topShare = s.top_projects[0]?.share ?? 0
+  const perSession = (n: number) => (s.sessions > 0 ? n / s.sessions : 0)
+  const topModel = s.models[0]
+  const thirdModelShare = s.models[2]?.share ?? 0
+  const userMessages = sum(s.weekdays)
+  const averageDayMessages = s.active_days > 0 ? userMessages / s.active_days : 0
+  const busiestDayMultiple = averageDayMessages > 0 ? (s.busiest_day?.messages ?? 0) / averageDayMessages : 0
+  const settled = (value: number) => (s.sessions >= MIN_SESSIONS_FOR_A_HABIT ? value : 0)
+  const hourTotal = sum(s.hours)
+  const officeShare = hourTotal > 0 ? sum(s.hours.slice(9, 18)) / hourTotal : 0
+  const weekdayShare = userMessages > 0 ? 1 - s.weekend_share : 0
   const candidates: ArchetypeCandidate[] = [
     {
       id: 'night-owl', value: s.night_share, bar: 0.25,
@@ -218,7 +243,7 @@ function pickArchetype(s: Stats): Archetype {
       proof: `${pct(s.tool_mix.edit)} of your tool calls wrote code`,
     },
     {
-      id: 'shell-whisperer', value: s.tool_mix.shell, bar: 0.4,
+      id: 'shell-whisperer', value: s.tool_mix.shell, bar: 0.85,
       tagline: 'If it has a CLI, you ran it.',
       proof: `${pct(s.tool_mix.shell)} of your tool calls were shell commands`,
     },
@@ -233,6 +258,49 @@ function pickArchetype(s: Stats): Archetype {
       value: s.sessions >= 20 ? topShare : 0, bar: 0.7,
       tagline: 'One repo. All in.',
       proof: `${pct(topShare)} of your sessions went to ${s.top_projects[0]?.name ?? 'one project'}`,
+    },
+    {
+      id: 'spellcaster', value: settled(perSession(s.skill_calls)), bar: 0.4,
+      tagline: 'Why type a prompt when a slash will do?',
+      proof: `${s.skill_calls.toLocaleString('en-US')} skill ${pluralize(s.skill_calls, 'call')} across ${s.skill_variety} ${pluralize(s.skill_variety, 'skill')}`,
+    },
+    {
+      id: 'plugger', value: settled(perSession(s.mcp_sessions)), bar: 0.4,
+      tagline: 'Everything is an MCP server if you try hard enough.',
+      proof: `${pct(perSession(s.mcp_sessions))} of your sessions reached for an MCP server`,
+    },
+    {
+      id: 'deep-diver', value: settled(perSession(s.compacted_sessions)), bar: 0.15,
+      tagline: 'Hit the context wall. Kept digging.',
+      proof: `${s.compacted_sessions.toLocaleString('en-US')} ${pluralize(s.compacted_sessions, 'session')} ran long enough to compact`,
+    },
+    {
+      id: 'collector', value: s.tool_variety, bar: 50,
+      tagline: 'Gotta call them all.',
+      proof: `${s.tool_variety} different tools called`,
+    },
+    {
+      id: 'sommelier',
+      value: topModel && topModel.share < 0.6 ? thirdModelShare : 0, bar: 0.15,
+      tagline: 'A model for every occasion.',
+      proof: `Three models in rotation, and even the third took ${pct(thirdModelShare)} of your spend`,
+    },
+    {
+      id: 'purist',
+      value: s.sessions >= 20 ? topModel?.share ?? 0 : 0, bar: 0.9,
+      tagline: 'One model. No notes.',
+      proof: `${pct(topModel?.share ?? 0)} of your spend went to ${topModel?.label ?? 'one model'}`,
+    },
+    {
+      id: 'binger',
+      value: s.active_days >= 10 ? busiestDayMultiple : 0, bar: 8,
+      tagline: 'Nothing for weeks, then everything at once.',
+      proof: `Your busiest day did the work of ${Math.round(busiestDayMultiple)} ordinary ones`,
+    },
+    {
+      id: 'nine-to-fiver', value: officeShare * weekdayShare, bar: 0.85,
+      tagline: 'Laptop closed at 6. Respect.',
+      proof: `${pct(officeShare)} of your messages landed between 9 AM and 6 PM, and ${pct(weekdayShare)} of your activity was on weekdays`,
     },
   ]
   const best = candidates.sort((a, b) => candidateScore(b) - candidateScore(a))[0]

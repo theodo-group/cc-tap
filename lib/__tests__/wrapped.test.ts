@@ -18,6 +18,10 @@ function session(overrides: Partial<WrappedSession> = {}): WrappedSession {
   }
 }
 
+function usage(inputTokens: number) {
+  return { inputTokens, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 0, webSearchRequests: 0 }
+}
+
 function run(n: number, from: string, overrides: Partial<WrappedSession> = {}): WrappedSession[] {
   const t0 = new Date(`${from}T10:00:00.000Z`).getTime()
   return Array.from({ length: n }, (_, i) =>
@@ -131,8 +135,79 @@ describe('archetype', () => {
     expect(d.archetype.id).toBe('shell-whisperer')
   })
 
+  it('names a spellcaster from skill calls per session', () => {
+    const d = buildWrapped(run(10, '2026-03-02', { skill_counts: { 'plugin:review': 3 } }), 2026)
+    expect(d.archetype.id).toBe('spellcaster')
+  })
+
+  it('names a plugger from sessions that use MCP', () => {
+    const d = buildWrapped(run(10, '2026-03-02', { uses_mcp: true }), 2026)
+    expect(d.archetype.id).toBe('plugger')
+  })
+
+  it('names a deep diver from compacted sessions', () => {
+    const d = buildWrapped(run(10, '2026-03-02', { has_compaction: true }), 2026)
+    expect(d.archetype.id).toBe('deep-diver')
+  })
+
+  it('waits for ten sessions before naming a per-session habit', () => {
+    const d = buildWrapped(run(9, '2026-03-02', { uses_mcp: true, has_compaction: true, skill_counts: { commit: 3 } }), 2026)
+    expect(d.archetype.id).toBe('pair-programmer')
+  })
+
+  it('names a collector from a wide range of tools', () => {
+    const tool_counts = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`Tool${i}`, 1]))
+    const d = buildWrapped([session({ tool_counts })], 2026)
+    expect(d.archetype.id).toBe('collector')
+  })
+
+  it('names a sommelier from three models sharing the spend', () => {
+    const d = buildWrapped([session({ model_usage: {
+      'claude-opus-4-8': usage(1_000_000), 'claude-sonnet-4-6': usage(1_500_000), 'claude-haiku-4-5': usage(4_000_000),
+    } })], 2026)
+    expect(d.models[0].share).toBeLessThan(0.6)
+    expect(d.archetype.id).toBe('sommelier')
+  })
+
+  it('names a purist from one model taking the spend, once there are enough sessions', () => {
+    const oneModelTwoProjects = (n: number) => run(n, '2026-02-02', { model_usage: { 'claude-opus-4-8': usage(1_000_000) } })
+      .map((s, i) => ({ ...s, project_path: `/Users/alice/proj${i % 2}` }))
+    expect(buildWrapped(oneModelTwoProjects(20), 2026).archetype.id).toBe('purist')
+    expect(buildWrapped(oneModelTwoProjects(19), 2026).archetype.id).toBe('pair-programmer')
+  })
+
+  const daysOfMessages = (perDay: number[]) => run(perDay.length, '2026-03-02').map((s, i) => ({
+    ...s, user_message_timestamps: Array.from({ length: perDay[i] }, () => s.start_time),
+  }))
+
+  it('names a binger when one day dwarfs an ordinary one', () => {
+    const d = buildWrapped(daysOfMessages([40, ...Array.from({ length: 19 }, () => 1)]), 2026)
+    expect(d.archetype.id).toBe('binger')
+  })
+
+  it('does not name a binger from a nearly flat year', () => {
+    const d = buildWrapped(daysOfMessages([12, 10, 10, 10, 10, 10, 10, 10, 9, 9]), 2026)
+    expect(d.archetype.id).toBe('pair-programmer')
+  })
+
+  it('names a nine-to-fiver from weekday office hours', () => {
+    const d = buildWrapped([session({ message_hours: [9, 10, 14, 17], user_message_timestamps: ['2026-03-02T10:00:00.000Z'] })], 2026)
+    expect(d.archetype.id).toBe('nine-to-fiver')
+  })
+
   it('falls back to the pair programmer when nothing stands out', () => {
     const d = buildWrapped([session({ tool_counts: { Bash: 3, Read: 3, Edit: 2, TodoWrite: 4 }, message_hours: [10, 11, 15] })], 2026)
+    expect(d.archetype.id).toBe('pair-programmer')
+  })
+
+  it('caps a runaway count so it cannot outscore a strong habit', () => {
+    const tool_counts = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`Tool${i}`, 1]))
+    const d = buildWrapped([session({ message_hours: [23, 23, 10, 10], tool_counts })], 2026)
+    expect(d.archetype.id).toBe('night-owl')
+  })
+
+  it('keeps the shell whisperer for a year that is almost all shell', () => {
+    const d = buildWrapped([session({ tool_counts: { Bash: 80, Read: 20 } })], 2026)
     expect(d.archetype.id).toBe('pair-programmer')
   })
 
