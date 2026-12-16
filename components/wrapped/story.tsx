@@ -150,7 +150,7 @@ function ClockSlide({ data, punch }: { data: WrappedData; punch: string }) {
     <>
       <Teaser>When do you actually work?</Teaser>
       <div className="wr-body">
-        <div className="wr-in" style={delay(t)}><span className="wr-kicker">peak hour</span></div>
+        <div className="wr-in" style={delay(t)}><span className="wr-kicker">peak hour · session activity</span></div>
         <div className="wr-big wr-slam" style={delay(t + 200)}>{hourLabel(data.busiest_hour)}</div>
         <div className="flex w-full max-w-3xl items-end gap-[4%]">
           <div className="min-w-0 flex-[2.2]">
@@ -358,7 +358,7 @@ interface Slide {
 function buildSlides(data: WrappedData, recap: React.ReactNode): Slide[] {
   const copy = wrappedCopy(data)
   const slides: Array<Slide | null> = [
-    { id: 'intro', theme: 'dark', transition: 'zoom', pattern: 'burst', side: 'right', duration: 5600, node: <IntroSlide year={data.year} /> },
+    { id: 'intro', theme: 'dark', transition: 'zoom', pattern: 'burst', side: 'right', duration: 8000, node: <IntroSlide year={data.year} /> },
     {
       id: 'volume', art: 'chat', theme: 'orange', transition: 'wipe', pattern: 'dots', side: 'right', duration: 9400,
       node: (

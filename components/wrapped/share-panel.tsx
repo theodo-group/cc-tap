@@ -123,6 +123,11 @@ export function SharePanel({ data, onReplay }: { data: WrappedData; onReplay?: (
           <p className="mt-1 text-sm text-wrapped-white/65">
             Post the card. Whoever sees it is one <code className="font-mono text-wrapped-amber">npx cc-tap wrapped</code> away from their own.
           </p>
+          {data.mastery.rank === 'G' && (
+            <p className="mt-2 text-xs italic text-wrapped-amber">
+              Rank G? Nobody gets rank G. We are not saying a JSONL was edited. We are just not ruling it out.
+            </p>
+          )}
         </div>
 
         <div className="wr-in flex flex-col gap-2" style={{ '--d': '500ms' } as React.CSSProperties}>
