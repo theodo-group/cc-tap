@@ -4,6 +4,7 @@ import { createInterface } from 'readline'
 import path from 'path'
 import os from 'os'
 import { processCache } from '@/lib/process-cache'
+import { cliPrograms } from '@/lib/cli-programs'
 import type {
   TurnUsage,
   StatsCache,
@@ -116,6 +117,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
   let lastTime = ''
   const toolCounts: Record<string, number> = {}
   const skillCounts: Record<string, number> = {}
+  const cliCounts: Record<string, number> = {}
   let firstPrompt = ''
   let hasTaskAgent = false
   let hasMcp = false
@@ -212,6 +214,9 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
                 if (item.name.startsWith('mcp__')) hasMcp = true
                 if (item.name === 'WebSearch') hasWebSearch = true
                 if (item.name === 'WebFetch') hasWebFetch = true
+                if (item.name === 'Bash' && typeof item.input?.command === 'string') {
+                  for (const program of cliPrograms(item.input.command)) cliCounts[program] = (cliCounts[program] ?? 0) + 1
+                }
                 if (item.name === 'Skill' && typeof item.input?.skill === 'string') {
                   const skill = item.input.skill
                   skillCounts[skill] = (skillCounts[skill] ?? 0) + 1
@@ -260,6 +265,7 @@ async function parseSessionFile(filePath: string, sessionId: string): Promise<Se
     assistant_message_count: m.orchestrator_assistant_message_count,
     tool_counts: toolCounts,
     skill_counts: skillCounts,
+    cli_counts: cliCounts,
     languages: {},
     git_commits: 0,
     git_pushes: 0,
