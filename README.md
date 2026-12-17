@@ -2,45 +2,52 @@
 
 # cc-tap
 
-> **This is a Theodo Group fork of [Arindam200/cc-lens](https://github.com/Arindam200/cc-lens).**
-> The fork adds **Live Capture**, agent/workflow timelines, context analysis, and
-> searchable session replays to help explain Claude Code's behavior.
+**See what Claude Code is doing.** Trace a failed agent back to the command it ran,
+find out what filled the context window, and see what each turn cost.
 
-Local-first analytics and debugging for Claude Code. Explore your `~/.claude/`
-history without an account or telemetry. Sharing team metrics is optional; see
-[Privacy](./docs/PRIVACY.md) for capture, export, and network behavior.
-
-## Quick Start
-
-Requires **Node.js 24+** and npm. For your own sessions, Claude Code must have
-written local history to `~/.claude/` (or a [custom profile](#multiple-claude-profiles)).
+cc-tap reads your session history locally. No account or telemetry.
 
 ```bash
 npx cc-tap
 ```
 
-> Published to npm as **`cc-tap`** (the `cc-lens` name was taken). The CLI runs a
-> prebuilt standalone bundle, so no source build is needed after npm downloads the package.
+**[Watch the 60-second demo][launch-video]** · [Try it locally](#interactive-demo) · [Quick start](#quick-start) · [npm](https://www.npmjs.com/package/cc-tap) · [Privacy](./docs/PRIVACY.md)
 
-The CLI finds a free local port, starts the dashboard, and opens it in your browser.
+[![Watch the 60-second cc-tap demo on YouTube. The preview shows how to find a failed workflow on the agent timeline.](./docs/cc-tap-preview.gif)][launch-video]
 
-To explore fictional data before you have local history:
+[launch-video]: https://youtu.be/tvuBDK1PW9c
+
+## Quick Start
+
+Run `npx cc-tap` with **Node.js 24+** and npm. The CLI starts a prebuilt dashboard
+on a free local port and opens it in your browser. It reads Claude Code history
+from `~/.claude/` or a [custom profile](#multiple-claude-profiles).
+
+### Interactive demo
+
+Explore a fictional session without using your own Claude Code history.
 
 ```bash
-npx cc-tap --demo
+npx cc-tap --demo --open /sessions
 ```
 
-The demo generates sample history in `~/.cc-lens/demo/.claude/` instead of reading
-your real Claude Code history.
+1. In **Sessions**, open a session with several turns.
+2. On the session's **Context** tab, click a peak in the orchestrator curve and choose **Open in Replay**.
+3. On the **Replay** tab, open a tool call to see its full input, then read the result in the next turn.
+
+Run `npx cc-tap --demo` to start on **Overview** instead. The demo stores its
+sample history in `~/.cc-lens/demo/.claude/`. cc-tap keeps the
+[original cc-lens directory name](./docs/GLOSSARY.md#product) for compatibility.
 
 ## Start With a Question
 
 | Question | Where to look |
 | --- | --- |
-| Why did a session behave unexpectedly? | Open **Sessions**, select the session, and read its **Diagnosis** list. Then search the **Replay** for text, thinking, tool inputs, and results. |
-| Which agent failed or used the context? | Use **Agents** for the workflow timeline and **Context** for token usage; click a chart to open the conversation at that moment. |
-| Why is this session expensive? | Compare the session cost and model breakdown with **Costs**, checking whether the figure is reported or estimated. |
-| What request did Claude Code send? | Start **Live Capture** before launching Claude Code with the provided command, then inspect **Live** or the session's **Raw API** tab. See the [capture caveat](#live-capture). |
+| Why did the session fail? | Open [Sessions](#sessions) and select a **Diagnosis** finding to jump to the turn or agent. |
+| Which agent ran that command? | Select a run on the [Agents timeline](#agents-workflows--context) and search its conversation. |
+| Where did my tokens go? | Compare agents on the session's **Context** tab, then check [Costs](#costs) for cache savings and model usage. |
+| What did Claude Code send to the API? | Start [Live Capture](#live-capture) before launching Claude Code with the provided command. Inspect the request in **Live**. |
+| How can a teammate replay this session? | [Share a session](#share-a-session) as a redacted ZIP. Review it first because prompts, code and tool output stay readable. |
 
 ## Versions and Releases
 
@@ -334,6 +341,9 @@ npm test
 ```
 
 ## Project Docs
+
+cc-tap is a Theodo Group fork of [Arindam200/cc-lens](https://github.com/Arindam200/cc-lens).
+The fork adds Live Capture, agent and workflow timelines, context analysis, and searchable session replays.
 
 - [Roadmap](./docs/ROADMAP.md): planned improvements and non-goals.
 - [Known limitations](./docs/LIMITATIONS.md): accuracy, compatibility, and runtime caveats.
