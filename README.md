@@ -30,11 +30,12 @@ npx cc-tap --demo --open /sessions
 ```
 
 1. In **Sessions**, open a session with several turns.
-2. In **Context**, click a peak to see the conversation at that moment.
-3. In **Replay**, expand a tool call to inspect its input and look for the result.
+2. On the session's **Context** tab, click a peak in the orchestrator curve and choose **Open in Replay**.
+3. On the **Replay** tab, open a tool call to see its full input, then read the result in the next turn.
 
 Run `npx cc-tap --demo` to start on **Overview** instead. The demo stores its
-sample history in `~/.cc-lens/demo/.claude/`.
+sample history in `~/.cc-lens/demo/.claude/`. cc-tap keeps the
+[original cc-lens directory name](./docs/GLOSSARY.md#product) for compatibility.
 
 ## Start With a Question
 
@@ -42,7 +43,7 @@ sample history in `~/.cc-lens/demo/.claude/`.
 | --- | --- |
 | Why did the session fail? | Open [Sessions](#sessions) and select a **Diagnosis** finding to jump to the turn or agent. |
 | Which agent ran that command? | Select a run on the [Agents timeline](#agents-workflows--context) and search its conversation. |
-| Where did my tokens go? | Open **Context** to compare agents, then check [Costs](#costs) for cache savings and model usage. |
+| Where did my tokens go? | Compare agents on the session's **Context** tab, then check [Costs](#costs) for cache savings and model usage. |
 | What did Claude Code send to the API? | Start [Live Capture](#live-capture) before launching Claude Code with the provided command. Inspect the request in **Live**. |
 | How can a teammate replay this session? | [Share a session](#share-a-session) as a redacted ZIP. Review it first because prompts, code and tool output stay readable. |
 
