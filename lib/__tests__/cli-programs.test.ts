@@ -20,6 +20,13 @@ describe('cliPrograms', () => {
     expect(cliPrograms('npx --yes vitest run')).toEqual(['vitest'])
   })
 
+  it('skips the value of a wrapper flag that takes one', () => {
+    expect(cliPrograms('sudo -u postgres psql -c "select 1"')).toEqual(['psql'])
+    expect(cliPrograms('npx -p typescript tsc --noEmit')).toEqual(['tsc'])
+    expect(cliPrograms('find . -name "*.log" | xargs -n 1 rm')).toEqual(['find', 'rm'])
+    expect(cliPrograms('env -u NODE_OPTIONS node server.js')).toEqual(['node'])
+  })
+
   it('leaves out shell builtins and keywords', () => {
     expect(cliPrograms('cd /tmp && echo hi; for f in a b; do rg $f; done')).toEqual(['rg'])
     expect(cliPrograms('if test -f x; then make build; fi')).toEqual(['make'])
@@ -41,6 +48,21 @@ describe('cliPrograms', () => {
 
   it('drops heredoc bodies', () => {
     expect(cliPrograms("python3 - <<'EOF'\nimport os\nprint(os.getcwd()); other()\nEOF\nwc -l out.txt")).toEqual(['python3', 'wc'])
+  })
+
+  it('keeps the commands after a heredoc and between two heredocs', () => {
+    expect(cliPrograms('cat > a.txt <<EOF\nrm -rf; curl\nEOF\ngit add a.txt\ntee b.txt <<-"END"\n\tdocker\n\tEND\nls')).toEqual(['cat', 'git', 'tee', 'ls'])
+  })
+
+  it('drops everything after a heredoc that never ends', () => {
+    expect(cliPrograms('git status\ncat <<EOF\npassword hunter2\ncurl example.com')).toEqual(['git', 'cat'])
+  })
+
+  it('stays fast on a long command full of unterminated heredoc starts', () => {
+    const shifts = 'echo $((1 << 2))\n'.repeat(50_000)
+    const blankLines = `cat <<EOF${'\n   '.repeat(50_000)}`
+    expect(cliPrograms(shifts)).toEqual([])
+    expect(cliPrograms(blankLines)).toEqual(['cat'])
   })
 
   it('reads the commands of a substitution', () => {
