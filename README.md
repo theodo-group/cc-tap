@@ -11,7 +11,7 @@ npx cc-tap
 
 **[Watch the 60-second demo][launch-video]** · [Try it locally](#interactive-demo) · [Quick start](#quick-start) · [npm](https://www.npmjs.com/package/cc-tap) · [Privacy](./docs/PRIVACY.md)
 
-[![Debug Claude Code with cc-tap — 60-second demo showing a failed agent on the workflow timeline](./docs/cc-tap-launch.jpg)][launch-video]
+[![Watch the 60-second cc-tap demo on YouTube. The preview shows how to find a failed workflow on the agent timeline.](./docs/cc-tap-preview.gif)][launch-video]
 
 [launch-video]: https://youtu.be/tvuBDK1PW9c
 
