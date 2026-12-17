@@ -7,7 +7,7 @@ import { toolDisplayName } from '@/lib/tool-categories'
 export type WrappedSession = Pick<
   SessionMeta,
   | 'project_path' | 'start_time' | 'user_message_count' | 'assistant_message_count'
-  | 'tool_counts' | 'skill_counts' | 'input_tokens' | 'output_tokens'
+  | 'tool_counts' | 'skill_counts' | 'cli_counts' | 'input_tokens' | 'output_tokens'
   | 'cache_creation_input_tokens' | 'cache_read_input_tokens'
   | 'message_hours' | 'user_message_timestamps' | 'model_usage' | 'agent_model_usage'
   | 'reported_cost' | 'agent_count' | 'uses_task_agent' | 'uses_mcp'
@@ -114,6 +114,32 @@ export function longestStreak(days: Iterable<string>): number {
     prev = d
   }
   return best
+}
+
+const isWeekday = (epoch: number) => {
+  const dayOfWeek = (epoch + 4) % 7
+  return dayOfWeek !== 0 && dayOfWeek !== 6
+}
+
+const previousWeekday = (epoch: number) => ((epoch + 4) % 7 === 1 ? epoch - 3 : epoch - 1)
+
+export function longestWeekdayStreak(days: Iterable<string>): number {
+  const weekdays = Array.from(new Set(Array.from(days, epochDay))).filter(isWeekday).sort((a, b) => a - b)
+  let best = 0
+  let run = 0
+  let prev: number | null = null
+  for (const d of weekdays) {
+    run = prev !== null && prev === previousWeekday(d) ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
+}
+
+export function weekdaysBetween(from: string, to: string): number {
+  let count = 0
+  for (let d = epochDay(from); d <= epochDay(to); d++) if (isWeekday(d)) count++
+  return count
 }
 
 function localDay(d: Date): string {
@@ -360,33 +386,88 @@ export function rankTitle(rank: RankId): string {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, Number.isFinite(x) ? x : 0))
 
-function gradeMastery(s: Stats): Mastery {
+const BARS = {
+  sessions: 5000,
+  weekdayStreakDays: 60,
+  calendarStreakDays: 30,
+  activeWeekdayShare: 0.9,
+  shortestGradedSpanWeekdays: 20,
+  fullHistoryWeekdays: 60,
+  shortHistoryCeiling: 0.8,
+  agentSessionShare: 0.35,
+  agents: 5000,
+  instruments: 350,
+  activeHours: 3000,
+  cachedContextShare: { none: 0.75, full: 0.99 },
+}
+
+const CLI_PROGRAM_MIN_SESSIONS = 3
+
+const rootScale = (count: number, fullAt: number) => clamp01(Math.sqrt(count / fullAt))
+
+const logScale = (count: number, fullAt: number) => clamp01(Math.log10(count + 1) / Math.log10(fullAt))
+
+function gradeConsistency(sortedDays: string[], periodEnd: string): number {
+  if (sortedDays.length === 0) return 0
+  const history = weekdaysBetween(sortedDays[0], periodEnd)
+  const span = Math.max(BARS.shortestGradedSpanWeekdays, history)
+  const weekdayStreak = longestWeekdayStreak(sortedDays) / Math.min(BARS.weekdayStreakDays, span)
+  const calendarStreak = longestStreak(sortedDays) / BARS.calendarStreakDays
+  const coverage = sortedDays.length / (BARS.activeWeekdayShare * span)
+  const habit = 0.45 * clamp01(weekdayStreak) + 0.45 * clamp01(coverage) + 0.1 * clamp01(calendarStreak)
+  const shortHistoryDiscount = BARS.shortHistoryCeiling + (1 - BARS.shortHistoryCeiling) * clamp01(history / BARS.fullHistoryWeekdays)
+  return habit * shortHistoryDiscount
+}
+
+function gradeEfficiency(s: Stats): number {
+  const context = s.input_tokens + s.cache_read_tokens + s.cache_write_tokens
+  if (context === 0) return 0
+  const { none, full } = BARS.cachedContextShare
+  return clamp01((s.cache_read_tokens / context - none) / (full - none))
+}
+
+function periodEnd(year: number, now: Date): string {
+  const today = now.toISOString().slice(0, 10)
+  const lastDay = `${year}-12-31`
+  return today < lastDay ? today : lastDay
+}
+
+function countInstruments(tools: Iterable<string>, skills: Iterable<string>, cliPrograms: Iterable<string>): number {
+  const instruments = new Set<string>()
+  for (const tool of tools) instruments.add(tool.startsWith('mcp__') ? `mcp:${tool.split('__')[1]}` : `tool:${tool}`)
+  for (const skill of skills) instruments.add(`skill:${skill}`)
+  for (const program of cliPrograms) instruments.add(`cli:${program}`)
+  return instruments.size
+}
+
+function gradeMastery(s: Stats, consistency: number, instruments: number): Mastery {
   const n = Math.max(1, s.sessions)
   const axes: MasteryAxis[] = [
-    { key: 'volume', label: 'Volume', value: clamp01(Math.log10(s.sessions + 1) / 3.5) },
-    { key: 'consistency', label: 'Consistency', value: clamp01(0.5 * (s.longest_streak_days / 30) + 0.5 * (s.active_days / 200)) },
+    {
+      key: 'volume', label: 'Volume',
+      value: 0.5 * logScale(s.sessions, BARS.sessions) + 0.5 * logScale(s.active_hours, BARS.activeHours),
+    },
+    { key: 'consistency', label: 'Consistency', value: consistency },
     {
       key: 'delegation', label: 'Delegation',
-      value: clamp01(0.6 * clamp01((s.agents.sessions / n) / 0.3) + 0.4 * clamp01(Math.log10(s.agents.count + 1) / 3)),
+      value: 0.6 * clamp01((s.agents.sessions / n) / BARS.agentSessionShare) + 0.4 * logScale(s.agents.count, BARS.agents),
     },
-    {
-      key: 'toolbox', label: 'Toolbox',
-      value: clamp01(0.5 * clamp01(s.tool_variety / 25) + 0.25 * clamp01((s.mcp_sessions / n) / 0.2) + 0.25 * clamp01(s.skill_calls / 50)),
-    },
-    { key: 'efficiency', label: 'Efficiency', value: s.sessions > 0 ? clamp01((s.cache_hit_rate - 0.5) / 0.45) : 0 },
+    { key: 'toolbox', label: 'Toolbox', value: rootScale(instruments, BARS.instruments) },
+    { key: 'efficiency', label: 'Efficiency', value: gradeEfficiency(s) },
   ]
   const score = Math.round((axes.reduce((a, x) => a + x.value, 0) / axes.length) * 100)
   const row = rankRowForScore(score)
   return { rank: row.rank, title: row.title, line: row.line, score, axes }
 }
 
-export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
+export function buildWrapped(all: WrappedSession[], year: number, now: Date = new Date()): WrappedData {
   const sessions = all.filter(s => s.start_time && s.start_time.startsWith(String(year)))
 
   const sessionDays: string[] = []
   const projects = new Map<string, number>()
   const tools = new Map<string, number>()
   const skills = new Map<string, number>()
+  const cliProgramSessions = new Map<string, number>()
   const modelCost = new Map<string, number>()
   const activityByDay = new Map<string, number>()
   const hourSlots = new Set<string>()
@@ -416,6 +497,7 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
 
     for (const [tool, calls] of Object.entries(s.tool_counts)) bump(tools, tool, calls)
     for (const [skill, calls] of Object.entries(s.skill_counts ?? {})) bump(skills, skillName(skill), calls)
+    for (const program of Object.keys(s.cli_counts ?? {})) bump(cliProgramSessions, program)
     for (const [model, usage] of Object.entries(s.model_usage ?? {})) {
       if (isSyntheticModel(model)) continue
       bump(modelCost, model, sessionCost({ ...(s as SessionMeta), model_usage: { [model]: usage }, reported_cost: null }))
@@ -507,7 +589,10 @@ export function buildWrapped(all: WrappedSession[], year: number): WrappedData {
     skill_variety: skills.size,
     compacted_sessions: compacted,
   }
-  return { ...stats, archetype: pickArchetype(stats), mastery: gradeMastery(stats) }
+  const consistency = gradeConsistency(sortedDays, periodEnd(year, now))
+  const habitualCliPrograms = Array.from(cliProgramSessions).filter(([, n]) => n >= CLI_PROGRAM_MIN_SESSIONS).map(([program]) => program)
+  const instruments = countInstruments(tools.keys(), skills.keys(), habitualCliPrograms)
+  return { ...stats, archetype: pickArchetype(stats), mastery: gradeMastery(stats, consistency, instruments) }
 }
 
 function seedOf(d: WrappedData): number {

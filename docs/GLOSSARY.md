@@ -115,6 +115,10 @@ aliases (see [ARCHITECTURE.md](./ARCHITECTURE.md#boundaries)), which the entry n
 - **Wrapped season**: December to January 15, which picks the default year and shows the promotion. *Code*: `wrappedSeason` in `lib/wrapped.ts`. *Not*: when Wrapped is available.
 - **Archetype**: the persona Wrapped assigns from the year's usage. *Code*: `Archetype` in `lib/wrapped.ts`. "The Orchestrator" archetype is about sub-agent use, not the orchestrator.
 - **Mastery rank**: a letter grade from a usage score, revealed from `F` upward. *Code*: `RANKS`, `rankForScore`, `REVEAL_START` in `lib/wrapped.ts`.
+- **Mastery axis**: one of the five 0 to 1 grades averaged into the mastery score: volume, consistency, delegation, toolbox, efficiency. *Code*: `MasteryAxis`, `BARS` in `lib/wrapped.ts`. The efficiency axis grades cache-read tokens over input, cache-read and cache-write tokens, *not* the cache hit rate.
+- **Instrument**: one distinct thing Claude was made to use in the year, which grades the toolbox axis: a built-in tool, an MCP server (not each of its tools), a skill, or a CLI program seen in at least three sessions. *Code*: `countInstruments` in `lib/wrapped.ts`. *Not*: Wrapped's displayed tool count, where each MCP tool counts and CLI programs do not.
+- **CLI program**: the executable a `Bash` tool call runs, read best-effort from the command text; only its name is kept. *Code*: `cliPrograms` in `lib/cli-programs.ts`; `cli_counts` on `SessionMeta`. It is not in the Team export allowlist.
+- **Weekday streak**: the longest run of active weekdays, where a weekend off does not break the run; with the share of weekdays active and the calendar streak, it grades the consistency axis. *Code*: `longestWeekdayStreak` in `lib/wrapped.ts`. *Not*: the longest streak Wrapped displays, which counts calendar days.
 - **Share card**: the exportable image of a year's Wrapped. *Code*: `RecapCard`, `SharePanel` in `components/wrapped/`.
 
 ## Known naming mismatches

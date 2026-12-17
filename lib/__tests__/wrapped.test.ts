@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { RANKS, buildWrapped, longestStreak, rankForScore, rankTitle, shareCaption, wrappedSeason, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
+import { RANKS, buildWrapped, longestStreak, longestWeekdayStreak, weekdaysBetween, rankForScore, rankTitle, shareCaption, wrappedSeason, wrappedCopy, type WrappedSession } from '@/lib/wrapped'
 
 function session(overrides: Partial<WrappedSession> = {}): WrappedSession {
   return {
@@ -28,12 +28,44 @@ function run(n: number, from: string, overrides: Partial<WrappedSession> = {}): 
     session({ start_time: new Date(t0 + i * 86_400_000).toISOString(), ...overrides }))
 }
 
+function everyWeekday(from: string, to: string): WrappedSession[] {
+  const sessions: WrappedSession[] = []
+  for (let t = new Date(`${from}T10:00:00.000Z`).getTime(); t <= new Date(`${to}T10:00:00.000Z`).getTime(); t += 86_400_000) {
+    const dayOfWeek = new Date(t).getUTCDay()
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) sessions.push(session({ start_time: new Date(t).toISOString() }))
+  }
+  return sessions
+}
+
 describe('longestStreak', () => {
   it('counts consecutive days and ignores duplicates', () => {
     expect(longestStreak(['2026-01-01', '2026-01-02', '2026-01-02', '2026-01-03', '2026-01-10'])).toBe(3)
   })
   it('is 0 for no days', () => {
     expect(longestStreak([])).toBe(0)
+  })
+})
+
+describe('longestWeekdayStreak', () => {
+  it('carries a streak from Friday to Monday', () => {
+    expect(longestWeekdayStreak(['2026-03-05', '2026-03-06', '2026-03-09', '2026-03-10'])).toBe(4)
+  })
+  it('breaks on a missed weekday', () => {
+    expect(longestWeekdayStreak(['2026-03-03', '2026-03-05', '2026-03-06'])).toBe(2)
+  })
+  it('does not count weekend days', () => {
+    expect(longestWeekdayStreak(['2026-03-06', '2026-03-07', '2026-03-08'])).toBe(1)
+    expect(longestWeekdayStreak(['2026-03-07', '2026-03-08'])).toBe(0)
+  })
+})
+
+describe('weekdaysBetween', () => {
+  it('counts Monday to Friday, both ends included', () => {
+    expect(weekdaysBetween('2026-03-02', '2026-03-15')).toBe(10)
+    expect(weekdaysBetween('2026-03-07', '2026-03-08')).toBe(0)
+  })
+  it('is 0 when the range is reversed', () => {
+    expect(weekdaysBetween('2026-03-10', '2026-03-02')).toBe(0)
   })
 })
 
@@ -269,14 +301,124 @@ describe('mastery', () => {
 
   it('ranks a heavy, regular, delegating year above a handful of sessions', () => {
     const light = buildWrapped(run(3, '2026-02-02'), 2026).mastery
+    const named = (prefix: string, n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${prefix}${i}`, 2]))
     const heavy = buildWrapped(run(300, '2026-01-01', {
-      agent_count: 5, uses_mcp: true, skill_counts: { commit: 1 },
-      tool_counts: Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`Tool${i}`, 2])),
+      agent_count: 5, uses_mcp: true,
+      tool_counts: named('Tool', 25), skill_counts: named('skill', 40), cli_counts: named('prog', 150),
       input_tokens: 10, cache_read_input_tokens: 100_000,
-    }), 2026).mastery
+    }).map(s => ({
+      ...s,
+      user_message_timestamps: Array.from({ length: 8 }, (_, h) => new Date(new Date(s.start_time).getTime() + h * 3_600_000).toISOString()),
+    })), 2026).mastery
     expect(heavy.score).toBeGreaterThan(light.score)
     expect(['S', 'SS', 'SSS', 'G']).toContain(heavy.rank)
     expect(light.rank).toBe('E')
+  })
+})
+
+describe('consistency', () => {
+  const afterTheYear = new Date('2027-01-10T12:00:00.000Z')
+  const consistency = (sessions: WrappedSession[], now = afterTheYear) =>
+    buildWrapped(sessions, 2026, now).mastery.axes.find(a => a.key === 'consistency')!.value
+
+  it('gives nine tenths to every weekday of the year, weekends off', () => {
+    expect(consistency(everyWeekday('2026-01-05', '2026-12-31'))).toBeGreaterThan(0.9)
+  })
+
+  it('grades a late starter on the days since their first session', () => {
+    expect(consistency(everyWeekday('2026-09-01', '2026-12-31'))).toBeGreaterThan(0.9)
+  })
+
+  it('grades the current year up to today', () => {
+    expect(consistency(everyWeekday('2026-01-05', '2026-04-01'), new Date('2026-04-01T12:00:00.000Z'))).toBeGreaterThan(0.9)
+  })
+
+  it('scores one active week in five well below full marks', () => {
+    const oneWeekInFive = everyWeekday('2026-01-05', '2026-12-31').filter((_, i) => i % 25 < 5)
+    const value = consistency(oneWeekInFive)
+    expect(value).toBeGreaterThan(0.1)
+    expect(value).toBeLessThan(0.25)
+  })
+
+  it('does not reward a first session made today', () => {
+    expect(consistency([session()], new Date('2026-03-02T12:00:00.000Z'))).toBeLessThan(0.1)
+  })
+
+  it('grades a month of history on that month, a step below the same habit kept longer', () => {
+    const today = new Date('2026-12-17T12:00:00.000Z')
+    const lastMonth = consistency(everyWeekday('2026-11-18', '2026-12-17'), today)
+    const lastQuarter = consistency(everyWeekday('2026-09-18', '2026-12-17'), today)
+    expect(lastMonth).toBeGreaterThan(0.7)
+    expect(lastMonth).toBeLessThan(lastQuarter)
+  })
+
+  it('adds a bonus for a streak that runs through weekends', () => {
+    const weekdaysOnly = everyWeekday('2026-01-05', '2026-12-31')
+    const everyDay = run(361, '2026-01-05')
+    expect(consistency(weekdaysOnly)).toBeCloseTo(0.9 + 0.1 * (5 / 30))
+    expect(consistency(everyDay)).toBe(1)
+  })
+
+  it('does not let extra active days make up for a short streak', () => {
+    const everyDayButWednesdays = run(360, '2026-01-01').filter(s => new Date(s.start_time).getUTCDay() !== 3)
+    expect(consistency(everyDayButWednesdays)).toBeLessThan(0.6)
+  })
+})
+
+describe('mastery headroom', () => {
+  const axis = (sessions: WrappedSession[], key: string) =>
+    buildWrapped(sessions, 2026, new Date('2027-01-10T12:00:00.000Z')).mastery.axes.find(a => a.key === key)!.value
+
+  it('keeps a thousand delegating, tool-rich sessions short of full marks', () => {
+    const heavy = Array.from({ length: 1000 }, (_, i) => session({
+      agent_count: i % 3 === 0 ? 8 : 0,
+      tool_counts: { [`Tool${i % 250}`]: 1 },
+      user_message_timestamps: [new Date(Date.UTC(2026, 0, 1, i)).toISOString()],
+    }))
+    for (const key of ['volume', 'delegation', 'toolbox']) {
+      expect(axis(heavy, key)).toBeGreaterThan(0.7)
+      expect(axis(heavy, key)).toBeLessThan(1)
+    }
+  })
+
+  it('grades volume on active hours as well as sessions', () => {
+    const hour = (i: number) => new Date(Date.UTC(2026, 2, 2, i)).toISOString()
+    const short = Array.from({ length: 50 }, () => session({ user_message_timestamps: [hour(0)] }))
+    const long = Array.from({ length: 50 }, (_, i) => session({ user_message_timestamps: [hour(i), hour(i + 50), hour(i + 100)] }))
+    expect(axis(long, 'volume')).toBeGreaterThan(axis(short, 'volume'))
+  })
+
+  it('counts cache writes against efficiency', () => {
+    const mostlyRead = session({ input_tokens: 0, cache_read_input_tokens: 99_000, cache_creation_input_tokens: 1_000 })
+    const halfWritten = session({ input_tokens: 0, cache_read_input_tokens: 50_000, cache_creation_input_tokens: 50_000 })
+    expect(axis([mostlyRead], 'efficiency')).toBe(1)
+    expect(axis([halfWritten], 'efficiency')).toBe(0)
+  })
+})
+
+describe('toolbox', () => {
+  const toolbox = (sessions: WrappedSession[]) =>
+    buildWrapped(sessions, 2026).mastery.axes.find(a => a.key === 'toolbox')!.value
+  const names = (prefix: string, n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${prefix}${i}`, 1]))
+
+  it('grades a CLI, a skill, an MCP server and a built-in tool alike', () => {
+    const cli = toolbox(run(3, '2026-03-02', { cli_counts: names('prog', 20) }))
+    const skills = toolbox(run(3, '2026-03-02', { skill_counts: names('skill', 20) }))
+    const servers = toolbox(run(3, '2026-03-02', { tool_counts: names('mcp__server', 20) }))
+    const builtIn = toolbox(run(3, '2026-03-02', { tool_counts: names('Tool', 20) }))
+    expect(cli).toBeGreaterThan(0)
+    expect(new Set([cli, skills, servers, builtIn]).size).toBe(1)
+  })
+
+  it('counts an MCP server once, however many of its tools are called', () => {
+    const oneTool = toolbox([session({ tool_counts: { mcp__github__list_prs: 1 } })])
+    const manyTools = toolbox([session({ tool_counts: { mcp__github__list_prs: 1, mcp__github__get_pr: 4, mcp__github__merge: 2 } })])
+    expect(manyTools).toBe(oneTool)
+  })
+
+  it('counts a CLI program only from its third session', () => {
+    expect(toolbox(run(2, '2026-03-02', { cli_counts: { terraform: 9 } }))).toBe(0)
+    expect(toolbox(run(3, '2026-03-02', { cli_counts: { terraform: 1 } }))).toBeGreaterThan(0)
   })
 })
 

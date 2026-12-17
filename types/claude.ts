@@ -58,6 +58,7 @@ export interface SessionMeta {
   assistant_message_count: number
   tool_counts: Record<string, number>
   skill_counts?: Record<string, number>
+  cli_counts?: Record<string, number>
   languages: Record<string, number>
   git_commits: number
   git_pushes: number
