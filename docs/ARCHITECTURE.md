@@ -64,6 +64,8 @@ components/**           panels and charts; SWR refreshInterval polls (often 5 s 
   `POST /api/proxy/start|stop` (the proxy and `proxy.json`).
 - `apiFetch` (`lib/base-path.ts`) adds the `CC_TAP_BASE_PATH` prefix (baked in at build time through `next.config.ts`
   `env`), which Next leaves off `fetch`. `app/api/live` lists running Claude Code processes; it is not Live Capture.
+- `ServerConnection` runs the shared `/api/proxy/status` poll. On a 410 from that endpoint, `apiFetch` aborts
+  pending reads and blocks new requests. The layout unmounts the dashboard until a reload starts a fresh page.
 
 ## Files under ~/.cc-lens
 
@@ -181,7 +183,7 @@ New code follows these; each cited file is an example that does. Exceptions are 
   `tool-categories`, `tool-filters`, `usage-windows`, `config` validation; route logic in `digest`, `insights`, `tools`.
 - Shared and API types in `types/`; JSONL lines typed as `TranscriptLine`; no `any` (`no-explicit-any`). Exceptions:
   `UsageResponse` in `app/usage/page.tsx` (imported by `lib/usage-alerts.ts`), `InsightsResponse` in its route,
-  `ProxyStatus` declared three times; `lib/claude-reader.ts` parses lines as `Record<string, unknown>`.
+  `lib/claude-reader.ts` parses lines as `Record<string, unknown>`.
 - URL state read with `useSearchParams` inside `Suspense`, written on user action, never in a mount effect:
   `app/sessions/page.tsx`. The session page and its Context and Agents tabs write with `history.replaceState`.
 - Browser storage read with `useSyncExternalStore`: `components/theme-provider.tsx`, `components/usage/usage-alerts.tsx`.

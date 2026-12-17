@@ -333,6 +333,8 @@ If the proxy forwards a `Host` or `Origin` other than `localhost` or an IP, add 
 
 Pages, assets and API calls all live under the prefix, and outside it only `/` answers, with a redirect to the prefix, so the proxy forwards the path as-is rather than stripping it. The prefix is baked in at build time: the published npm package is built for the root, and a prefixed one is built from source.
 
+If the server stops, a reverse proxy can return `410 Gone` with `Cache-Control: no-store` on `GET /api/proxy/status` under that prefix. An open dashboard then stops polling and shows **cc-tap disconnected**. Once the server is back, click **Reload page** to reconnect. A 410 for an individual resource leaves the rest of the dashboard connected.
+
 ### Checks
 
 ```bash

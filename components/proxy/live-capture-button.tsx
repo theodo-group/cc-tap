@@ -1,21 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import useSWR from 'swr'
 import { Radio, Copy, Check, Play, Square, Loader2 } from 'lucide-react'
+import { useProxyStatus } from '@/components/proxy/status'
 import { apiFetch } from '@/lib/base-path'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-
-interface ProxyStatus {
-  running: boolean
-  pid?: number
-  port?: number
-  startedAt?: number
-}
-
-const fetcher = (url: string) => apiFetch(url).then(r => r.json())
 
 function connectCommand(port: number): string {
   return `ENABLE_TOOL_SEARCH=true ANTHROPIC_BASE_URL=http://localhost:${port} claude`
@@ -43,11 +34,7 @@ function CopyButton({ text }: { text: string }) {
 }
 
 export function LiveCaptureButton() {
-  const { data: status, mutate } = useSWR<ProxyStatus>(
-    '/api/proxy/status',
-    fetcher,
-    { refreshInterval: 3000 },
-  )
+  const { data: status, mutate } = useProxyStatus()
   const [busy, setBusy] = useState<'start' | 'stop' | null>(null)
 
   const running = !!status?.running

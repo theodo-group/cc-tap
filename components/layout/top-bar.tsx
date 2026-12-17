@@ -2,13 +2,15 @@
 
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
-import { mutate } from 'swr'
+import { useSWRConfig } from 'swr'
 import { Search, RefreshCw, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useSidebar } from '@/components/layout/sidebar-context'
 import { LiveCaptureButton } from '@/components/proxy/live-capture-button'
 import { useToast } from '@/components/ui/toast'
 import { UsagePill } from '@/components/usage/usage-pill'
+import { disconnectSignal } from '@/lib/base-path'
+import { refreshData } from '@/lib/refresh'
 import { cn } from '@/lib/utils'
 
 interface TopBarProps {
@@ -20,6 +22,7 @@ interface TopBarProps {
 
 export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
   const router = useRouter()
+  const { cache, mutate } = useSWRConfig()
   const { setMobileOpen } = useSidebar()
   const { toast } = useToast()
   const [refreshing, setRefreshing] = useState(false)
@@ -31,12 +34,15 @@ export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
   async function handleRefresh() {
     setRefreshing(true)
     try {
-      await mutate(() => true, undefined, { revalidate: true })
+      await refreshData(cache, mutate)
+      if (disconnectSignal.aborted) return
       router.refresh()
       setRefreshedAt(new Date())
       toast({ title: 'Data refreshed', description: 'Latest analytics loaded from ~/.claude/' })
     } catch (err) {
+      if (disconnectSignal.aborted) return
       toast({
+        variant: 'error',
         title: 'Refresh failed',
         description: err instanceof Error ? err.message : 'Could not reload analytics.',
       })

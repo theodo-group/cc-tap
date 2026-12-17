@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import useSWR from 'swr'
+import { useProxyStatus } from '@/components/proxy/status'
 import { apiFetch } from '@/lib/base-path'
 import { listeningProxyPort } from '@/lib/proxy-port'
-import type { ProxyStatus } from '@/lib/proxy-control'
 import type { CaptureDetail, CaptureSummary } from '@/types/inspector'
 import { CapturesEmptyState } from './empty-state'
 import { CaptureList } from './capture-list'
@@ -27,11 +27,7 @@ export function RawApiTab({ sessionId }: { sessionId: string }) {
     fetcher,
     { refreshInterval: 5000 },
   )
-  const { data: proxyStatus, isLoading: proxyStatusLoading } = useSWR<ProxyStatus>(
-    '/api/proxy/status',
-    fetcher,
-    { refreshInterval: 5000 },
-  )
+  const { data: proxyStatus, isLoading: proxyStatusLoading } = useProxyStatus()
 
   const [userSelectedId, setUserSelectedId] = useState<string | null>(null)
 

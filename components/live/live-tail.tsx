@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { Radio, Copy, Check, Play } from 'lucide-react'
+import { useProxyStatus } from '@/components/proxy/status'
 import { apiFetch } from '@/lib/base-path'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -10,18 +11,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AnatomyView } from '@/components/sessions/raw-api/anatomy-view'
 import { formatTokens } from '@/lib/decode'
-import type { CaptureDetail, CaptureSummary } from '@/types/inspector'
+import type { CaptureDetail, CaptureSummary, ProxyStatus } from '@/types/inspector'
 
 interface ListResponse {
   available: boolean
   captures: CaptureSummary[]
-}
-
-interface ProxyStatus {
-  running: boolean
-  pid?: number
-  port?: number
-  startedAt?: number
 }
 
 const fetcher = (url: string) => apiFetch(url).then(r => {
@@ -111,11 +105,7 @@ function EmptyState({ status, onStart }: { status: ProxyStatus | undefined; onSt
 }
 
 export function LiveTail() {
-  const { data: status, mutate: mutateStatus } = useSWR<ProxyStatus>(
-    '/api/proxy/status',
-    fetcher,
-    { refreshInterval: 3000 },
-  )
+  const { data: status, mutate: mutateStatus } = useProxyStatus()
   const { data: list, isLoading } = useSWR<ListResponse>(
     '/api/captures?limit=100',
     fetcher,
