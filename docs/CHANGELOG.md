@@ -9,6 +9,44 @@ This project follows a simple changelog format:
 - `Fixed` for bug fixes
 - `Security` for vulnerability fixes or privacy hardening
 
+## [0.13.0](https://github.com/theodo-group/cc-tap/compare/v0.12.0...v0.13.0) (2026-12-17)
+
+
+### Features
+
+* **nav:** choose which pages show in the sidebar ([#54](https://github.com/theodo-group/cc-tap/issues/54)) ([02e0e5a](https://github.com/theodo-group/cc-tap/commit/02e0e5a2376945a0d51dde8afd038c8ebc7d22e4))
+* **nav:** group the sidebar into four sections ([#38](https://github.com/theodo-group/cc-tap/issues/38)) ([6dd273b](https://github.com/theodo-group/cc-tap/commit/6dd273b0a4deafd354a7e19b0a6fbc99bb6d329d))
+* **sessions:** add a Diagnosis list that names what explains a session ([#62](https://github.com/theodo-group/cc-tap/issues/62)) ([021d592](https://github.com/theodo-group/cc-tap/commit/021d592a5a83ae69285c8833c25c6268929c1c46))
+* **sessions:** share a session as a zip that carries its own instructions ([#69](https://github.com/theodo-group/cc-tap/issues/69)) ([e22b1c8](https://github.com/theodo-group/cc-tap/commit/e22b1c8887d214a3f1d91a2054689cb1f797d56a))
+* **sessions:** share one session as a redacted bundle a colleague can open ([#39](https://github.com/theodo-group/cc-tap/issues/39)) ([cbb4965](https://github.com/theodo-group/cc-tap/commit/cbb4965affe4535c6d7208b38b99d598a249fde0))
+* **settings:** show session deletion, settings in effect per project, storage and cc-tap config ([#61](https://github.com/theodo-group/cc-tap/issues/61)) ([5d80eea](https://github.com/theodo-group/cc-tap/commit/5d80eea0aa31b7c4bfbdcc6f534f0ec4d9d87558))
+* **settings:** show when sessions are deleted on a timeline ([#78](https://github.com/theodo-group/cc-tap/issues/78)) ([b911ee1](https://github.com/theodo-group/cc-tap/commit/b911ee19bc082f7e92374a3ebfe8143dd539be4e))
+* **ui:** design review, new palette on tokens only, and redesign prototype of Overview, Costs and Insights ([#64](https://github.com/theodo-group/cc-tap/issues/64)) ([999fc25](https://github.com/theodo-group/cc-tap/commit/999fc25621f8a832ccaa6f6d6353b1f8ed782d3f))
+* **ui:** give every clickable a pointer cursor and a visible hover effect ([#71](https://github.com/theodo-group/cc-tap/issues/71)) ([3d6661b](https://github.com/theodo-group/cc-tap/commit/3d6661bd1ec6d64c823bc6da6ef61982fecb9310))
+* **ui:** mark a dev server with a hazard stripe, a branch tag and its tab title ([#76](https://github.com/theodo-group/cc-tap/issues/76)) ([7936ee7](https://github.com/theodo-group/cc-tap/commit/7936ee7ee0a5d193351f2da95ae0be34e484c52f))
+* **wrapped:** add eight archetypes and cap archetype scores ([#79](https://github.com/theodo-group/cc-tap/issues/79)) ([5d60613](https://github.com/theodo-group/cc-tap/commit/5d60613724c0fe01904b2b9203750a46ff74886c))
+* **wrapped:** turn Wrapped into a story with a rank reveal, a share card and sound ([#37](https://github.com/theodo-group/cc-tap/issues/37)) ([4996363](https://github.com/theodo-group/cc-tap/commit/4996363a4f86001616278136c23dce3b43295f07))
+
+
+### Bug Fixes
+
+* block DNS rebinding and cross-site writes, and fix five other review findings ([#57](https://github.com/theodo-group/cc-tap/issues/57)) ([b1f9ade](https://github.com/theodo-group/cc-tap/commit/b1f9ade661a3935346235cb873b6c35d62471360))
+* browser QA findings on agents, the flame chart and replay search ([#53](https://github.com/theodo-group/cc-tap/issues/53)) ([1627172](https://github.com/theodo-group/cc-tap/commit/1627172f58abbf85247fffe5eb300a490fce366d))
+* **build:** inline the search highlight rules in the root layout ([#75](https://github.com/theodo-group/cc-tap/issues/75)) ([0f099aa](https://github.com/theodo-group/cc-tap/commit/0f099aa0c0ee77b48fe006af2a70465e9004721a))
+* **dashboard:** stop polling when the server status returns 410 ([#81](https://github.com/theodo-group/cc-tap/issues/81)) ([d51a9b4](https://github.com/theodo-group/cc-tap/commit/d51a9b4b87dc5c9e7f2cc50688eb53864d299672))
+* date picker range, duration rounding, plurals and the Raw API proxy message ([#46](https://github.com/theodo-group/cc-tap/issues/46)) ([31a2e1f](https://github.com/theodo-group/cc-tap/commit/31a2e1fe48465c1cdd985f3a1e5842c01fc5b6bc))
+* **demo:** isolate demo mode from real cc-tap data and generate agents and workflow runs ([#47](https://github.com/theodo-group/cc-tap/issues/47)) ([337aecc](https://github.com/theodo-group/cc-tap/commit/337aeccfa460114b3e80fe82569453269a33bf40))
+* **deps:** bump next to 16.5.3 and disable the image optimiser ([#84](https://github.com/theodo-group/cc-tap/issues/84)) ([0bc9349](https://github.com/theodo-group/cc-tap/commit/0bc9349b5f76a15721093b112b5b580c4138c37b))
+* **dev:** allow 127.0.0.1 as a dev origin so the app hydrates there ([#67](https://github.com/theodo-group/cc-tap/issues/67)) ([2122f42](https://github.com/theodo-group/cc-tap/commit/2122f42c5c4d2c8f72158b9ef9277602dca4f3b7))
+* **dev:** keep transcript caches on globalThis so recompiles share one copy ([#40](https://github.com/theodo-group/cc-tap/issues/40)) ([9cd971e](https://github.com/theodo-group/cc-tap/commit/9cd971e96f4544ea6e4148d7957080aee5f7fbb1))
+* **search:** list every page in ⌘K, restyle it and tighten matching ([#55](https://github.com/theodo-group/cc-tap/issues/55)) ([b47bf7c](https://github.com/theodo-group/cc-tap/commit/b47bf7c04f45ba48dd383ecad20bf2c9ec514115))
+* **sessions:** theme the window picker, stop the empty thinking toggle and steady the tool row ([#72](https://github.com/theodo-group/cc-tap/issues/72)) ([ab051d4](https://github.com/theodo-group/cc-tap/commit/ab051d484057dc0bc3edfc09ef36f83886816c5b))
+* **sidebar:** centre the More toggle hover and keep its width when the list scrolls ([#77](https://github.com/theodo-group/cc-tap/issues/77)) ([09ae825](https://github.com/theodo-group/cc-tap/commit/09ae825650940382bcf2576d42c5dbc19b42134e))
+* sub-agent detection, Wrapped cache hit rate, compaction summaries ([#51](https://github.com/theodo-group/cc-tap/issues/51)) ([f342be0](https://github.com/theodo-group/cc-tap/commit/f342be062a52cc6fbd2aa8b0310952f31f074585))
+* **ui:** make dark-mode charts readable and rework pagination ([#70](https://github.com/theodo-group/cc-tap/issues/70)) ([7e5be2f](https://github.com/theodo-group/cc-tap/commit/7e5be2fa926743c847941d1bc8cfcc1494fc3fcb))
+* **ui:** move animations off layout and trim dashboard motion ([#58](https://github.com/theodo-group/cc-tap/issues/58)) ([c669df8](https://github.com/theodo-group/cc-tap/commit/c669df83f15bc4fc418f8dd2a5c01e8250a239a4))
+* **wrapped:** slow the intro, label the peak hour and tease a rank G ([#80](https://github.com/theodo-group/cc-tap/issues/80)) ([7f51d93](https://github.com/theodo-group/cc-tap/commit/7f51d933100f62852e1b5c99b20b1f479b907ba2))
+
 ## [0.12.0](https://github.com/theodo-group/cc-tap/compare/v0.11.0...v0.12.0) (2026-11-25)
 
 Syncs upstream [Arindam200/cc-lens](https://github.com/Arindam200/cc-lens) `main` (0.4.1 and later) into the cc-tap fork.
