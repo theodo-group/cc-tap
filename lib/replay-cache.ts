@@ -1,5 +1,4 @@
 import { stat } from 'fs/promises'
-import { gzipSync } from 'zlib'
 import { parseSessionReplay } from '@/lib/replay-parser'
 import { processCache } from '@/lib/process-cache'
 import pkg from '../package.json'
@@ -9,7 +8,6 @@ const MAX_SESSIONS = 3
 export interface CachedReplay {
   etag: string
   json: Buffer
-  gzip?: Buffer
 }
 
 const cache = processCache<string, CachedReplay>('replay-cache')
@@ -45,16 +43,12 @@ export async function cachedReplay(jsonlPath: string, sessionId: string): Promis
   return entry
 }
 
-export function gzipOf(entry: CachedReplay): Buffer {
-  return (entry.gzip ??= gzipSync(entry.json, { level: 6 }))
-}
-
 export function clearReplayCache(): void {
   cache.clear()
 }
 
-export function replayCacheState(): Array<{ sessionId: string; etag: string; bytes: number; gzipped: boolean }> {
+export function replayCacheState(): Array<{ sessionId: string; etag: string; bytes: number }> {
   return [...cache.entries()].map(([sessionId, e]) => ({
-    sessionId, etag: e.etag, bytes: e.json.byteLength, gzipped: e.gzip !== undefined,
+    sessionId, etag: e.etag, bytes: e.json.byteLength,
   }))
 }

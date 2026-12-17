@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return basePath ? [{ source: '/', destination: basePath, basePath: false, permanent: false }] : [];
   },
+  images: { unoptimized: true },
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   compress: true,
   devIndicators: false,
   output: 'standalone',

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { findSessionJSONL } from '@/lib/claude-reader'
-import { cachedReplay, gzipOf, replayEtag } from '@/lib/replay-cache'
+import { cachedReplay, replayEtag } from '@/lib/replay-cache'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,21 +21,12 @@ export async function GET(
   }
 
   const entry = await cachedReplay(jsonlPath, id)
-  const headers = new Headers({
-    'Content-Type': 'application/json',
-    ETag: entry.etag,
-    // Hold the body, but ask before using it: a live session grows under us
-    'Cache-Control': 'no-cache',
-    Vary: 'Accept-Encoding',
+  return new Response(entry.json as unknown as BodyInit, {
+    headers: {
+      'Content-Type': 'application/json',
+      ETag: entry.etag,
+      // Hold the body, but ask before using it: a live session grows under us
+      'Cache-Control': 'no-cache',
+    },
   })
-
-  if ((req.headers.get('accept-encoding') ?? '').includes('gzip')) {
-    const body = gzipOf(entry)
-    headers.set('Content-Encoding', 'gzip')
-    headers.set('Content-Length', String(body.byteLength))
-    return new Response(body as unknown as BodyInit, { headers })
-  }
-
-  headers.set('Content-Length', String(entry.json.byteLength))
-  return new Response(entry.json as unknown as BodyInit, { headers })
 }

@@ -83,12 +83,17 @@ if (!/<html/i.test(page.body)) fail('/ did not return an HTML page')
 
 const sessions = await get('/api/sessions')
 if (sessions.status !== 200) fail(`/api/sessions returned ${sessions.status}`)
-let count
+let list
 try {
   const json = JSON.parse(sessions.body)
-  count = (Array.isArray(json) ? json : json.sessions)?.length
+  list = Array.isArray(json) ? json : json.sessions
 } catch { fail('/api/sessions did not return JSON') }
+const count = list?.length
 if (!count) fail('/api/sessions returned no demo session')
 
-console.log(`smoke test passed: dashboard up on ${base}, ${count} demo sessions served`)
+const replay = await get(`/api/sessions/${list[0].session_id}/replay`)
+if (replay.status !== 200) fail(`the session replay returned ${replay.status}`)
+try { JSON.parse(replay.body) } catch { fail('the session replay did not return JSON') }
+
+console.log(`smoke test passed: dashboard up on ${base}, ${count} demo sessions and a replay served`)
 finish(0)
