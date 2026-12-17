@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, utimesSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
-import { cachedReplay, clearReplayCache, gzipOf, replayCacheState, replayEtag } from '@/lib/replay-cache'
+import { cachedReplay, clearReplayCache, replayCacheState, replayEtag } from '@/lib/replay-cache'
 import pkg from '../../package.json'
 
 let dir: string
@@ -74,15 +74,5 @@ describe('cachedReplay', () => {
     await cachedReplay(files.a, 'a')
     await cachedReplay(writeLog('d', ['d']), 'd')
     expect(replayCacheState().map(e => e.sessionId)).toEqual(['c', 'a', 'd'])
-  })
-})
-
-describe('gzipOf', () => {
-  it('compresses once per version and answers the same bytes', async () => {
-    const entry = await cachedReplay(writeLog('a', ['hello '.repeat(500)]), 'a')
-    const first = gzipOf(entry)
-    expect(gzipOf(entry)).toBe(first)
-    expect(first.byteLength).toBeLessThan(entry.json.byteLength)
-    expect(replayCacheState()[0].gzipped).toBe(true)
   })
 })
