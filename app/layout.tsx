@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono, Press_Start_2P } from 'next/font/google'
 import './globals.css'
+import { ServerConnection } from '@/components/layout/server-connection'
 import { Sidebar } from '@/components/layout/sidebar'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { ThemeProvider } from '@/components/theme-provider'
@@ -91,18 +92,20 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} antialiased`}>
         {devServer && <DevServerMarker devServer={devServer} />}
-        <ThemeProvider>
-          <ToastProvider>
-            <SidebarProvider>
-              <div className="flex min-h-screen">
-                <Sidebar />
-                <ClientLayout demo={!!process.env.CC_LENS_DEMO} bundle={!!process.env.CC_TAP_BUNDLE}>{children}</ClientLayout>
-              </div>
-              <BottomNav />
-              <KeyboardNavProvider />
-            </SidebarProvider>
-          </ToastProvider>
-        </ThemeProvider>
+        <ServerConnection>
+          <ThemeProvider>
+            <ToastProvider>
+              <SidebarProvider>
+                <div className="flex min-h-screen">
+                  <Sidebar />
+                  <ClientLayout demo={!!process.env.CC_LENS_DEMO} bundle={!!process.env.CC_TAP_BUNDLE}>{children}</ClientLayout>
+                </div>
+                <BottomNav />
+                <KeyboardNavProvider />
+              </SidebarProvider>
+            </ToastProvider>
+          </ThemeProvider>
+        </ServerConnection>
       </body>
     </html>
   )
