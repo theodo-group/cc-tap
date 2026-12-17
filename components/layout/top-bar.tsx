@@ -9,6 +9,7 @@ import { useSidebar } from '@/components/layout/sidebar-context'
 import { LiveCaptureButton } from '@/components/proxy/live-capture-button'
 import { useToast } from '@/components/ui/toast'
 import { UsagePill } from '@/components/usage/usage-pill'
+import { disconnectSignal } from '@/lib/base-path'
 import { cn } from '@/lib/utils'
 
 interface TopBarProps {
@@ -31,7 +32,8 @@ export function TopBar({ title, subtitle, actions, className }: TopBarProps) {
   async function handleRefresh() {
     setRefreshing(true)
     try {
-      await mutate(() => true, undefined, { revalidate: true })
+      await mutate(() => true)
+      if (disconnectSignal.aborted) return
       router.refresh()
       setRefreshedAt(new Date())
       toast({ title: 'Data refreshed', description: 'Latest analytics loaded from ~/.claude/' })

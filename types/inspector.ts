@@ -1,3 +1,10 @@
+export interface ProxyStatus {
+  running: boolean
+  pid?: number
+  port?: number
+  startedAt?: number
+}
+
 export interface CaptureRow {
   request_id: string
   session_id: string | null

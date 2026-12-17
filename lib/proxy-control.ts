@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
+import type { ProxyStatus } from '@/types/inspector'
 import { stateDir, statePath } from '@/lib/state-dir'
 
 const pidFile = () => statePath('proxy.json')
@@ -10,13 +11,6 @@ export interface ProxyState {
   pid: number
   port: number
   startedAt: number
-}
-
-export interface ProxyStatus {
-  running: boolean
-  pid?: number
-  port?: number
-  startedAt?: number
 }
 
 export function findFreePort(start = 8089): Promise<number> {

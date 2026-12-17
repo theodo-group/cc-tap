@@ -4,7 +4,6 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { Radio, Copy, Check, Play } from 'lucide-react'
 import { useProxyStatus } from '@/components/proxy/status'
-import type { ProxyStatus } from '@/lib/proxy-control'
 import { apiFetch } from '@/lib/base-path'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -12,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AnatomyView } from '@/components/sessions/raw-api/anatomy-view'
 import { formatTokens } from '@/lib/decode'
-import type { CaptureDetail, CaptureSummary } from '@/types/inspector'
+import type { CaptureDetail, CaptureSummary, ProxyStatus } from '@/types/inspector'
 
 interface ListResponse {
   available: boolean

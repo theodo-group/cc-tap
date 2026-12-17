@@ -1,7 +1,7 @@
 'use client'
 
-import { useSyncExternalStore, type ReactNode } from 'react'
-import { SWRConfig } from 'swr'
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { SWRConfig, useSWRConfig } from 'swr'
 import { RotateCw, Unplug } from 'lucide-react'
 import { useProxyStatus } from '@/components/proxy/status'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,15 @@ function isDisconnected() {
 }
 
 function StatusPoller() {
-  useProxyStatus(STATUS_INTERVAL_MS)
+  const { isVisible, isOnline, isPaused } = useSWRConfig()
+  const { error, isValidating, mutate } = useProxyStatus(STATUS_INTERVAL_MS)
+  useEffect(() => {
+    if (!error || isValidating) return
+    const retry = setTimeout(() => {
+      if (isVisible() && isOnline() && !isPaused()) void mutate()
+    }, STATUS_INTERVAL_MS)
+    return () => clearTimeout(retry)
+  }, [error, isValidating, isVisible, isOnline, isPaused, mutate])
   return null
 }
 
