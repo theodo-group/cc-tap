@@ -1,3 +1,5 @@
+![cc-tap CLI](./public/cc-tap.png)
+
 # cc-tap
 
 **See what Claude Code is doing.** Trace a failed agent back to the command it ran,
