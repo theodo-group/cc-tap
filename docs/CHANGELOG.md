@@ -9,6 +9,13 @@ This project follows a simple changelog format:
 - `Fixed` for bug fixes
 - `Security` for vulnerability fixes or privacy hardening
 
+## [0.13.1](https://github.com/theodo-group/cc-tap/compare/v0.13.0...v0.13.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **wrapped:** rescale the mastery axes and count CLI programs in the toolbox ([#86](https://github.com/theodo-group/cc-tap/issues/86)) ([0537aa0](https://github.com/theodo-group/cc-tap/commit/0537aa0ae7ee1457d75abd122422cef38fe7520f))
+
 ## [0.13.0](https://github.com/theodo-group/cc-tap/compare/v0.12.0...v0.13.0) (2026-12-17)
 
 
