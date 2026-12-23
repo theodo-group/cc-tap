@@ -130,6 +130,23 @@ describe('1-hour cache writes', () => {
   })
 })
 
+describe('rates as of 2026-12', () => {
+  it('prices the 5.6 releases on their own entries, not through the 5 prefix', () => {
+    const opus = getPricing('claude-opus-5-6')
+    expect(opus.input * MTOK).toBeCloseTo(4)
+    expect(opus.output * MTOK).toBeCloseTo(20)
+    expect(opus.cacheWrite * MTOK).toBeCloseTo(5)
+    expect(opus.cacheRead * MTOK).toBeCloseTo(0.2)
+    expect(requestMultiplier('claude-opus-5-6', 0, { speed: 'fast' })).toBe(2)
+    const sonnet = getPricing('claude-sonnet-5-6')
+    expect(sonnet.input * MTOK).toBeCloseTo(2)
+    expect(sonnet.output * MTOK).toBeCloseTo(10)
+    expect(sonnet.cacheRead * MTOK).toBeCloseTo(0.1)
+    expect(pricedAs('claude-opus-5-6')).toBe('claude-opus-5-6')
+    expect(pricedAs('claude-sonnet-5-6')).toBe('claude-sonnet-5-6')
+  })
+})
+
 describe('rates as of 2026-10', () => {
   it('reads Sonnet 5.5 cache hits at 0.05× input, like Opus 5.5', () => {
     expect(getPricing('claude-sonnet-5-5').cacheRead * MTOK).toBeCloseTo(0.1)
