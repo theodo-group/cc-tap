@@ -5,7 +5,7 @@ const MODEL_ALIASES = {
   haiku: 'claude-haiku-4-5-20251001',
 }
 
-const FALLBACK_PRICED_MODEL = 'claude-opus-5-6'
+const FALLBACK_PRICED_MODEL = 'claude-opus-5-7'
 
 const AGENT_SPECS = [
   { type: 'Explore', description: 'Map the checkout code paths', prompt: 'Find every place the cart total is computed. List file:line references and note which ones assume a non-empty items array.' },

@@ -16,7 +16,7 @@ interface ModelPricing {
 // 5-minute ephemeral rate; a 1-hour write costs 2× input on every model
 // (cacheWrite1h), and Claude Code writes its main thread to the 1-hour cache.
 // Users can override via ~/.cc-lens/pricing.json. Source: claude.com/pricing
-// as of 2026-11.
+// as of 2026-12.
 const DEFAULT_PRICING_PER_MTOK: Record<string, ModelPricing> = {
   'claude-fable-5-2':  { input: 8.00,  output: 40.00, cacheWrite: 10.00, cacheRead: 0.20, fast: 2 },
   'claude-mythos-5-2': { input: 8.00,  output: 40.00, cacheWrite: 10.00, cacheRead: 0.20, fast: 2 },
@@ -24,6 +24,7 @@ const DEFAULT_PRICING_PER_MTOK: Record<string, ModelPricing> = {
   'claude-fable-5':    { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 1.00 },
   'claude-mythos-5-1': { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 0.25 },
   'claude-mythos-5':   { input: 10.00, output: 50.00, cacheWrite: 12.50, cacheRead: 1.00 },
+  'claude-opus-5-6':   { input: 4.00, output: 20.00, cacheWrite: 5.00,  cacheRead: 0.20, fast: 2 },
   'claude-opus-5-5':   { input: 4.00, output: 20.00, cacheWrite: 5.00,  cacheRead: 0.20, fast: 2 },
   'claude-opus-5':     { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50, fast: 2 },
   'claude-opus-4-8':   { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50, fast: 2 },
@@ -32,6 +33,7 @@ const DEFAULT_PRICING_PER_MTOK: Record<string, ModelPricing> = {
   'claude-opus-4-5':   { input: 5.00, output: 25.00, cacheWrite: 6.25,  cacheRead: 0.50 },
   'claude-opus-4-1':   { input: 15.00, output: 75.00, cacheWrite: 18.75, cacheRead: 1.50 },
   'claude-opus-4':     { input: 15.00, output: 75.00, cacheWrite: 18.75, cacheRead: 1.50 },
+  'claude-sonnet-5-6': { input: 2.00, output: 10.00, cacheWrite: 2.50,  cacheRead: 0.10 },
   'claude-sonnet-5-5': { input: 2.00, output: 10.00, cacheWrite: 2.50,  cacheRead: 0.10 },
   'claude-sonnet-5':   { input: 2.00, output: 10.00, cacheWrite: 2.50,  cacheRead: 0.20 },
   'claude-sonnet-4-6': { input: 3.00, output: 15.00, cacheWrite: 3.75,  cacheRead: 0.30 },
